@@ -1,0 +1,258 @@
+.page {
+  display: grid;
+  max-width: 1160px;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.header header {
+  margin-bottom: 0;
+}
+
+.printButton {
+  min-height: 44px;
+}
+
+.page .overview {
+  gap: 16px;
+}
+
+.notice {
+  margin-top: 4px;
+  color: var(--exam-muted);
+  font-size: 0.875rem;
+}
+
+.details,
+.counts {
+  display: grid;
+  gap: 12px 20px;
+}
+
+.details {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+}
+
+.counts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 12px;
+  border-top: 1px solid #d5dbe4;
+}
+
+.details dt,
+.counts dt {
+  color: var(--exam-muted);
+  font-size: 0.875rem;
+}
+
+.details dd {
+  font-weight: 600;
+}
+
+.counts dd {
+  color: var(--exam-navy);
+  font-size: 1.5rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.seating {
+  min-width: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 0.875rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch,
+.seat {
+  border: 1px solid #68819b;
+  background: #eef4fa;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.swatch[data-status='empty'],
+.seat[data-status='empty'] {
+  border-style: dashed;
+  background: white;
+}
+
+.scroller {
+  overflow-x: auto;
+  border: 1px solid #d5dbe4;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.map {
+  --seat-width: clamp(4.25rem, 6.75vw, 6rem);
+  --seat-gap: 0.375rem;
+  --aisle-width: 1.5rem;
+  display: grid;
+  min-width: 39rem;
+  gap: 16px;
+  padding: 16px 12px;
+}
+
+.front {
+  justify-self: center;
+  width: min(54%, 26rem);
+  border-top: 3px solid var(--exam-orange);
+  border-radius: 5px;
+  background: #fff2e6;
+  padding: 5px 12px;
+  color: var(--exam-navy);
+  font-weight: 600;
+  text-align: center;
+}
+
+.rows {
+  display: grid;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  justify-content: center;
+  gap: var(--seat-gap);
+}
+
+.seat {
+  position: relative;
+  display: grid;
+  flex: 0 0 var(--seat-width);
+  min-height: 70px;
+  align-content: start;
+  gap: 3px;
+  border-radius: 7px;
+  padding: 5px 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.seat[data-aisle-start] {
+  margin-inline-start: var(--aisle-width);
+}
+
+.seatLabel {
+  color: var(--exam-navy);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.seatName {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.seat[data-status='empty'] .seatName {
+  color: var(--exam-muted);
+}
+
+@media print {
+  :global(body):has(.page) {
+    background: white;
+  }
+
+  :global(.exam-shell):has(.page) {
+    display: block;
+    height: auto;
+    background: white;
+  }
+
+  :global(.exam-shell):has(.page)::before,
+  :global(.exam-shell):has(.page) > :not(:global(.exam-workspace)),
+  :global(.exam-workspace):has(.page) > :not(.page),
+  .printButton {
+    display: none;
+  }
+
+  :global(.exam-workspace):has(.page) {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .page {
+    max-width: none;
+    color: black;
+  }
+
+  .page :is(h1, h2, dt, .notice, .front, .seatLabel, .seatName, .counts dd) {
+    color: black;
+  }
+
+  .header header p {
+    color: black;
+  }
+
+  .page .overview,
+  .page .seating {
+    padding: 12px;
+    border: 1px solid #555;
+    border-radius: 0;
+    background: white;
+    box-shadow: none;
+  }
+
+  .seating {
+    break-inside: avoid;
+  }
+
+  .details {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .scroller {
+    overflow: visible;
+    border: 0;
+    background: white;
+  }
+
+  .map {
+    --seat-width: min(10%, 5rem);
+    --seat-gap: 4px;
+    --aisle-width: 12px;
+    min-width: 0;
+    gap: 10px;
+    padding: 6px 0 0;
+  }
+
+  .front,
+  .swatch,
+  .seat,
+  .seat[data-status='empty'] {
+    border-color: #333;
+    background: white;
+  }
+
+  .seat {
+    min-height: 58px;
+    border-radius: 4px;
+    padding: 4px;
+  }
+
+  .seat[data-status='empty'] .seatName {
+    color: black;
+  }
+}

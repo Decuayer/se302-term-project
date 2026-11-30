@@ -1,42 +1,93 @@
-/**
- * @file FileStatusCard.tsx
- * @module renderer/components
- *
- * Responsibility: One card per input category on the import screen. Accepts a file by
- * picker or drag-and-drop, shows its status (missing / selected / accepted /
- * rejected), record count and validation issues, and offers replace/remove actions.
- *
- * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-2
- * References: SRS FR-05, FR-06, FR-07, Sec. 5, Sec. 6 steps 2-3
- */
-import type { ImportFileState, InputCategory } from '../../shared/ipcTypes'
-import { TaskPlaceholder } from './TaskPlaceholder'
+import { useState } from 'react'
+import type { ImportFileState } from '../../shared/ipcTypes'
+import { useAppStore } from '../store/useAppStore'
+import { useLanguage } from './LanguageProvider'
 
-export interface FileStatusCardProps {
-  category: InputCategory
-  title: string
-  /** Short description of the expected format (SRS Sec. 5). */
-  formatHint: string
-  state: ImportFileState | null
-  onFileSelected(category: InputCategory, filePath: string): void
-  onRemove(category: InputCategory): void
+interface FileStatusCardProps {
+  category: ImportFileState['category']
+  state?: ImportFileState
+  availabilityId: string
+  showHeading?: boolean
+  demoActions?: {
+    busy: boolean
+    statusLabel?: string
+    choose: () => void
+    remove: () => void
+  }
 }
 
-export function FileStatusCard({ category, title, formatHint }: FileStatusCardProps) {
-  // TODO [D5-2 | Kutluay Aydın]: Implement a drop zone and a hidden <input type="file">. Electron
-  // exposes the absolute path through webUtils.getPathForFile (add it to window.api in D1-3).
-  // Show the status badge, record count and each issue (file, line, message). Replace and Remove
-  // buttons call onFileSelected / onRemove. Acceptance: an invalid file is shown as rejected with
-  // an explanation; a file can be replaced and re-imported.
+export function FileStatusCard({
+  category,
+  state,
+  availabilityId,
+  showHeading = true,
+  demoActions,
+}: FileStatusCardProps) {
+  const { text, numbers } = useLanguage()
+  const removeFile = useAppStore((store) => store.removeFile)
+  const [removing, setRemoving] = useState(false)
+  const [removeFailed, setRemoveFailed] = useState(false)
+  const accepted = state?.status === 'accepted'
+
+  async function remove() {
+    if (demoActions) {
+      demoActions.remove()
+      return
+    }
+
+    setRemoving(true)
+    setRemoveFailed(false)
+    try {
+      await removeFile(category)
+    } catch {
+      setRemoveFailed(true)
+    } finally {
+      setRemoving(false)
+    }
+  }
+
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-4" data-category={category}>
-      <h2 className="font-medium">{title}</h2>
-      <p className="mb-3 text-xs text-slate-500">{formatHint}</p>
-      <TaskPlaceholder
-        taskId="D5-2"
-        owner="Kutluay Aydın"
-        description="Drag-and-drop area, status badge and validation messages."
-      />
-    </section>
+    <div className="exam-file-card" data-category={category}>
+      {showHeading && <h2>{text[category]}</h2>}
+      <p className="exam-muted">{text.formatHints[category]}</p>
+      <p className="exam-status" role="status" data-status={state?.status}>
+        {demoActions?.statusLabel ?? (state ? text.status[state.status] : text.statusUnavailable)}
+        {accepted && ` · ${numbers.format(state.recordCount)} ${text.records}`}
+      </p>
+      {state?.filePath && <p className="exam-muted">{state.filePath.split(/[/\\]/).at(-1)}</p>}
+      {state && state.issues.length > 0 && (
+        <ul className="exam-file-issues">
+          {state.issues.map((issue, index) => (
+            <li key={index} className="text-sm" data-severity={issue.severity}>
+              {issue.fileName}
+              {issue.lineNumber !== null && `:${issue.lineNumber}`} · {issue.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="exam-file-actions">
+        {/* The bridge currently accepts absolute paths but cannot extract one from a DOM File. */}
+        <button
+          type="button"
+          className="exam-secondary-action"
+          aria-describedby={availabilityId}
+          disabled={!demoActions || demoActions.busy}
+          onClick={demoActions?.choose}
+        >
+          {state?.filePath ? text.replace : text.choose}
+        </button>
+        {state?.filePath && (
+          <button
+            className="exam-secondary-action"
+            type="button"
+            onClick={() => void remove()}
+            disabled={removing || demoActions?.busy}
+          >
+            {text.remove}
+          </button>
+        )}
+      </div>
+      {removeFailed && <p role="alert">{text.removeFailed}</p>}
+    </div>
   )
 }

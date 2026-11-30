@@ -9,9 +9,11 @@
  * References: SRS FR-09, NFR-02, Sec. 7 (interface remains usable during scheduling)
  */
 import { useAppStore } from '../store/useAppStore'
+import { useLanguage } from './LanguageProvider'
 
 export function SchedulerProgress() {
   const progress = useAppStore((state) => state.progress)
+  const { text } = useLanguage()
 
   if (progress.phase === 'idle') {
     return null
@@ -23,7 +25,7 @@ export function SchedulerProgress() {
   // is notified when it finishes or fails (FR-09).
   return (
     <div className="mb-4 rounded bg-white p-3 text-sm" role="status">
-      Scheduling: {progress.phase}
+      {text.scheduling} · {text.phase[progress.phase]}
     </div>
   )
 }

@@ -12,15 +12,35 @@ import { _electron as electron, expect, test } from '@playwright/test'
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 test.describe('Exam Scheduler', () => {
-  test.skip('opens the dashboard', async () => {
-    // TODO [D6-6 | Utku Durmaz]: Launch, wait for the first window and assert the Dashboard heading.
+  test('opens Exam Studio and retains access to the dashboard during setup', async () => {
     const app = await electron.launch({
-      args: [PROJECT_ROOT],
+      args: [PROJECT_ROOT, `--user-data-dir=${test.info().outputPath('electron-profile')}`],
       env: { ...process.env, NODE_ENV: 'production' },
     })
-    const window = await app.firstWindow()
-    await expect(window.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-    await app.close()
+    try {
+      const window = await app.firstWindow()
+      const sidebar = window.locator('.exam-sidebar')
+      await expect(window.getByRole('heading', { name: 'Exam Studio' })).toBeVisible()
+      await expect(sidebar).toHaveCSS('width', '260px')
+      await sidebar.locator('label').filter({ hasText: /^EN$/ }).click()
+      await expect(window.locator('html')).toHaveAttribute('lang', 'en')
+      const home = sidebar.getByRole('link', { name: 'Home', exact: true })
+      await expect(home).toHaveAttribute('aria-current', 'page')
+      await window.emulateMedia({ reducedMotion: 'no-preference' })
+      await home.hover()
+      await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'nav-door-open')
+      await window.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'none')
+      await window.getByRole('button', { name: 'Get Started' }).click()
+      await expect(window.getByRole('heading', { name: 'Students', exact: true })).toBeFocused()
+      await expect(window.getByRole('button', { name: 'Continue' })).toBeDisabled()
+      await window.getByRole('link', { name: 'View Dashboard' }).click()
+      await expect(window.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+      await expect(window.getByRole('heading', { name: 'Import status' })).toBeVisible()
+      await expect(window.getByRole('heading', { name: 'Last scheduling result' })).toBeVisible()
+    } finally {
+      await app.close()
+    }
   })
 
   test.skip('imports the four sample files and generates a schedule', async () => {

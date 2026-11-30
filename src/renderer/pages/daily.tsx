@@ -9,24 +9,20 @@
  * References: architecture.png (Daily Slot Matrix View), SRS FR-13
  */
 import Head from 'next/head'
+import { DailyScheduleView } from '../components/DailyScheduleView'
+import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
-import { TaskPlaceholder } from '../components/TaskPlaceholder'
 
 export default function DailyPage() {
-  // TODO [D6-2 | Utku Durmaz]: Build a grid of schedule.daysCount columns x schedule.slotsPerDay rows
-  // and place a SlotCard for every assignment in its cell. Acceptance: every exam appears exactly once
-  // and the number of cards equals the number of courses.
+  const { text } = useLanguage()
+  // D6-2 ownership is preserved; the matrix implementation is isolated in DailyScheduleView.
   return (
     <>
       <Head>
-        <title>Daily Slots - Exam Scheduler</title>
+        <title>{`${text.dailySchedule} - Exam Studio`}</title>
       </Head>
-      <PageHeader title="Daily Slot Matrix" subtitle="All exams by day and time slot." />
-      <TaskPlaceholder
-        taskId="D6-2"
-        owner="Utku Durmaz"
-        description="Day x slot grid filled with exam cards."
-      />
+      <PageHeader title={text.dailySchedule} subtitle={text.dailySubtitle} />
+      <DailyScheduleView />
     </>
   )
 }

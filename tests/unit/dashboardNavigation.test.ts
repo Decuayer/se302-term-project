@@ -18,14 +18,34 @@ describe('D5-1 navigation', () => {
     ])
   })
 
-  it('offers only dashboard, import and help before a schedule exists', () => {
+  it('keeps implemented empty-state views accessible before a real schedule exists', () => {
     expect(
       NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, null)).map(({ href }) => href),
-    ).toEqual(['/home', '/import', '/help'])
+    ).toEqual(['/home', '/import', '/students', '/courses', '/classrooms', '/help'])
   })
 
-  it('unlocks every result view when a schedule exists', () => {
+  it('unlocks the schedule-dependent daily matrix when a real schedule exists', () => {
     const schedule: ScheduleDto = { daysCount: 5, slotsPerDay: 4, assignments: [] }
-    expect(NAVIGATION_ITEMS.every((item) => isNavigationAvailable(item, schedule))).toBe(true)
+    expect(
+      NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, schedule)).map(
+        ({ href }) => href,
+      ),
+    ).toEqual(['/home', '/import', '/students', '/courses', '/classrooms', '/daily', '/help'])
+  })
+
+  it('opens demo-compatible result pages before a sample schedule is generated', () => {
+    const available = NAVIGATION_ITEMS.filter((item) =>
+      isNavigationAvailable(item, null, true),
+    ).map(({ href }) => href)
+
+    expect(available).toEqual([
+      '/home',
+      '/import',
+      '/students',
+      '/courses',
+      '/classrooms',
+      '/daily',
+      '/help',
+    ])
   })
 })

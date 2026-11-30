@@ -1,153 +1,79 @@
-﻿/**
- * Dashboard for import readiness, the latest scheduling result and available views (D5-1).
- */
 import Head from 'next/head'
 import Link from 'next/link'
-import type { FileStatus, InputCategory, ScheduleStatsDto } from '../../shared/ipcTypes'
-import { isNavigationAvailable, NAVIGATION_ITEMS } from '../components/Layout/navigation'
-import { PageHeader } from '../components/PageHeader'
+import { useEffect, useRef } from 'react'
+import { useLanguage } from '../components/LanguageProvider'
+import { useSetupSession } from '../components/Onboarding/SetupSession'
+import { SetupWizard } from '../components/Onboarding/SetupWizard'
+import { importCategories } from '../content/messages'
 import { useAppStore } from '../store/useAppStore'
 
-const INPUT_CATEGORIES: { category: InputCategory; label: string }[] = [
-  { category: 'students', label: 'Students' },
-  { category: 'courses', label: 'Courses' },
-  { category: 'classrooms', label: 'Classrooms' },
-  { category: 'attendance', label: 'Attendance Lists' },
-]
-
-const STATUS_LABELS: Record<FileStatus, string> = {
-  missing: 'Missing',
-  selected: 'Selected',
-  accepted: 'Accepted',
-  rejected: 'Rejected',
-}
-
-const STATS: { key: keyof ScheduleStatsDto; label: string }[] = [
-  { key: 'elapsedMs', label: 'Elapsed time (ms)' },
-  { key: 'backtrackCount', label: 'Backtracks' },
-  { key: 'usedClassroomCount', label: 'Classrooms used' },
-  { key: 'usedDayCount', label: 'Days used' },
-  { key: 'score', label: 'Score' },
-]
-
-const formatNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 3 })
-
 export default function HomePage() {
+  const { text } = useLanguage()
+  const { step, setStep } = useSetupSession()
   const importStatus = useAppStore((state) => state.importStatus)
-  const lastResult = useAppStore((state) => state.lastResult)
-  const schedule = useAppStore((state) => state.schedule)
+  const beginButton = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef(false)
+
+  useEffect(() => {
+    if (step === null && returnFocus.current) {
+      returnFocus.current = false
+      beginButton.current?.focus()
+    }
+  }, [step])
 
   return (
-    <div className="exam-dashboard">
+    <div className="exam-home">
       <Head>
-        <title>Dashboard - Exam Scheduler</title>
+        <title>{`${step === null ? text.home : text.setup} - Exam Studio`}</title>
       </Head>
-      <PageHeader
-        title="Dashboard"
-        subtitle="Review your input files and the latest exam scheduling result."
-      />
-
-      <section className="exam-glass exam-panel" aria-labelledby="import-summary">
-        <div className="exam-panel-heading">
-          <h2 id="import-summary">Import status</h2>
-          <Link href="/import" className="exam-primary-action">
-            Import Data
-          </Link>
-        </div>
-        {importStatus === null && <p className="exam-muted">No import status yet.</p>}
-        <ul className="exam-import-grid">
-          {INPUT_CATEGORIES.map(({ category, label }) => {
-            const file = importStatus?.[category]
-            return (
-              <li key={category} className="exam-import-card">
-                <h3>{label}</h3>
-                <p className="exam-status" data-status={file?.status}>
-                  {file ? STATUS_LABELS[file.status] : 'Status unavailable'}
-                </p>
-                {file?.status === 'accepted' && (
-                  <p className="exam-muted">{formatNumber.format(file.recordCount)} records</p>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <section className="exam-glass exam-panel" aria-labelledby="schedule-summary">
-        <div className="exam-panel-heading">
-          <h2 id="schedule-summary">Last scheduling result</h2>
-        </div>
-        {lastResult ? (
-          <>
-            <p className="exam-status" data-status={lastResult.success ? 'accepted' : 'rejected'}>
-              {lastResult.success ? 'Schedule generated' : 'No valid schedule could be generated'}
-            </p>
-            {lastResult.errorMessage && <p className="exam-muted">{lastResult.errorMessage}</p>}
-            {lastResult.relaxationsApplied.length > 0 ? (
-              <div className="exam-result-detail">
-                <h3>Exam period adjustments</h3>
-                <ol>
-                  {lastResult.relaxationsApplied.map((step, index) => (
-                    <li key={index}>
-                      {step.kind === 'addDay' ? 'Added a day' : 'Added a slot per day'}
-                      {' · '}
-                      {step.daysCount} days, {step.slotsPerDay} slots per day
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ) : (
-              <p className="exam-muted">No exam period adjustments applied.</p>
-            )}
-            {lastResult.stats && (
-              <dl className="exam-stat-grid">
-                {STATS.map(({ key, label }) => {
-                  const value = lastResult.stats?.[key]
-                  return (
-                    <div key={key}>
-                      <dt>{label}</dt>
-                      <dd>{value == null ? 'Unavailable' : formatNumber.format(value)}</dd>
-                    </div>
-                  )
-                })}
-              </dl>
-            )}
-          </>
-        ) : (
-          <p className="exam-muted">No scheduling run yet.</p>
-        )}
-        {schedule && (
-          <p className="exam-muted">
-            Current schedule: {formatNumber.format(schedule.assignments.length)} assignments,{' '}
-            {schedule.daysCount} days, {schedule.slotsPerDay} slots per day.
-          </p>
-        )}
-      </section>
-
-      <section className="exam-glass exam-panel" aria-labelledby="dashboard-views">
-        <div className="exam-panel-heading">
-          <h2 id="dashboard-views">Views</h2>
-        </div>
-        {!schedule && (
-          <p className="exam-muted">Result views unlock when a schedule is available.</p>
-        )}
-        <ul className="exam-views">
-          {NAVIGATION_ITEMS.filter((item) => item.href !== '/home').map((item) => (
-            <li key={item.href}>
-              {isNavigationAvailable(item, schedule) ? (
-                <Link href={item.href} className="exam-view-link">
-                  {item.label}
-                  <span aria-hidden="true">→</span>
-                </Link>
-              ) : (
-                <span className="exam-view-link" role="link" aria-disabled="true">
-                  {item.label}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {step === null ? (
+        <section className="exam-welcome exam-glass" aria-labelledby="exam-welcome-title">
+          <div className="exam-welcome-copy">
+            <p className="exam-muted">{text.university}</p>
+            <h1 id="exam-welcome-title" tabIndex={-1}>
+              Exam <span>Studio</span>
+            </h1>
+            <p className="exam-welcome-description">{text.welcome}</p>
+            <div className="exam-welcome-actions">
+              <button
+                type="button"
+                ref={beginButton}
+                className="exam-primary-action"
+                onClick={() => setStep(0)}
+              >
+                {text.begin} <span aria-hidden="true">→</span>
+              </button>
+              <Link href="/dashboard" className="exam-text-link">
+                {text.openDashboard}
+              </Link>
+            </div>
+          </div>
+          <ol className="exam-welcome-steps" aria-label={text.setup}>
+            {importCategories.map((category, index) => {
+              const accepted = importStatus?.[category].status === 'accepted'
+              return (
+                <li key={category}>
+                  <span className="exam-step-number" data-complete={accepted} aria-hidden="true">
+                    {accepted ? '✓' : index + 1}
+                  </span>
+                  {text[category]}
+                  {accepted && <span className="sr-only"> · {text.status.accepted}</span>}
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      ) : (
+        <SetupWizard
+          requestedStep={step}
+          onStepChange={setStep}
+          onBackToWelcome={() => {
+            returnFocus.current = true
+            setStep(null)
+          }}
+          onFinish={() => setStep(null)}
+        />
+      )}
     </div>
   )
 }
