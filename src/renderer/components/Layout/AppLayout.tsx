@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react'
 import { SchedulerProgress } from '../SchedulerProgress'
 import { ToastContainer } from '../Toast'
+import { useMenuCommands } from '../../hooks/useMenuCommands'
 import { Sidebar } from './Sidebar'
 
 interface AppLayoutProps {
@@ -18,8 +19,7 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  // TODO [D1-2 | Demir Cücü]: Subscribe to window.api.onMenuCommand here and route 'open-help' and
-  // 'open-import' to the matching pages.
+  useMenuCommands()
   return (
     <div className="exam-shell">
       <Sidebar />

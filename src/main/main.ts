@@ -11,13 +11,14 @@
  * References: architecture.png (Electron Main Process), SRS NFR-01
  */
 import path from 'node:path'
-import { app } from 'electron'
+import { app, Menu } from 'electron'
 import serve from 'electron-serve'
 import { ExportService } from '../core/export/ExportService'
 import type { Schedule } from '../core/models/Schedule'
 import { DataStore } from '../core/store/DataStore'
 import { createWindow } from './helpers/createWindow'
 import { registerIpcHandlers } from './ipc'
+import { buildApplicationMenu } from './menu'
 import { SchedulerWorkerManager } from './workers/workerManager'
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -56,8 +57,7 @@ registerIpcHandlers({
     },
   })
 
-  // TODO [D1-2 | Demir Cücü]: Menu.setApplicationMenu(buildApplicationMenu(mainWindow)) once
-  // src/main/menu.ts is implemented.
+  Menu.setApplicationMenu(buildApplicationMenu(mainWindow))
 
   if (isProd) {
     await mainWindow.loadURL('app://./home')
