@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file navigation.ts
  * @module renderer/components/Layout
  *

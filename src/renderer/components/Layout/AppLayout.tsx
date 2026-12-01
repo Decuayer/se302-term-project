@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file AppLayout.tsx
  * @module renderer/components/Layout
  *

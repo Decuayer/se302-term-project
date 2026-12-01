@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Application navigation for the dashboard, import, results and help (D5-1).
  */
 import Image from 'next/image'

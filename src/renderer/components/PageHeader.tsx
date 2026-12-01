@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file PageHeader.tsx
  * @module renderer/components
  *

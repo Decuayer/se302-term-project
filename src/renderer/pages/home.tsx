@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Dashboard for import readiness, the latest scheduling result and available views (D5-1).
  */
 import Head from 'next/head'
