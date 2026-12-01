@@ -9,8 +9,10 @@
  * Owner: Demir Cücü (Electron Platform & IPC) - D1-3
  * References: architecture.png (Preload Script / contextBridge), SRS NFR-02
  */
-import { contextBridge } from 'electron'
-import type { ElectronApi } from '../shared/ipcTypes'
+import { contextBridge, ipcRenderer } from 'electron'
+import type { IpcRendererEvent } from 'electron'
+import type { ElectronApi, MenuCommand } from '../shared/ipcTypes'
+import { IPC_CHANNELS } from './ipc/channels'
 
 // TODO [D1-3 | Demir Cücü]: Implement every method with ipcRenderer.invoke / ipcRenderer.on using
 // IPC_CHANNELS from ./ipc/channels. Subscriptions must return an unsubscribe function that calls
@@ -28,7 +30,14 @@ const api: ElectronApi = {
   cancelScheduler: () => notImplemented('D1-3'),
   onSchedulerProgress: () => notImplemented('D1-3'),
   exportSchedule: () => notImplemented('D1-3'),
-  onMenuCommand: () => notImplemented('D1-2'),
+  onMenuCommand: (callback) => {
+    // Forward only the command string; the raw IpcRendererEvent never reaches the renderer.
+    const listener = (_event: IpcRendererEvent, command: MenuCommand) => callback(command)
+    ipcRenderer.on(IPC_CHANNELS.menuCommand, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.menuCommand, listener)
+    }
+  },
 }
 
 contextBridge.exposeInMainWorld('api', api)
