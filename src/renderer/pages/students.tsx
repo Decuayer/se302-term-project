@@ -10,13 +10,44 @@
  */
 import Head from 'next/head'
 import { PageHeader } from '../components/PageHeader'
-import { TaskPlaceholder } from '../components/TaskPlaceholder'
+import { useState } from 'react'
+import type { ExamAssignmentDto } from '../../shared/ipcTypes'
+import { DataTable } from '../components/DataTable'
+import type { DataTableColumn } from '../components/DataTable'
+import { StudentCalendarCard } from '../components/StudentCalendarCard'
+import { useAppStore } from '../store/useAppStore'
+
+const columns: DataTableColumn<ExamAssignmentDto>[] = [
+  { key: 'day', header: 'Day', render: (exam) => `Day ${exam.timeSlot.dayIndex + 1}` },
+  { key: 'slot', header: 'Slot', render: (exam) => exam.timeSlot.timeLabel },
+  { key: 'course', header: 'Course', render: (exam) => exam.courseId },
+  { key: 'classroom', header: 'Classroom', render: (exam) => exam.classroomId },
+]
 
 export default function StudentsPage() {
-  // TODO [D6-1 | Utku Durmaz]: Add a search box with autocomplete over all student IDs, filter
-  // useAppStore.schedule.assignments by studentIds, render the result with DataTable and one
-  // StudentCalendarCard per day (D6-3). Acceptance: selecting a student shows only that student's
-  // exams.
+  const schedule = useAppStore((state) => state.schedule)
+  const [studentId, setStudentId] = useState('')
+
+  const assignments = schedule?.assignments ?? []
+
+  const allStudentIds = [...new Set(assignments.flatMap((exam) => exam.studentIds))].sort()
+  const isValidStudent = allStudentIds.includes(studentId)
+
+  const studentExams = assignments
+    .filter((exam) => exam.studentIds.includes(studentId))
+    .sort(
+      (a, b) =>
+        a.timeSlot.dayIndex - b.timeSlot.dayIndex || a.timeSlot.slotIndex - b.timeSlot.slotIndex,
+    )
+
+  const days = Array.from({ length: schedule?.daysCount ?? 0 }, (_, dayIndex) => dayIndex)
+  const slotLabels = Array.from(
+    { length: schedule?.slotsPerDay ?? 0 },
+    (_, slotIndex) =>
+      assignments.find((exam) => exam.timeSlot.slotIndex === slotIndex)?.timeSlot.timeLabel ??
+      `Slot ${slotIndex + 1}`,
+  )
+
   return (
     <>
       <Head>
@@ -26,11 +57,51 @@ export default function StudentsPage() {
         title="Student Schedules"
         subtitle="Find a student to see their exam timetable."
       />
-      <TaskPlaceholder
-        taskId="D6-1"
-        owner="Utku Durmaz"
-        description="Student search with autocomplete and the student's exam list."
-      />
+
+      {!schedule ? (
+        <p>No schedule yet. Import the files and generate a schedule first.</p>
+      ) : (
+        <>
+          <label>
+            Student ID{' '}
+            <input
+              className="border"
+              list="student-ids"
+              value={studentId}
+              onChange={(event) => setStudentId(event.target.value)}
+              placeholder="e.g. Std_ID_017"
+            />
+          </label>
+          <datalist id="student-ids">
+            {allStudentIds.map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+
+          {!isValidStudent ? (
+            <p>Type a student ID and pick it from the list.</p>
+          ) : (
+            <>
+              <DataTable
+                columns={columns}
+                rows={studentExams}
+                getRowKey={(exam) => `${exam.courseId}-${exam.classroomId}`}
+              />
+
+              <div>
+                {days.map((dayIndex) => (
+                  <StudentCalendarCard
+                    key={dayIndex}
+                    dayIndex={dayIndex}
+                    slotLabels={slotLabels}
+                    exams={studentExams.filter((exam) => exam.timeSlot.dayIndex === dayIndex)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
     </>
   )
 }
