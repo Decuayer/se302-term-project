@@ -41,7 +41,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: url('/brand/arkaplan.png') 64% 46% / cover no-repeat;
+  background: url('/brand/arkaplan.webp') 64% 46% / cover no-repeat;
   opacity: 0.22;
   pointer-events: none;
   content: '';
