@@ -1,5 +1,12 @@
 /**
- * Application navigation for the dashboard, import, results and help (D5-1).
+ * @file Sidebar.tsx
+ * @module renderer/components/Layout
+ *
+ * Responsibility: Left navigation between the dashboard, import screen, result views
+ * and help.
+ *
+ * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
+ * References: architecture.png (Dashboard & Help Menu, Views Container), SRS Sec. 6
  */
 import Image from 'next/image'
 import Link from 'next/link'

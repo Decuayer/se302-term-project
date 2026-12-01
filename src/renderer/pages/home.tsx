@@ -1,5 +1,12 @@
 /**
- * Dashboard for import readiness, the latest scheduling result and available views (D5-1).
+ * @file home.tsx
+ * @module renderer/pages
+ *
+ * Responsibility: Dashboard shown at start-up. Summarizes the import status of the
+ * four input files, the last scheduling result and links to the available views.
+ *
+ * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
+ * References: architecture.png (Dashboard & Help Menu), SRS Sec. 6 step 1
  */
 import Head from 'next/head'
 import Link from 'next/link'
