@@ -9,9 +9,6 @@
  *
  * Owner: Demir Cücü (Electron Platform & IPC) - D1-1
  * References: architecture.png (Electron Main Process), SRS NFR-01
- *
- * TODO [D1-1 | Demir Cücü]: Push the skeleton to GitHub, enable branch protection on main and
- * develop (PR + passing CI required), and confirm every teammate can run `npm run dev`.
  */
 import path from 'node:path'
 import { app } from 'electron'
