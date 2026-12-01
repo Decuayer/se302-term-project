@@ -225,6 +225,13 @@ Unimplemented functions throw `NotImplementedError('<task-id>')`. Unit tests are
 
 ---
 
+## Project management
+
+- **Task Point System (TPS) spreadsheet** (view-only): [Google Sheets](https://docs.google.com/spreadsheets/d/1H4yYPcRJ-ugSMlewxH77ZAid_ZRqYY5ZLseLZJxqoMY/edit?usp=sharing)
+- **Trello board:** [Project Management](https://trello.com/b/axYHITpF/project-management)
+
+---
+
 ## Milestones
 
 | Milestone | Deliverable                                              | Due        |
