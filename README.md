@@ -166,16 +166,27 @@ Samples are in `data/` (250 students, 20 courses, 10 classrooms of 40 seats).
    git pull origin main
    git checkout -b feat/D2-1-students-courses-parser
    ```
-2. Implement the task, then run `npm run lint && npm run typecheck && npm test` and check the app with `npm run dev`.
+2. Implement the task, then run `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build:nopack` and check the app with `npm run dev`. Use `npm run format` to fix formatting.
 3. Commit using [Conventional Commits](https://www.conventionalcommits.org/) and include the task ID:
    `feat(parser): parse attendance blocks [D2-3]`
 4. Push **only your task branch**: `git push -u origin feat/D2-1-students-courses-parser`.
    Never push to `main`, and never use `--force`, `git reset --hard` or `git rebase`.
-5. Open a pull request from your branch into `main` with the task ID in the title, e.g. `[D2-1] Students and courses parser`. CI must pass.
-6. The project manager (Demir Cücü) reviews and merges the pull request. Move the Trello card to **Done** and copy the commit URL into the TPS spreadsheet.
+5. Open a pull request from your branch into `main` with the task ID in the title, e.g. `[D2-1] Students and courses parser`. Fill in every section of the [pull request template](.github/pull_request_template.md) (task ID and Trello link, summary, changes, how to test, screenshots for UI tasks, checklist). CI must pass.
+6. The project manager (Demir Cücü) is requested as reviewer automatically ([CODEOWNERS](.github/CODEOWNERS)), reviews the pull request and merges it with **Create a merge commit**. Squash and rebase merges are not used, so the original commit hashes, and the commit links in the TPS spreadsheet, stay valid. Move the Trello card to **Done** and copy the commit URL into the TPS spreadsheet.
 7. For a release, the project manager tags `vX.Y.Z` on `main` to trigger the Windows release build.
 
 To bring the latest `main` into your branch while working, run `git pull origin main` on your branch. If a merge conflict appears, ask the project manager before resolving it.
+
+### Branch protection on `main`
+
+`main` is protected on GitHub with these rules:
+
+- Changes reach `main` only through a pull request; direct pushes are rejected.
+- A pull request needs **1 approving review**. Approvals are dismissed when new commits are pushed.
+- The CI check **`verify`** (lint, format check, type-check, unit tests, no-pack build) must pass.
+- The branch must be **up to date with `main`** before merging. If GitHub reports it is behind, run `git pull origin main` on your branch and push, or use **Update branch** (merge, not rebase).
+- Force pushes to `main` and deleting `main` are blocked.
+- Admins are not forced through these rules, so the project manager, as repository admin, can merge their own pull requests after CI passes.
 
 Report every bug as a GitHub Issue (steps to reproduce, expected, actual, output, severity), as required by the course.
 
