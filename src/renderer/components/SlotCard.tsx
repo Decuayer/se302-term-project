@@ -15,12 +15,16 @@ export interface SlotCardProps {
   onSelect?(courseId: string): void
 }
 
-export function SlotCard({ assignment }: SlotCardProps) {
-  // TODO [D6-2 | Utku Durmaz]: Style the card, show the student count and call onSelect to open the
-  // course details. Keep it readable when several exams share one cell (NFR-04).
+export function SlotCard({ assignment, onSelect }: SlotCardProps) {
   return (
-    <div className="rounded border border-slate-200 bg-white px-2 py-1 text-xs">
-      {assignment.courseId} · {assignment.classroomId}
-    </div>
+    <button
+      type="button"
+      onClick={() => onSelect?.(assignment.courseId)}
+      className="mb-1 block w-full border p-1"
+    >
+      <strong>{assignment.courseId}</strong>
+      <br />
+      {assignment.classroomId} · {assignment.studentIds.length} students
+    </button>
   )
 }
