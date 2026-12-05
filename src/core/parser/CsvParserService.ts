@@ -18,15 +18,27 @@
  * Owner: Mehmet Çağan Karataş (Data Parsing & I/O) - D2-1, D2-2, D2-3
  * References: uml.png (CsvParserService), SRS FR-01..FR-04, Sec. 5
  */
+import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { NotImplementedError } from '../../shared/errors'
+import type { ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
 import type { Classroom } from '../models/Classroom'
-import type { Course } from '../models/Course'
-import type { Student } from '../models/Student'
+import { Course } from '../models/Course'
+import { Student } from '../models/Student'
+import { ParseError } from './ParseError'
 
 /** Course code -> registered student IDs, as read from AllAttendanceLists. */
 export type AttendanceMap = Map<string, string[]>
 
+interface NumberedLine {
+  lineNumber: number
+  text: string
+}
+
 export class CsvParserService {
+  // warnings from the last parse (duplicates etc.)
+  public lastIssues: ImportIssueDto[] = []
+
   /**
    * FR-01: parse AllStudents.
    * @param filePath absolute path of the selected file
@@ -34,10 +46,7 @@ export class CsvParserService {
    * @throws ParseError when the file is empty or unreadable
    */
   parseStudents(filePath: string): Student[] {
-    // TODO [D2-1 | Mehmet Çağan Karataş]: Read the file as UTF-8, skip the heading line
-    // ("ALL OF THE STUDENTS IN THE SYSTEM"), trim each line, ignore blank lines and warn on
-    // duplicate IDs. Acceptance: the sample file yields 250 students and no heading entry.
-    throw new NotImplementedError('D2-1')
+    return this.parseIdList(filePath, 'students', 'student ID').map((id) => new Student(id))
   }
 
   /**
@@ -47,9 +56,7 @@ export class CsvParserService {
    * @throws ParseError when the file is empty or unreadable
    */
   parseCourses(filePath: string): Course[] {
-    // TODO [D2-1 | Mehmet Çağan Karataş]: Same rules as parseStudents. Acceptance: the sample
-    // file yields 20 courses (CourseCode_01..CourseCode_20).
-    throw new NotImplementedError('D2-1')
+    return this.parseIdList(filePath, 'courses', 'course code').map((id) => new Course(id))
   }
 
   /**
@@ -83,8 +90,64 @@ export class CsvParserService {
    * Shared by all parse methods; handles BOM and CRLF line endings.
    */
   protected readLines(filePath: string): string[] {
-    // TODO [D2-1 | Mehmet Çağan Karataş]: Read with fs.readFileSync(filePath, 'utf8'), strip a
-    // UTF-8 BOM if present and split on /\r?\n/.
-    throw new NotImplementedError('D2-1')
+    const content = readFileSync(filePath, 'utf8')
+    return content.replace(/^\uFEFF/, '').split(/\r?\n/)
+  }
+
+  // used by parseStudents and parseCourses
+  private parseIdList(filePath: string, category: InputCategory, label: string): string[] {
+    const fileName = basename(filePath)
+    this.lastIssues = []
+
+    const lines = this.readNonEmptyLines(filePath, category)
+    // skip heading line (it has spaces), files without heading also work
+    if (lines.length > 0 && /\s/.test(lines[0].text)) lines.shift()
+    if (lines.length === 0) {
+      throw new ParseError(category, fileName, null, `The file contains no ${label}s.`)
+    }
+
+    const ids: string[] = []
+    const firstSeenAt = new Map<string, number>()
+    for (const { lineNumber, text } of lines) {
+      if (/[\s;,]/.test(text)) {
+        throw new ParseError(
+          category,
+          fileName,
+          lineNumber,
+          `Expected a single ${label}, found "${text}".`,
+        )
+      }
+      const previous = firstSeenAt.get(text)
+      if (previous !== undefined) {
+        this.lastIssues.push({
+          severity: 'warning',
+          fileName,
+          lineNumber,
+          message: `Duplicate ${label} "${text}" (first seen on line ${previous}); ignored.`,
+        })
+        continue
+      }
+      firstSeenAt.set(text, lineNumber)
+      ids.push(text)
+    }
+    return ids
+  }
+
+  private readNonEmptyLines(filePath: string, category: InputCategory): NumberedLine[] {
+    let raw: string[]
+    try {
+      raw = this.readLines(filePath)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new ParseError(
+        category,
+        basename(filePath),
+        null,
+        `The file cannot be read (${reason}).`,
+      )
+    }
+    return raw
+      .map((line, index) => ({ lineNumber: index + 1, text: line.trim() }))
+      .filter((line) => line.text.length > 0)
   }
 }
