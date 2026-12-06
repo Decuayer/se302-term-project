@@ -18,10 +18,19 @@ import type { Schedule } from '../core/models/Schedule'
 import { DataStore } from '../core/store/DataStore'
 import { createWindow } from './helpers/createWindow'
 import { registerIpcHandlers } from './ipc'
+import { scheduleFromDto } from './ipc/scheduleMapping'
+import { setAllowedOrigins, trustWebContents } from './ipc/security'
 import { buildApplicationMenu } from './menu'
 import { SchedulerWorkerManager } from './workers/workerManager'
 
 const isProd = process.env.NODE_ENV === 'production'
+/** Port of the Next.js dev server, passed by Nextron in development. */
+const devPort = process.argv[2]
+/** electron-serve serves the static export from this origin in production. */
+const PRODUCTION_ORIGIN = 'app://-'
+
+// Only the app's own pages may call the main process over IPC (D1-3).
+setAllowedOrigins(isProd ? [PRODUCTION_ORIGIN] : [`http://localhost:${devPort}`])
 
 if (isProd) {
   serve({ directory: 'app' })
@@ -32,15 +41,17 @@ if (isProd) {
 const dataStore = new DataStore()
 const workerManager = new SchedulerWorkerManager()
 const exportService = new ExportService()
-// TODO [D1-3 | Demir Cücü]: Store the last successful Schedule here when a run completes so the
-// export handlers can use it.
-const lastSchedule: Schedule | null = null
+/** Last successfully generated schedule, used by the export handlers. */
+let lastSchedule: Schedule | null = null
 
 registerIpcHandlers({
   dataStore,
   workerManager,
   exportService,
   getLastSchedule: () => lastSchedule,
+  onScheduleGenerated: (schedule) => {
+    lastSchedule = scheduleFromDto(schedule)
+  },
 })
 
 ;(async () => {
@@ -57,13 +68,13 @@ registerIpcHandlers({
     },
   })
 
+  trustWebContents(mainWindow.webContents)
   Menu.setApplicationMenu(buildApplicationMenu(mainWindow))
 
   if (isProd) {
-    await mainWindow.loadURL('app://./home')
+    await mainWindow.loadURL(`${PRODUCTION_ORIGIN}/home`)
   } else {
-    const port = process.argv[2]
-    await mainWindow.loadURL(`http://localhost:${port}/home`)
+    await mainWindow.loadURL(`http://localhost:${devPort}/home`)
     mainWindow.webContents.openDevTools()
   }
 })()

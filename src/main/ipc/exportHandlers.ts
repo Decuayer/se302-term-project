@@ -10,20 +10,25 @@
  * Collaborator: Demir Cücü (IPC wiring, D1-3)
  * References: SRS FR-10..FR-13 (exported views)
  */
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import type { ExportService } from '../../core/export/ExportService'
 import type { Schedule } from '../../core/models/Schedule'
 import { NotImplementedError } from '../../shared/errors'
 import type { ExportFormat, ExportResult } from '../../shared/ipcTypes'
 import { IPC_CHANNELS } from './channels'
+import { handleInvoke, ok } from './invoke'
+import { parseExportArgs } from './validators'
 
 export function registerExportHandlers(
   exportService: ExportService,
   getLastSchedule: () => Schedule | null,
 ): void {
-  ipcMain.handle(IPC_CHANNELS.exportSchedule, (event, format: ExportFormat) =>
-    handleExportSchedule(exportService, getLastSchedule, event, format),
-  )
+  // IPC wiring (D1-3): sender check, format validation and IpcResult wrapping.
+  handleInvoke(IPC_CHANNELS.exportSchedule, {
+    parse: parseExportArgs,
+    run: async (event, format) =>
+      ok(await handleExportSchedule(exportService, getLastSchedule, event, format)),
+  })
 }
 
 async function handleExportSchedule(
