@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { NotImplementedError } from '../../shared/errors'
 import type { ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
-import type { Classroom } from '../models/Classroom'
+import { Classroom } from '../models/Classroom'
 import { Course } from '../models/Course'
 import { Student } from '../models/Student'
 import { ParseError } from './ParseError'
@@ -37,7 +37,13 @@ interface NumberedLine {
 
 export class CsvParserService {
   // warnings from the last parse (duplicates etc.)
-  public lastIssues: ImportIssueDto[] = []
+  private warnings: ImportIssueDto[] = []
+
+  consumeWarnings(): ImportIssueDto[] {
+    const result = this.warnings
+    this.warnings = []
+    return result
+  }
 
   /**
    * FR-01: parse AllStudents.
@@ -66,10 +72,52 @@ export class CsvParserService {
    * @throws ParseError with the line number when a capacity is not a positive integer
    */
   parseClassrooms(filePath: string): Classroom[] {
-    // TODO [D2-2 | Mehmet Çağan Karataş]: Skip the heading line (it also contains ';'), split each
-    // line on ';', trim both parts and validate the capacity. Acceptance: the sample file yields
-    // 10 classrooms with capacity 40; "Classroom_02;40 " is accepted.
-    throw new NotImplementedError('D2-2')
+    const fileName = basename(filePath)
+    this.warnings = []
+
+    const lines = this.readNonEmptyLines(filePath, 'classrooms')
+    // heading has a ; too, skip first line if it is not id;number
+    if (lines.length > 0 && !/^[^\s;,]+\s*;\s*\d+$/.test(lines[0].text)) lines.shift()
+    if (lines.length === 0) {
+      throw new ParseError('classrooms', fileName, null, 'The file contains no classrooms.')
+    }
+
+    const classrooms: Classroom[] = []
+    const firstSeenAt = new Map<string, number>()
+    for (const { lineNumber, text } of lines) {
+      const parts = text.split(';').map((part) => part.trim())
+      if (parts.length !== 2 || parts[0] === '' || /[\s,]/.test(parts[0])) {
+        throw new ParseError(
+          'classrooms',
+          fileName,
+          lineNumber,
+          `Expected "classroomId;capacity", found "${text}".`,
+        )
+      }
+      const [classroomId, capacityText] = parts
+      const capacity = Number(capacityText)
+      if (!/^\d+$/.test(capacityText) || capacity <= 0) {
+        throw new ParseError(
+          'classrooms',
+          fileName,
+          lineNumber,
+          `Capacity of ${classroomId} must be a positive integer, found "${capacityText}".`,
+        )
+      }
+      const previous = firstSeenAt.get(classroomId)
+      if (previous !== undefined) {
+        this.warnings.push({
+          severity: 'warning',
+          fileName,
+          lineNumber,
+          message: `Duplicate classroom "${classroomId}" (first seen on line ${previous}); ignored.`,
+        })
+        continue
+      }
+      firstSeenAt.set(classroomId, lineNumber)
+      classrooms.push(new Classroom(classroomId, capacity))
+    }
+    return classrooms
   }
 
   /**
@@ -97,7 +145,7 @@ export class CsvParserService {
   // used by parseStudents and parseCourses
   private parseIdList(filePath: string, category: InputCategory, label: string): string[] {
     const fileName = basename(filePath)
-    this.lastIssues = []
+    this.warnings = []
 
     const lines = this.readNonEmptyLines(filePath, category)
     // skip heading line (it has spaces), files without heading also work
@@ -119,7 +167,7 @@ export class CsvParserService {
       }
       const previous = firstSeenAt.get(text)
       if (previous !== undefined) {
-        this.lastIssues.push({
+        this.warnings.push({
           severity: 'warning',
           fileName,
           lineNumber,

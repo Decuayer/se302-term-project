@@ -13,6 +13,7 @@ import { ParseError } from '../../../src/core/parser/ParseError'
 const DATA_DIR = resolve(__dirname, '../../../data')
 const STUDENTS_FILE = join(DATA_DIR, 'sampleData_AllStudents.csv')
 const COURSES_FILE = join(DATA_DIR, 'sampleData_AllCourses.csv')
+const CLASSROOMS_FILE = join(DATA_DIR, 'sampleData_AllClassroomsAndTheirCapacities.csv')
 
 const tempDir = mkdtempSync(join(tmpdir(), 'parser-test-'))
 afterAll(() => rmSync(tempDir, { recursive: true, force: true }))
@@ -39,7 +40,7 @@ describe('CsvParserService.parseStudents [D2-1]', () => {
       Array.from({ length: 250 }, (_, i) => `Std_ID_${String(i + 1).padStart(3, '0')}`),
     )
     expect(ids.some((id) => id.includes('ALL OF THE STUDENTS'))).toBe(false)
-    expect(parser.lastIssues).toEqual([])
+    expect(parser.consumeWarnings()).toEqual([])
   })
 
   it('skips the heading line and blank lines', () => {
@@ -69,8 +70,10 @@ describe('CsvParserService.parseStudents [D2-1]', () => {
     const file = tempFile('students-dup.csv', 'HEADING LINE\nStd_ID_001\nStd_ID_002\nStd_ID_001\n')
     const parser = new CsvParserService()
     expect(parser.parseStudents(file)).toHaveLength(2)
-    expect(parser.lastIssues).toHaveLength(1)
-    expect(parser.lastIssues[0]).toMatchObject({ severity: 'warning', lineNumber: 4 })
+    const warnings = parser.consumeWarnings()
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatchObject({ severity: 'warning', lineNumber: 4 })
+    expect(parser.consumeWarnings()).toHaveLength(0)
   })
 
   it('rejects a line that is not a single identifier with its line number', () => {
@@ -128,15 +131,79 @@ describe('CsvParserService.parseCourses [D2-1]', () => {
       'CourseCode_01',
       'CourseCode_02',
     ])
-    expect(parser.lastIssues).toHaveLength(1)
-    expect(parser.lastIssues[0]).toMatchObject({ severity: 'warning', lineNumber: 4 })
+    const warnings = parser.consumeWarnings()
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatchObject({ severity: 'warning', lineNumber: 4 })
+    expect(parser.consumeWarnings()).toHaveLength(0)
   })
 })
 
 describe('CsvParserService.parseClassrooms [D2-2]', () => {
-  it.todo('reads 10 classrooms with capacity 40 from the sample file')
-  it.todo('accepts trailing whitespace such as "Classroom_02;40 "')
-  it.todo('rejects a non-numeric capacity with the line number')
+  it('reads 10 classrooms with capacity 40 from the sample file', () => {
+    const classrooms = new CsvParserService().parseClassrooms(CLASSROOMS_FILE)
+    expect(classrooms).toHaveLength(10)
+    expect(classrooms[0].classroomId).toBe('Classroom_01')
+    expect(classrooms[9].classroomId).toBe('Classroom_10')
+    expect(classrooms.every((c) => c.capacity === 40)).toBe(true)
+  })
+
+  it('accepts trailing whitespace such as "Classroom_02;40 "', () => {
+    const file = tempFile(
+      'rooms-space.csv',
+      'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES\r\nClassroom_01;40\r\n Classroom_02 ; 40 \r\n\r\n',
+    )
+    const classrooms = new CsvParserService().parseClassrooms(file)
+    expect(classrooms.map((c) => [c.classroomId, c.capacity])).toEqual([
+      ['Classroom_01', 40],
+      ['Classroom_02', 40],
+    ])
+  })
+
+  it('accepts a file without a heading line', () => {
+    const file = tempFile('rooms-noheading.csv', 'Classroom_01;40\nClassroom_02;25\n')
+    expect(new CsvParserService().parseClassrooms(file)).toHaveLength(2)
+  })
+
+  it('rejects a non-numeric capacity with the line number', () => {
+    const file = tempFile('rooms-bad.csv', 'HEADING; LINE\nClassroom_01;40\nClassroom_02;forty\n')
+    expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
+    try {
+      new CsvParserService().parseClassrooms(file)
+    } catch (error) {
+      expect((error as ParseError).lineNumber).toBe(3)
+    }
+  })
+
+  it('rejects zero, negative and decimal capacities', () => {
+    for (const capacity of ['0', '-5', '40.5']) {
+      const file = tempFile(
+        `rooms-cap-${capacity}.csv`,
+        `HEADING; LINE\nClassroom_01;${capacity}\n`,
+      )
+      expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
+    }
+  })
+
+  it('rejects a line without exactly one semicolon', () => {
+    for (const line of ['Classroom_01', 'Classroom_01;40;extra', ';40']) {
+      const file = tempFile('rooms-format.csv', `HEADING; LINE\n${line}\n`)
+      expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
+    }
+  })
+
+  it('reports duplicate classrooms as warnings', () => {
+    const file = tempFile('rooms-dup.csv', 'HEADING; LINE\nClassroom_01;40\nClassroom_01;30\n')
+    const parser = new CsvParserService()
+    const classrooms = parser.parseClassrooms(file)
+    expect(classrooms).toHaveLength(1)
+    expect(classrooms[0].capacity).toBe(40)
+    expect(parser.consumeWarnings()[0]).toMatchObject({ severity: 'warning', lineNumber: 3 })
+  })
+
+  it('rejects an empty file', () => {
+    const file = tempFile('rooms-empty.csv', 'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES\n')
+    expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
+  })
 })
 
 describe('CsvParserService.parseAttendance [D2-3]', () => {
