@@ -110,7 +110,16 @@ type RunImpl = (
 
 function makeWorkerManager(run: RunImpl = async () => successResponse, isRunning = false) {
   return {
-    run: vi.fn(run),
+    // The real manager resolves with an IpcResult; the helpers above return bare responses.
+    run: vi.fn(
+      async (
+        payload: WorkerRunPayload,
+        options: WorkerRunOptions,
+      ): Promise<IpcResult<SchedulerRunResponse>> => ({
+        ok: true,
+        data: await run(payload, options),
+      }),
+    ),
     cancel: vi.fn(),
     isRunning: vi.fn(() => isRunning),
   } as unknown as SchedulerWorkerManager & { run: ReturnType<typeof vi.fn> }
@@ -324,7 +333,7 @@ describe('scheduler:run handler', () => {
 
   it('maps a failure inside the run to a structured error and a final "failed" event', async () => {
     const workerManager = makeWorkerManager(async () => {
-      throw new NotImplementedError('D1-4')
+      throw new NotImplementedError('D2-3')
     })
     registerSchedulerHandlers(makeDataStore(), workerManager)
     const { event, sender } = makeEvent()
@@ -408,6 +417,55 @@ describe('scheduler:run handler', () => {
       phase: 'failed',
       percent: 100,
       message: 'No valid schedule exists for these inputs.',
+    })
+  })
+})
+
+describe('scheduler:run with worker errors', () => {
+  it.each([
+    ['TIMEOUT', 'failed'],
+    ['WORKER_CRASHED', 'failed'],
+    ['ENGINE_ERROR', 'failed'],
+    ['CANCELLED', 'cancelled'],
+  ] as const)('passes %s through and ends with a "%s" event', async (code, phase) => {
+    const workerManager = makeWorkerManager()
+    workerManager.run.mockResolvedValueOnce({ ok: false, error: { code, message: `${code} text` } })
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+    const { event, sender } = makeEvent()
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(event, {
+      daysCount: 5,
+      slotsPerDay: 4,
+    })
+
+    expect(result).toEqual({ ok: false, error: { code, message: `${code} text` } })
+    expect(sender.send.mock.calls.at(-1)?.[1]).toEqual({
+      phase,
+      percent: null,
+      message: `${code} text`,
+    })
+  })
+})
+
+describe('scheduler:cancel handler', () => {
+  it('cancels through the worker manager and returns ok(null)', async () => {
+    const workerManager = makeWorkerManager()
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerCancel)(makeEvent().event)
+
+    expect(result).toEqual({ ok: true, data: null })
+    expect(workerManager.cancel).toHaveBeenCalledOnce()
+  })
+
+  it('rejects arguments and foreign senders', async () => {
+    registerSchedulerHandlers(makeDataStore(), makeWorkerManager())
+    const cancel = handlerFor(IPC_CHANNELS.schedulerCancel)
+    await expect(cancel(makeEvent().event, 'now')).resolves.toMatchObject({
+      error: { code: 'INVALID_INPUT' },
+    })
+    await expect(cancel(makeEvent({ trusted: false }).event)).resolves.toMatchObject({
+      error: { code: 'FORBIDDEN' },
     })
   })
 })
