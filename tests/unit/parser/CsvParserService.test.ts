@@ -31,6 +31,17 @@ describe('CsvParserService.parseStudents [D2-1]', () => {
     expect(students[249].studentId).toBe('Std_ID_250')
   })
 
+  it('reads exactly Std_ID_001..Std_ID_250 from the CRLF sample, without the heading', () => {
+    const parser = new CsvParserService()
+    const ids = parser.parseStudents(STUDENTS_FILE).map((s) => s.studentId)
+    // Exact match also proves that no "\r" is left and the last line (no final newline) is kept.
+    expect(ids).toEqual(
+      Array.from({ length: 250 }, (_, i) => `Std_ID_${String(i + 1).padStart(3, '0')}`),
+    )
+    expect(ids.some((id) => id.includes('ALL OF THE STUDENTS'))).toBe(false)
+    expect(parser.lastIssues).toEqual([])
+  })
+
   it('skips the heading line and blank lines', () => {
     const file = tempFile(
       'students.csv',
@@ -79,6 +90,13 @@ describe('CsvParserService.parseStudents [D2-1]', () => {
       ParseError,
     )
   })
+
+  it('rejects a zero-byte file and a heading-only file without a final newline', () => {
+    const zeroBytes = tempFile('students-zero.csv', '')
+    const headingOnly = tempFile('students-heading.csv', 'ALL OF THE STUDENTS IN THE SYSTEM')
+    expect(() => new CsvParserService().parseStudents(zeroBytes)).toThrow(ParseError)
+    expect(() => new CsvParserService().parseStudents(headingOnly)).toThrow(ParseError)
+  })
 })
 
 describe('CsvParserService.parseCourses [D2-1]', () => {
@@ -89,6 +107,29 @@ describe('CsvParserService.parseCourses [D2-1]', () => {
       Array.from({ length: 20 }, (_, i) => `CourseCode_${String(i + 1).padStart(2, '0')}`),
     )
     expect(courses[0].courseName).toBe('CourseCode_01')
+  })
+
+  it('skips the heading line and blank lines and trims values', () => {
+    const file = tempFile(
+      'courses.csv',
+      'ALL OF THE COURSES IN THE SYSTEM\r\n\r\n CourseCode_01 \r\n   \r\nCourseCode_02',
+    )
+    const ids = new CsvParserService().parseCourses(file).map((c) => c.courseId)
+    expect(ids).toEqual(['CourseCode_01', 'CourseCode_02'])
+  })
+
+  it('reports duplicate course codes as warnings and keeps one entry', () => {
+    const file = tempFile(
+      'courses-dup.csv',
+      'ALL OF THE COURSES IN THE SYSTEM\nCourseCode_01\nCourseCode_02\nCourseCode_01\n',
+    )
+    const parser = new CsvParserService()
+    expect(parser.parseCourses(file).map((c) => c.courseId)).toEqual([
+      'CourseCode_01',
+      'CourseCode_02',
+    ])
+    expect(parser.lastIssues).toHaveLength(1)
+    expect(parser.lastIssues[0]).toMatchObject({ severity: 'warning', lineNumber: 4 })
   })
 })
 
