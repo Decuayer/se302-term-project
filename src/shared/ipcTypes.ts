@@ -146,21 +146,99 @@ export interface ExportResult {
 export type MenuCommand = 'open-import' | 'open-help' | 'open-about'
 
 // ---------------------------------------------------------------------------
+// Results and errors across IPC (D1-3)
+// ---------------------------------------------------------------------------
+
+/**
+ * Stable error codes returned by every `window.api` call (NFR-03). Electron strips custom
+ * error properties from rejected invokes, so failures are returned as values instead.
+ */
+export type IpcErrorCode =
+  /** The request payload has the wrong type, shape or size. */
+  | 'INVALID_INPUT'
+  /** The call did not come from the application's own window. */
+  | 'FORBIDDEN'
+  /** Required input files are not loaded yet (FR-08). */
+  | 'NOT_READY'
+  /** A scheduling run is already in progress. */
+  | 'BUSY'
+  /** The feature behind this call is not implemented yet (skeleton stub). */
+  | 'NOT_IMPLEMENTED'
+  /** An input file could not be imported. */
+  | 'IMPORT_FAILED'
+  /** The scheduling engine reported an error. */
+  | 'ENGINE_ERROR'
+  /** The run was cancelled by the user. */
+  | 'CANCELLED'
+  /** The run exceeded its time limit. */
+  | 'TIMEOUT'
+  /** The worker thread stopped unexpectedly. */
+  | 'WORKER_CRASHED'
+  /** Any other unexpected failure. */
+  | 'INTERNAL_ERROR'
+
+export interface IpcError {
+  code: IpcErrorCode
+  /** Message that can be shown to the user as is. */
+  message: string
+}
+
+/** Return value of every invoke call on `window.api`. */
+export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: IpcError }
+
+// ---------------------------------------------------------------------------
 // API exposed on `window.api` by the preload script (D1-3)
 // ---------------------------------------------------------------------------
 
 export type Unsubscribe = () => void
 
-export interface ElectronApi {
-  importFile(request: ImportFileRequest): Promise<ImportFileState>
-  removeFile(category: InputCategory): Promise<ImportStatusMap>
-  getImportStatus(): Promise<ImportStatusMap>
-  runScheduler(request: SchedulerRunRequest): Promise<SchedulerRunResponse>
-  cancelScheduler(): Promise<void>
-  onSchedulerProgress(callback: (progress: SchedulerProgress) => void): Unsubscribe
-  exportSchedule(format: ExportFormat): Promise<ExportResult>
-  onMenuCommand(callback: (command: MenuCommand) => void): Unsubscribe
+/** Minimal shape of a DOM `File`, so this module also compiles without DOM typings. */
+export interface DroppedFile {
+  readonly name: string
+  readonly size: number
 }
+
+export interface ElectronApi {
+  importFile(request: ImportFileRequest): Promise<IpcResult<ImportFileState>>
+  removeFile(category: InputCategory): Promise<IpcResult<ImportStatusMap>>
+  getImportStatus(): Promise<IpcResult<ImportStatusMap>>
+  runScheduler(request: SchedulerRunRequest): Promise<IpcResult<SchedulerRunResponse>>
+  cancelScheduler(): Promise<IpcResult<null>>
+  onSchedulerProgress(callback: (progress: SchedulerProgress) => void): Unsubscribe
+  exportSchedule(format: ExportFormat): Promise<IpcResult<ExportResult>>
+  onMenuCommand(callback: (command: MenuCommand) => void): Unsubscribe
+  /**
+   * Absolute path of a file chosen in an <input type="file"> or dropped on the page
+   * (webUtils.getPathForFile; `File.path` no longer exists). Returns '' when the file has
+   * no path on disk.
+   */
+  getPathForFile(file: DroppedFile): string
+}
+
+// ---------------------------------------------------------------------------
+// IPC channel contract (D1-3). The channel name constants live in
+// src/main/ipc/channels.ts (runtime values); this map types each channel's payloads and
+// is checked against those constants at compile time.
+// ---------------------------------------------------------------------------
+
+/** Invoke channels (renderer -> main, ipcRenderer.invoke / ipcMain.handle). */
+export interface IpcInvokeContract {
+  'data:import-file': { args: [request: ImportFileRequest]; result: IpcResult<ImportFileState> }
+  'data:remove-file': { args: [category: InputCategory]; result: IpcResult<ImportStatusMap> }
+  'data:get-status': { args: []; result: IpcResult<ImportStatusMap> }
+  'scheduler:run': { args: [request: SchedulerRunRequest]; result: IpcResult<SchedulerRunResponse> }
+  'scheduler:cancel': { args: []; result: IpcResult<null> }
+  'export:schedule': { args: [format: ExportFormat]; result: IpcResult<ExportResult> }
+}
+
+/** Event channels (main -> renderer, webContents.send / ipcRenderer.on). */
+export interface IpcEventContract {
+  'scheduler:progress': SchedulerProgress
+  'menu:command': MenuCommand
+}
+
+export type IpcInvokeChannel = keyof IpcInvokeContract
+export type IpcEventChannel = keyof IpcEventContract
 
 // ---------------------------------------------------------------------------
 // Main process <-> worker thread messages (D1-4)

@@ -1,0 +1,455 @@
+import type { IpcMainInvokeEvent } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DataStore } from '../../../src/core/store/DataStore'
+import type {
+  SchedulerWorkerManager,
+  WorkerRunOptions,
+} from '../../../src/main/workers/workerManager'
+import type {
+  ImportFileState,
+  ImportStatusMap,
+  IpcResult,
+  SchedulerProgress,
+  SchedulerRunResponse,
+  WorkerRunPayload,
+} from '../../../src/shared/ipcTypes'
+
+const electron = vi.hoisted(() => ({
+  ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+}))
+vi.mock('electron', () => electron)
+
+const { IPC_CHANNELS } = await import('../../../src/main/ipc/channels')
+const { registerImportHandlers } = await import('../../../src/main/ipc/importHandlers')
+const { registerSchedulerHandlers } = await import('../../../src/main/ipc/schedulerHandlers')
+const { registerExportHandlers } = await import('../../../src/main/ipc/exportHandlers')
+const { registerIpcHandlers } = await import('../../../src/main/ipc')
+const { resetIpcSecurity, setAllowedOrigins, trustWebContents } =
+  await import('../../../src/main/ipc/security')
+const { NotImplementedError } = await import('../../../src/shared/errors')
+const { ParseError } = await import('../../../src/core/parser/ParseError')
+const { PROGRESS_INTERVAL_MS } = await import('../../../src/main/ipc/progressThrottle')
+
+const APP_ORIGIN = 'app://-'
+
+type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<IpcResult<unknown>>
+
+function handlerFor(channel: string): Handler {
+  const call = electron.ipcMain.handle.mock.calls.findLast(([name]) => name === channel)
+  expect(call, `handler for ${channel}`).toBeDefined()
+  return call?.[1] as Handler
+}
+
+let nextWebContentsId = 1
+
+/** A fake IPC event from a window; trusted unless told otherwise. */
+function makeEvent(options: { trusted?: boolean; origin?: string; subFrame?: boolean } = {}) {
+  const mainFrame = { origin: options.origin ?? APP_ORIGIN }
+  const sender = {
+    id: nextWebContentsId++,
+    mainFrame,
+    send: vi.fn(),
+    isDestroyed: vi.fn(() => false),
+    once: vi.fn(),
+  }
+  if (options.trusted ?? true) trustWebContents(sender as never)
+  const senderFrame = options.subFrame ? { origin: mainFrame.origin } : mainFrame
+  return { event: { sender, senderFrame } as unknown as IpcMainInvokeEvent, sender }
+}
+
+const fileState: ImportFileState = {
+  category: 'students',
+  status: 'accepted',
+  filePath: '/data/students.csv',
+  recordCount: 250,
+  issues: [],
+}
+const statusMap = { students: fileState } as unknown as ImportStatusMap
+
+function makeDataStore(overrides: Partial<Record<keyof DataStore, unknown>> = {}) {
+  return {
+    importFile: vi.fn(() => fileState),
+    removeFile: vi.fn(),
+    getStatus: vi.fn(() => statusMap),
+    isReady: vi.fn(() => true),
+    toWorkerPayload: vi.fn((daysCount: number, slotsPerDay: number): WorkerRunPayload => ({
+      studentIds: ['Std_ID_001'],
+      courses: [{ courseId: 'CourseCode_01', enrolledStudentIds: ['Std_ID_001'] }],
+      classrooms: [{ classroomId: 'Classroom_01', capacity: 40 }],
+      daysCount,
+      slotsPerDay,
+    })),
+    ...overrides,
+  } as unknown as DataStore & Record<string, ReturnType<typeof vi.fn>>
+}
+
+const successResponse: SchedulerRunResponse = {
+  success: true,
+  schedule: {
+    daysCount: 5,
+    slotsPerDay: 4,
+    assignments: [
+      {
+        courseId: 'CourseCode_01',
+        classroomId: 'Classroom_01',
+        timeSlot: { dayIndex: 0, slotIndex: 0, timeLabel: '09:00' },
+        studentIds: ['Std_ID_001'],
+      },
+    ],
+  },
+  relaxationsApplied: [],
+  conflictReport: null,
+  stats: { elapsedMs: 12, backtrackCount: 0, usedClassroomCount: 1, usedDayCount: 1, score: 1 },
+  errorMessage: null,
+}
+
+type RunImpl = (
+  payload: WorkerRunPayload,
+  options: WorkerRunOptions,
+) => Promise<SchedulerRunResponse>
+
+function makeWorkerManager(run: RunImpl = async () => successResponse, isRunning = false) {
+  return {
+    run: vi.fn(run),
+    cancel: vi.fn(),
+    isRunning: vi.fn(() => isRunning),
+  } as unknown as SchedulerWorkerManager & { run: ReturnType<typeof vi.fn> }
+}
+
+beforeEach(() => {
+  electron.ipcMain.handle.mockClear()
+  electron.ipcMain.removeHandler.mockClear()
+  resetIpcSecurity()
+  setAllowedOrigins([APP_ORIGIN])
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('IPC sender validation', () => {
+  it.each([
+    ['an untrusted window', { trusted: false }],
+    ['a foreign origin', { origin: 'https://evil.example' }],
+    ['a sub-frame', { subFrame: true }],
+  ])('rejects calls from %s with FORBIDDEN', async (_label, options) => {
+    const dataStore = makeDataStore()
+    registerImportHandlers(dataStore)
+    const { event } = makeEvent(options)
+
+    const result = await handlerFor(IPC_CHANNELS.getImportStatus)(event)
+
+    expect(result).toEqual({ ok: false, error: { code: 'FORBIDDEN', message: expect.any(String) } })
+    expect(dataStore.getStatus).not.toHaveBeenCalled()
+  })
+
+  it('rejects an event whose senderFrame is gone (null)', async () => {
+    registerImportHandlers(makeDataStore())
+    const { event } = makeEvent()
+    const orphan = { ...event, senderFrame: null } as unknown as IpcMainInvokeEvent
+
+    const result = await handlerFor(IPC_CHANNELS.getImportStatus)(orphan)
+    expect(result).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } })
+  })
+})
+
+describe('import handlers', () => {
+  it('imports a valid request through the DataStore', async () => {
+    const dataStore = makeDataStore()
+    registerImportHandlers(dataStore)
+    const request = { category: 'students', filePath: '/data/students.csv' }
+
+    const result = await handlerFor(IPC_CHANNELS.importFile)(makeEvent().event, request)
+
+    expect(result).toEqual({ ok: true, data: fileState })
+    expect(dataStore.importFile).toHaveBeenCalledWith('students', '/data/students.csv')
+  })
+
+  it.each([
+    ['no argument', []],
+    ['two arguments', [{ category: 'students', filePath: '/a.csv' }, 'extra']],
+    ['a string instead of an object', ['students']],
+    ['an array', [['students', '/a.csv']]],
+    ['an unknown category', [{ category: 'teachers', filePath: '/a.csv' }]],
+    ['a relative path', [{ category: 'students', filePath: 'students.csv' }]],
+    ['an empty path', [{ category: 'students', filePath: '' }]],
+    ['a non-string path', [{ category: 'students', filePath: 42 }]],
+    ['a NUL byte in the path', [{ category: 'students', filePath: '/a\0.csv' }]],
+    ['a path that is too long', [{ category: 'students', filePath: `/${'a'.repeat(5000)}` }]],
+    ['an unexpected field', [{ category: 'students', filePath: '/a.csv', admin: true }]],
+  ])('rejects %s with INVALID_INPUT', async (_label, args) => {
+    const dataStore = makeDataStore()
+    registerImportHandlers(dataStore)
+
+    const result = await handlerFor(IPC_CHANNELS.importFile)(makeEvent().event, ...args)
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+    expect(dataStore.importFile).not.toHaveBeenCalled()
+  })
+
+  it('removes a file and returns the new status', async () => {
+    const dataStore = makeDataStore()
+    registerImportHandlers(dataStore)
+
+    const result = await handlerFor(IPC_CHANNELS.removeFile)(makeEvent().event, 'courses')
+
+    expect(dataStore.removeFile).toHaveBeenCalledWith('courses')
+    expect(result).toEqual({ ok: true, data: statusMap })
+  })
+
+  it('maps a DataStore stub (NotImplementedError) to NOT_IMPLEMENTED', async () => {
+    const dataStore = makeDataStore({
+      getStatus: vi.fn(() => {
+        throw new NotImplementedError('D2-4')
+      }),
+    })
+    registerImportHandlers(dataStore)
+
+    const result = await handlerFor(IPC_CHANNELS.getImportStatus)(makeEvent().event)
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'NOT_IMPLEMENTED', message: 'This feature is not available yet (task D2-4).' },
+    })
+  })
+
+  it('maps a ParseError to IMPORT_FAILED with its readable message', async () => {
+    const dataStore = makeDataStore({
+      importFile: vi.fn(() => {
+        throw new ParseError('students', 'students.csv', 3, 'Expected a single student ID.')
+      }),
+    })
+    registerImportHandlers(dataStore)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const result = await handlerFor(IPC_CHANNELS.importFile)(makeEvent().event, {
+      category: 'students',
+      filePath: '/data/students.csv',
+    })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'IMPORT_FAILED', message: 'students.csv:3: Expected a single student ID.' },
+    })
+  })
+
+  it('maps an unexpected error to INTERNAL_ERROR without leaking internals', async () => {
+    const dataStore = makeDataStore({
+      getStatus: vi.fn(() => {
+        throw new Error('secret stack detail /Users/someone')
+      }),
+    })
+    registerImportHandlers(dataStore)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const result = await handlerFor(IPC_CHANNELS.getImportStatus)(makeEvent().event)
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } })
+    expect(JSON.stringify(result)).not.toContain('secret')
+    expect(consoleError).toHaveBeenCalledOnce()
+  })
+})
+
+describe('scheduler:run handler', () => {
+  const request = { daysCount: 5, slotsPerDay: 4 }
+
+  it('returns the schedule as plain JSON that survives structuredClone', async () => {
+    const dataStore = makeDataStore()
+    const workerManager = makeWorkerManager()
+    const onScheduleGenerated = vi.fn()
+    registerSchedulerHandlers(dataStore, workerManager, onScheduleGenerated)
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
+
+    expect(result).toEqual({ ok: true, data: successResponse })
+    expect(structuredClone(result)).toEqual(result)
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result)
+    expect(dataStore.toWorkerPayload).toHaveBeenCalledWith(5, 4)
+    expect(onScheduleGenerated).toHaveBeenCalledWith(successResponse.schedule)
+  })
+
+  it('returns NOT_READY when the input files are not loaded', async () => {
+    const workerManager = makeWorkerManager()
+    registerSchedulerHandlers(makeDataStore({ isReady: vi.fn(() => false) }), workerManager)
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'NOT_READY' } })
+    expect(workerManager.run).not.toHaveBeenCalled()
+  })
+
+  it('returns BUSY for a second call while a run is active', async () => {
+    let finish: (response: SchedulerRunResponse) => void = () => {}
+    let calls = 0
+    // The first run stays pending until finish() is called; later runs resolve at once.
+    const workerManager = makeWorkerManager(() =>
+      ++calls === 1
+        ? new Promise<SchedulerRunResponse>((resolve) => (finish = resolve))
+        : Promise.resolve(successResponse),
+    )
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+    const run = handlerFor(IPC_CHANNELS.schedulerRun)
+
+    const first = run(makeEvent().event, request)
+    const second = await run(makeEvent().event, request)
+    expect(second).toMatchObject({ ok: false, error: { code: 'BUSY' } })
+
+    finish(successResponse)
+    await expect(first).resolves.toMatchObject({ ok: true })
+    // The run is over, so a new one is accepted again.
+    await expect(run(makeEvent().event, request)).resolves.toMatchObject({ ok: true })
+    expect(workerManager.run).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns BUSY when the worker manager reports a running job', async () => {
+    registerSchedulerHandlers(makeDataStore(), makeWorkerManager(undefined, true))
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
+    expect(result).toMatchObject({ ok: false, error: { code: 'BUSY' } })
+  })
+
+  it.each([
+    ['zero days', { daysCount: 0, slotsPerDay: 4 }],
+    ['fractional slots', { daysCount: 5, slotsPerDay: 2.5 }],
+    ['too many days', { daysCount: 1000, slotsPerDay: 4 }],
+    ['a string', { daysCount: '5', slotsPerDay: 4 }],
+    ['a missing field', { daysCount: 5 }],
+  ])('rejects %s with INVALID_INPUT', async (_label, badRequest) => {
+    const workerManager = makeWorkerManager()
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, badRequest)
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+    expect(workerManager.run).not.toHaveBeenCalled()
+  })
+
+  it('maps a failure inside the run to a structured error and a final "failed" event', async () => {
+    const workerManager = makeWorkerManager(async () => {
+      throw new NotImplementedError('D1-4')
+    })
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+    const { event, sender } = makeEvent()
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(event, request)
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'NOT_IMPLEMENTED' } })
+    expect(sender.send.mock.calls.at(-1)).toEqual([
+      IPC_CHANNELS.schedulerProgress,
+      expect.objectContaining({ phase: 'failed' }),
+    ])
+  })
+
+  it('throttles progress to the sender and always delivers the final event', async () => {
+    vi.useFakeTimers()
+    const updates: SchedulerProgress[] = Array.from({ length: 50 }, (_, i) => ({
+      phase: 'searching',
+      percent: i * 2,
+      message: `Step ${i}`,
+    }))
+    let finish: () => void = () => {}
+    const workerManager = makeWorkerManager(
+      (_payload, options) =>
+        new Promise<SchedulerRunResponse>((resolve) => {
+          // 50 updates within 5 ms, far faster than the 100 ms interval.
+          for (const update of updates) options.onProgress?.(update)
+          finish = () => resolve(successResponse)
+        }),
+    )
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+    const { event, sender } = makeEvent()
+
+    const pending = handlerFor(IPC_CHANNELS.schedulerRun)(event, request)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS * 3)
+    finish()
+    await pending
+
+    const sent = sender.send.mock.calls.map(([channel, payload]) => {
+      expect(channel).toBe(IPC_CHANNELS.schedulerProgress)
+      return payload as SchedulerProgress
+    })
+    // First update ('preparing') immediately, then at most one per interval, then the final event.
+    expect(sent.length).toBeLessThanOrEqual(4)
+    expect(sent[0].phase).toBe('preparing')
+    expect(sent).toContainEqual(updates.at(-1))
+    expect(sent.at(-1)).toEqual({
+      phase: 'completed',
+      percent: 100,
+      message: 'Schedule generated.',
+    })
+  })
+
+  it('does not send progress to a window that has been destroyed', async () => {
+    registerSchedulerHandlers(makeDataStore(), makeWorkerManager())
+    const { event, sender } = makeEvent()
+    sender.isDestroyed.mockReturnValue(true)
+
+    await expect(handlerFor(IPC_CHANNELS.schedulerRun)(event, request)).resolves.toMatchObject({
+      ok: true,
+    })
+    expect(sender.send).not.toHaveBeenCalled()
+  })
+
+  it('reports an engine "no valid schedule" result as ok data with a final failed event', async () => {
+    const noSolution: SchedulerRunResponse = {
+      ...successResponse,
+      success: false,
+      schedule: null,
+      errorMessage: 'No valid schedule exists for these inputs.',
+    }
+    registerSchedulerHandlers(
+      makeDataStore(),
+      makeWorkerManager(async () => noSolution),
+    )
+    const { event, sender } = makeEvent()
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(event, request)
+
+    expect(result).toEqual({ ok: true, data: noSolution })
+    expect(sender.send.mock.calls.at(-1)?.[1]).toEqual({
+      phase: 'failed',
+      percent: 100,
+      message: 'No valid schedule exists for these inputs.',
+    })
+  })
+})
+
+describe('export handler wiring', () => {
+  it('rejects an unknown format and maps the D2-5 stub to NOT_IMPLEMENTED', async () => {
+    registerExportHandlers({} as never, () => null)
+    const handler = handlerFor(IPC_CHANNELS.exportSchedule)
+
+    await expect(handler(makeEvent().event, 'docx')).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    })
+    await expect(handler(makeEvent().event, 'csv')).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IMPLEMENTED' },
+    })
+  })
+})
+
+describe('registerIpcHandlers', () => {
+  it('registers every invoke channel exactly once, even when called again', () => {
+    const dependencies = {
+      dataStore: makeDataStore(),
+      workerManager: makeWorkerManager(),
+      exportService: {} as never,
+      getLastSchedule: () => null,
+      onScheduleGenerated: () => {},
+    }
+    registerIpcHandlers(dependencies)
+    registerIpcHandlers(dependencies)
+
+    const channels = electron.ipcMain.handle.mock.calls.map(([channel]) => channel as string)
+    expect(channels.sort()).toEqual(
+      [
+        IPC_CHANNELS.importFile,
+        IPC_CHANNELS.removeFile,
+        IPC_CHANNELS.getImportStatus,
+        IPC_CHANNELS.schedulerRun,
+        IPC_CHANNELS.schedulerCancel,
+        IPC_CHANNELS.exportSchedule,
+      ].sort(),
+    )
+  })
+})

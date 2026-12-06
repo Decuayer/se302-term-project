@@ -2,14 +2,27 @@
  * @file createWindow.ts
  * @module main/helpers
  *
- * Responsibility: Creates a BrowserWindow with secure defaults (contextIsolation on,
- * nodeIntegration off) and restores the last window position and size.
+ * Responsibility: Creates a BrowserWindow with enforced security settings
+ * (contextIsolation and sandbox on, nodeIntegration off, webSecurity on) and restores
+ * the last window position and size.
  * Adapted from the Nextron TypeScript template (MIT).
  *
  * Owner: Demir Cücü (Electron Platform & IPC) - D1-1
  */
 import { screen, BrowserWindow, BrowserWindowConstructorOptions, Rectangle } from 'electron'
 import Store from 'electron-store'
+
+/**
+ * Security settings applied to every window (SRS NFR-02). They are applied after the
+ * caller's webPreferences, so they cannot be switched off by accident.
+ */
+export const SECURE_WEB_PREFERENCES = {
+  contextIsolation: true,
+  nodeIntegration: false,
+  nodeIntegrationInWorker: false,
+  sandbox: true,
+  webSecurity: true,
+} as const satisfies BrowserWindowConstructorOptions['webPreferences']
 
 export const createWindow = (
   windowName: string,
@@ -79,9 +92,8 @@ export const createWindow = (
     ...state,
     ...options,
     webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
       ...options.webPreferences,
+      ...SECURE_WEB_PREFERENCES,
     },
   })
 

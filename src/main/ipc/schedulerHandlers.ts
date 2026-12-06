@@ -10,38 +10,106 @@
  * References: architecture.png (ipcRenderer.invoke('scheduler:run'), 'scheduler:progress',
  *             Validated Schedule JSON), SRS FR-08, FR-09, NFR-02
  */
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import type { DataStore } from '../../core/store/DataStore'
 import { NotImplementedError } from '../../shared/errors'
-import type { SchedulerRunRequest, SchedulerRunResponse } from '../../shared/ipcTypes'
+import type {
+  IpcResult,
+  ScheduleDto,
+  SchedulerProgress,
+  SchedulerRunRequest,
+  SchedulerRunResponse,
+} from '../../shared/ipcTypes'
 import type { SchedulerWorkerManager } from '../workers/workerManager'
 import { IPC_CHANNELS } from './channels'
+import { fail, handleInvoke, logUnexpectedError, ok, toIpcError } from './invoke'
+import { createProgressThrottle } from './progressThrottle'
+import { parseNoArgs, parseSchedulerRunArgs } from './validators'
+
+/** Tracks the single run that may be active at a time. */
+interface RunState {
+  running: boolean
+  onScheduleGenerated: (schedule: ScheduleDto) => void
+}
 
 export function registerSchedulerHandlers(
   dataStore: DataStore,
   workerManager: SchedulerWorkerManager,
+  onScheduleGenerated: (schedule: ScheduleDto) => void = () => {},
 ): void {
-  ipcMain.handle(IPC_CHANNELS.schedulerRun, (event, request: SchedulerRunRequest) =>
-    handleRunScheduler(dataStore, workerManager, event, request),
-  )
-  ipcMain.handle(IPC_CHANNELS.schedulerCancel, () => handleCancelScheduler(workerManager))
+  const state: RunState = { running: false, onScheduleGenerated }
+  handleInvoke(IPC_CHANNELS.schedulerRun, {
+    parse: parseSchedulerRunArgs,
+    run: (event, request) => handleRunScheduler(dataStore, workerManager, state, event, request),
+  })
+  handleInvoke(IPC_CHANNELS.schedulerCancel, {
+    parse: parseNoArgs,
+    run: () => handleCancelScheduler(workerManager),
+  })
 }
 
 async function handleRunScheduler(
   dataStore: DataStore,
   workerManager: SchedulerWorkerManager,
+  state: RunState,
   event: IpcMainInvokeEvent,
   request: SchedulerRunRequest,
-): Promise<SchedulerRunResponse> {
-  // TODO [D1-3 | Demir Cücü]: Reject when dataStore.isReady() is false (FR-08). Build the payload with
-  // dataStore.toWorkerPayload(request.daysCount, request.slotsPerDay), call workerManager.run and
-  // forward each progress update with event.sender.send(IPC_CHANNELS.schedulerProgress, progress).
-  // Acceptance: the renderer receives SchedulerRunResponse and progress events while the UI stays
-  // responsive (SRS Sec. 7).
-  throw new NotImplementedError('D1-3')
+): Promise<IpcResult<SchedulerRunResponse>> {
+  if (state.running || workerManager.isRunning()) {
+    return fail(
+      'BUSY',
+      'A schedule is already being generated. Wait for it to finish or cancel it.',
+    )
+  }
+  if (!dataStore.isReady()) {
+    return fail('NOT_READY', 'Import all four input files before generating the schedule.')
+  }
+
+  // Set synchronously, before the first await, so a second call is answered with BUSY.
+  state.running = true
+  const sender = event.sender
+  const progress = createProgressThrottle((update) => {
+    if (!sender.isDestroyed()) sender.send(IPC_CHANNELS.schedulerProgress, update)
+  })
+
+  let result: IpcResult<SchedulerRunResponse>
+  try {
+    progress.push({ phase: 'preparing', percent: 0, message: 'Preparing the input data…' })
+    const payload = dataStore.toWorkerPayload(request.daysCount, request.slotsPerDay)
+    const response = await workerManager.run(payload, { onProgress: progress.push })
+    if (response.success && response.schedule) state.onScheduleGenerated(response.schedule)
+    result = ok(response)
+  } catch (error) {
+    logUnexpectedError(IPC_CHANNELS.schedulerRun, error)
+    result = { ok: false, error: toIpcError(error) }
+  } finally {
+    state.running = false
+  }
+
+  progress.finish(toFinalProgress(result))
+  return result
 }
 
-async function handleCancelScheduler(workerManager: SchedulerWorkerManager): Promise<void> {
-  // TODO [D1-4 | Demir Cücü]: Call workerManager.cancel().
+/** The last progress event of a run; always delivered, even when the run failed. */
+export function toFinalProgress(result: IpcResult<SchedulerRunResponse>): SchedulerProgress {
+  if (result.ok) {
+    return result.data.success
+      ? { phase: 'completed', percent: 100, message: 'Schedule generated.' }
+      : {
+          phase: 'failed',
+          percent: 100,
+          message: result.data.errorMessage ?? 'No valid schedule could be generated.',
+        }
+  }
+  if (result.error.code === 'CANCELLED') {
+    return { phase: 'cancelled', percent: null, message: result.error.message }
+  }
+  return { phase: 'failed', percent: null, message: result.error.message }
+}
+
+async function handleCancelScheduler(
+  workerManager: SchedulerWorkerManager,
+): Promise<IpcResult<null>> {
+  // TODO [D1-4 | Demir Cücü]: Call workerManager.cancel() and return ok(null).
   throw new NotImplementedError('D1-4')
 }
