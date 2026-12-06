@@ -255,7 +255,8 @@ export interface WorkerRunPayload {
   slotsPerDay: number
 }
 
+/** Messages posted by the scheduler worker; the only shapes the worker manager accepts. */
 export type WorkerResponse =
   | { type: 'progress'; payload: SchedulerProgress }
   | { type: 'result'; payload: SchedulerRunResponse }
-  | { type: 'error'; payload: { message: string } }
+  | { type: 'error'; payload: IpcError }

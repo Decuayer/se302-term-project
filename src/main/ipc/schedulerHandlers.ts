@@ -12,7 +12,6 @@
  */
 import type { IpcMainInvokeEvent } from 'electron'
 import type { DataStore } from '../../core/store/DataStore'
-import { NotImplementedError } from '../../shared/errors'
 import type {
   IpcResult,
   ScheduleDto,
@@ -76,9 +75,10 @@ async function handleRunScheduler(
   try {
     progress.push({ phase: 'preparing', percent: 0, message: 'Preparing the input data…' })
     const payload = dataStore.toWorkerPayload(request.daysCount, request.slotsPerDay)
-    const response = await workerManager.run(payload, { onProgress: progress.push })
-    if (response.success && response.schedule) state.onScheduleGenerated(response.schedule)
-    result = ok(response)
+    result = await workerManager.run(payload, { onProgress: progress.push })
+    if (result.ok && result.data.success && result.data.schedule) {
+      state.onScheduleGenerated(result.data.schedule)
+    }
   } catch (error) {
     logUnexpectedError(IPC_CHANNELS.schedulerRun, error)
     result = { ok: false, error: toIpcError(error) }
@@ -107,9 +107,10 @@ export function toFinalProgress(result: IpcResult<SchedulerRunResponse>): Schedu
   return { phase: 'failed', percent: null, message: result.error.message }
 }
 
+/** Cancelling when nothing is running is a harmless no-op. */
 async function handleCancelScheduler(
   workerManager: SchedulerWorkerManager,
 ): Promise<IpcResult<null>> {
-  // TODO [D1-4 | Demir Cücü]: Call workerManager.cancel() and return ok(null).
-  throw new NotImplementedError('D1-4')
+  await workerManager.cancel()
+  return ok(null)
 }

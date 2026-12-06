@@ -69,6 +69,10 @@ registerIpcHandlers({
   })
 
   trustWebContents(mainWindow.webContents)
+  // No orphaned scheduler threads: stop an active run when its window goes away (D1-4).
+  mainWindow.on('closed', () => {
+    void workerManager.cancel()
+  })
   Menu.setApplicationMenu(buildApplicationMenu(mainWindow))
 
   if (isProd) {
@@ -78,6 +82,10 @@ registerIpcHandlers({
     mainWindow.webContents.openDevTools()
   }
 })()
+
+app.on('before-quit', () => {
+  void workerManager.cancel()
+})
 
 app.on('window-all-closed', () => {
   app.quit()
