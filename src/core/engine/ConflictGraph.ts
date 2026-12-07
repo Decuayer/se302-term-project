@@ -9,7 +9,6 @@
  * Owner: Alp Salın (CSP Engine) - D4-1
  * References: architecture.png (CSP Algorithm Pipeline), data/sampleData_AllAttendanceLists.csv
  */
-import { NotImplementedError } from '../../shared/errors'
 import type { Course } from '../models/Course'
 
 export class ConflictGraph {
@@ -20,27 +19,50 @@ export class ConflictGraph {
 
   /** Builds the adjacency map from Course.enrolledStudentIds. */
   build(): void {
-    // TODO [D4-1 | Alp Salın]: Index studentId -> courseIds, then add a weighted edge for every pair
-    // of courses sharing a student. Acceptance: the sample data produces a 20-node graph.
-    throw new NotImplementedError('D4-1')
+    this.adjacency.clear()
+
+    // Every course is a node, even if it has no conflicts.
+    for (const course of this.courses) {
+      this.adjacency.set(course.courseId, new Map<string, number>())
+    }
+
+    // studentId -> courses the student is registered in
+    const studentToCourseIds = new Map<string, string[]>()
+    for (const course of this.courses) {
+      for (const studentId of new Set(course.enrolledStudentIds)) {
+        const courseIds = studentToCourseIds.get(studentId)
+        if (courseIds) {
+          courseIds.push(course.courseId)
+        } else {
+          studentToCourseIds.set(studentId, [course.courseId])
+        }
+      }
+    }
+
+    // Every pair of courses sharing a student gets (or increments) an edge.
+    for (const courseIds of studentToCourseIds.values()) {
+      for (let i = 0; i < courseIds.length; i++) {
+        for (let j = i + 1; j < courseIds.length; j++) {
+          this.addEdge(courseIds[i], courseIds[j])
+          this.addEdge(courseIds[j], courseIds[i])
+        }
+      }
+    }
   }
 
   /** Courses that share at least one student with `courseId`. */
   getNeighbors(courseId: string): string[] {
-    // TODO [D4-1 | Alp Salın]: Return the keys of adjacency.get(courseId), or [] if none.
-    throw new NotImplementedError('D4-1')
+    return Array.from(this.adjacency.get(courseId)?.keys() ?? [])
   }
 
   /** Number of students registered in both courses (0 if not adjacent). */
   getSharedStudentCount(courseIdA: string, courseIdB: string): number {
-    // TODO [D4-1 | Alp Salın]: Return the edge weight between the two courses.
-    throw new NotImplementedError('D4-1')
+    return this.adjacency.get(courseIdA)?.get(courseIdB) ?? 0
   }
 
   /** Number of conflicting courses of `courseId`. */
   getDegree(courseId: string): number {
-    // TODO [D4-1 | Alp Salın]: Return the neighbor count of courseId.
-    throw new NotImplementedError('D4-1')
+    return this.adjacency.get(courseId)?.size ?? 0
   }
 
   /**
@@ -48,8 +70,18 @@ export class ConflictGraph {
    * registeredCount, then by courseId so the order is deterministic.
    */
   getOrderedCourses(): Course[] {
-    // TODO [D4-1 | Alp Salın]: Sort a copy of `courses` by (degree desc, registeredCount desc,
-    // courseId asc). Acceptance: the ordering is identical across runs.
-    throw new NotImplementedError('D4-1')
+    return [...this.courses].sort((a, b) => {
+      const degreeDiff = this.getDegree(b.courseId) - this.getDegree(a.courseId)
+      if (degreeDiff !== 0) return degreeDiff
+      const sizeDiff = b.registeredCount - a.registeredCount
+      if (sizeDiff !== 0) return sizeDiff
+      return a.courseId < b.courseId ? -1 : a.courseId > b.courseId ? 1 : 0
+    })
+  }
+
+  private addEdge(from: string, to: string): void {
+    const neighbors = this.adjacency.get(from)
+    if (!neighbors) return
+    neighbors.set(to, (neighbors.get(to) ?? 0) + 1)
   }
 }

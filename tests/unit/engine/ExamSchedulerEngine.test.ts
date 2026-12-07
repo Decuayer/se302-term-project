@@ -3,26 +3,693 @@
  * Owner: Alp Salın - D4-1, D4-2, D4-3, D4-4, D4-5
  * Replace each it.todo with a real test when the task is implemented.
  */
-import { describe, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  DEFAULT_SCHEDULER_CONFIG,
+  getSlotLabel,
+  type SchedulerConfig,
+} from '../../../src/core/config/defaults'
+import { ConflictGraph } from '../../../src/core/engine/ConflictGraph'
+import { ExamSchedulerEngine } from '../../../src/core/engine/ExamSchedulerEngine'
+import { nextRelaxationStep, type RelaxationStep } from '../../../src/core/engine/relaxation'
+import { scoreCandidate, scoreSchedule } from '../../../src/core/engine/scoring'
+import { Classroom } from '../../../src/core/models/Classroom'
+import { Course } from '../../../src/core/models/Course'
+import { ExamAssignment } from '../../../src/core/models/ExamAssignment'
+import { Schedule } from '../../../src/core/models/Schedule'
+import { TimeSlot } from '../../../src/core/models/TimeSlot'
+import { ScheduleConstraintValidator } from '../../../src/core/constraints/ScheduleConstraintValidator'
+import { Student } from '../../../src/core/models/Student'
+import { toSchedulerRunResponse } from '../../../src/main/ipc/scheduleMapping'
+import { handleRunRequest, toRunResponse } from '../../../src/main/workers/schedulerWorker'
+import type { SchedulerProgress, WorkerResponse } from '../../../src/shared/ipcTypes'
+import { fakeValidateFullSchedule, readSampleData } from '../../helpers/fakeConstraints'
+import { SAMPLE_COUNTS, SAMPLE_FILES } from '../../helpers/sampleData'
+
+// The hard-constraint layer (D3-2..D3-6) is not merged yet: the engine tests use the stand-ins
+// from tests/helpers/fakeConstraints.ts. Remove these mocks once D3-* is merged.
+vi.mock('../../../src/core/constraints/candidateSlots', async () => {
+  const fake = await import('../../helpers/fakeConstraints')
+  return {
+    generateCandidateSlots: fake.fakeGenerateCandidateSlots,
+    countCandidateSlots: (...args: Parameters<typeof fake.fakeGenerateCandidateSlots>) =>
+      fake.fakeGenerateCandidateSlots(...args).length,
+  }
+})
+vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
+  const fake = await import('../../helpers/fakeConstraints')
+  return {
+    ...(await importOriginal<typeof import('../../../src/core/constraints/ConflictReport')>()),
+    buildConflictReport: fake.fakeBuildConflictReport,
+  }
+})
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
+    (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
+  )
+})
+
+/** Runs the engine on the sample data with the default 5 days × 4 slots. */
+function runOnSample(
+  overrides: Partial<ConstructorParameters<typeof ExamSchedulerEngine>[0]> = {},
+) {
+  const data = readSampleData()
+  const engine = new ExamSchedulerEngine({
+    ...data,
+    daysCount: DEFAULT_SCHEDULER_CONFIG.daysCount,
+    slotsPerDay: DEFAULT_SCHEDULER_CONFIG.slotsPerDay,
+    ...overrides,
+  })
+  return { data, result: engine.generateSchedule() }
+}
+
+/** Three courses that all share one student. */
+function triangle(): { students: Student[]; courses: Course[]; classrooms: Classroom[] } {
+  return {
+    students: [new Student('s1', ['A', 'B', 'C'])],
+    courses: ['A', 'B', 'C'].map((id) => new Course(id, id, ['s1'])),
+    classrooms: [new Classroom('R1', 10)],
+  }
+}
+
+/**
+ * Minimal reader for the sample attendance file (course code line, then a bracketed student
+ * list). The real parser is D2-3; this keeps the D4-1 test independent of it.
+ */
+function readSampleAttendance(): Course[] {
+  const lines = readFileSync(SAMPLE_FILES.attendance, 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+  const courses: Course[] = []
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const studentIds = [...lines[i + 1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+    courses.push(new Course(lines[i], lines[i], studentIds))
+  }
+  return courses
+}
+
+/** Exposes the protected relaxation state for tests. */
+class RelaxationProbe extends ExamSchedulerEngine {
+  relax(): void {
+    this.relaxConstraints()
+  }
+  get period() {
+    return { daysCount: this.daysCount, slotsPerDay: this.slotsPerDay }
+  }
+  get steps(): RelaxationStep[] {
+    return this.relaxationsApplied
+  }
+}
+
+function exam(courseId: string, classroomId: string, day: number, slot: number): ExamAssignment {
+  return new ExamAssignment(courseId, classroomId, new TimeSlot(day, slot, ''), [])
+}
 
 describe('ConflictGraph [D4-1]', () => {
-  it.todo('builds a 20-node graph from the sample attendance data')
-  it.todo('orders courses deterministically by degree, size and code')
+  it('builds a 20-node graph from the sample attendance data', () => {
+    const courses = readSampleAttendance()
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    expect(courses).toHaveLength(SAMPLE_COUNTS.courses)
+    for (const course of courses) {
+      // every course is a node; neighbors are other sample courses, never itself
+      const neighbors = graph.getNeighbors(course.courseId)
+      expect(neighbors).not.toContain(course.courseId)
+      expect(graph.getDegree(course.courseId)).toBe(neighbors.length)
+      for (const other of neighbors) {
+        const shared = course.enrolledStudentIds.filter((id) =>
+          courses.find((c) => c.courseId === other)!.enrolledStudentIds.includes(id),
+        ).length
+        expect(shared).toBeGreaterThan(0)
+        expect(graph.getSharedStudentCount(course.courseId, other)).toBe(shared)
+        expect(graph.getSharedStudentCount(other, course.courseId)).toBe(shared)
+      }
+    }
+  })
+
+  it('has exactly the 20 sample courses as nodes and an edge for every pair sharing a student', () => {
+    const courses = readSampleAttendance()
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    const ordered = graph.getOrderedCourses().map((c) => c.courseId)
+    expect(new Set(ordered).size).toBe(SAMPLE_COUNTS.courses)
+    expect([...ordered].sort()).toEqual(courses.map((c) => c.courseId).sort())
+    // all pairs, not only listed neighbours, so a missing edge is caught too
+    for (const a of courses) {
+      for (const b of courses) {
+        if (a === b) continue
+        const shared = a.enrolledStudentIds.filter((id) => b.enrolledStudentIds.includes(id))
+        expect(graph.getSharedStudentCount(a.courseId, b.courseId)).toBe(shared.length)
+      }
+    }
+    // in the sample every pair of courses shares a student: a complete graph
+    for (const course of courses) expect(graph.getDegree(course.courseId)).toBe(19)
+  })
+
+  it('links courses in a small hand-built chain', () => {
+    // consecutive courses share one student
+    const courses = Array.from({ length: 5 }, (_, i) => {
+      const id = `C${i + 1}`
+      return new Course(id, id, [`S${i}`, `S${i + 1}`])
+    })
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    expect(graph.getNeighbors('C1')).toEqual(['C2'])
+    expect(graph.getNeighbors('C2').sort()).toEqual(['C1', 'C3'])
+    expect(graph.getSharedStudentCount('C1', 'C2')).toBe(1)
+    expect(graph.getSharedStudentCount('C1', 'C3')).toBe(0)
+  })
+
+  it('counts a student listed twice in one course only once', () => {
+    const graph = new ConflictGraph([
+      new Course('A', 'A', ['s1', 's1']),
+      new Course('B', 'B', ['s1']),
+    ])
+    graph.build()
+
+    expect(graph.getSharedStudentCount('A', 'B')).toBe(1)
+  })
+
+  it('weights edges by the number of shared students', () => {
+    const graph = new ConflictGraph([
+      new Course('A', 'A', ['s1', 's2', 's3']),
+      new Course('B', 'B', ['s1', 's2']),
+    ])
+    graph.build()
+
+    expect(graph.getSharedStudentCount('A', 'B')).toBe(2)
+    expect(graph.getSharedStudentCount('B', 'A')).toBe(2)
+  })
+
+  it('keeps courses without conflicts as isolated nodes', () => {
+    const graph = new ConflictGraph([new Course('A', 'A', ['s1']), new Course('B', 'B', ['s2'])])
+    graph.build()
+
+    expect(graph.getNeighbors('A')).toEqual([])
+    expect(graph.getDegree('A')).toBe(0)
+  })
+
+  it('orders courses deterministically by degree, size and code', () => {
+    const courses = [
+      new Course('C', 'C', ['s1']),
+      new Course('A', 'A', ['s1', 's2']),
+      new Course('B', 'B', ['s2', 's3', 's4']),
+      new Course('D', 'D', ['s9']),
+    ]
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    // degree: A=2, B=1, C=1, D=0; B and C tie on degree, then size, then course code decide
+    const first = graph.getOrderedCourses().map((c) => c.courseId)
+    const reversedInput = new ConflictGraph([...courses].reverse())
+    reversedInput.build()
+
+    expect(first).toEqual(['A', 'B', 'C', 'D'])
+    expect(reversedInput.getOrderedCourses().map((c) => c.courseId)).toEqual(first)
+  })
 })
 
 describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
-  it.todo('produces a schedule with zero hard-constraint violations on the sample data')
-  it.todo('never returns an invalid timetable as a success (SR-08)')
+  it('produces a schedule with zero hard-constraint violations on the sample data', () => {
+    const { data, result } = runOnSample()
+
+    expect(result.success).toBe(true)
+    const schedule = result.schedule!
+    expect(fakeValidateFullSchedule(schedule, data.classrooms)).toEqual([])
+    // every course is placed exactly once (no course of the sample needs a split)
+    expect(schedule.assignments.map((e) => e.courseId).sort()).toEqual(
+      data.courses.map((c) => c.courseId).sort(),
+    )
+    // every pair of sample courses shares a student, so SR-02 allows at most 3 exams per day
+    // (slots 0, 2, 4): 20 exams need 7 days × 6 slots, reached by relaxation (D-03)
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 7, slotsPerDay: 6 })
+    expect(result.conflictReport).toBeNull()
+    expect(result.stats.score).toBeTypeOf('number')
+    expect(result.stats.usedDayCount).toBeGreaterThan(0)
+  })
+
+  it('labels every slot with getSlotLabel (D-02)', () => {
+    const { result } = runOnSample()
+
+    const labels = new Set<string>()
+    for (const exam of result.schedule!.assignments) {
+      expect(exam.timeSlot.timeLabel).toBe(
+        getSlotLabel(exam.timeSlot.slotIndex, DEFAULT_SCHEDULER_CONFIG.slotLabels),
+      )
+      labels.add(exam.timeSlot.timeLabel)
+    }
+    // the period was enlarged to 6 slots, so the added slots carry generic labels
+    expect(labels.has('Extra slot 5')).toBe(true)
+  })
+
+  it('is deterministic', () => {
+    const first = runOnSample().result.schedule!.toDto()
+    const second = runOnSample().result.schedule!.toDto()
+
+    expect(second).toEqual(first)
+  })
+
+  it('never returns an invalid timetable as a success (SR-08)', () => {
+    vi.mocked(ScheduleConstraintValidator.prototype.validateFullSchedule).mockReturnValue([
+      {
+        rule: 'SR-01',
+        courseId: 'CourseCode_01',
+        studentId: 'Std_ID_001',
+        classroomId: null,
+        message: 'three exams on one day',
+      },
+    ])
+    const { result } = runOnSample()
+
+    expect(result.success).toBe(false)
+    expect(result.schedule).toBeNull()
+    expect(result.conflictReport?.blockedCourseIds).toEqual(['CourseCode_01'])
+    expect(result.stats.score).toBeNull()
+  })
+
+  it('reports searching progress during the search (FR-09)', () => {
+    const events: SchedulerProgress[] = []
+    runOnSample({ onProgress: (progress) => events.push(progress) })
+
+    const searching = events.filter((e) => e.phase === 'searching')
+    expect(searching.length).toBeGreaterThan(0)
+    for (const event of searching) {
+      expect(event.percent).not.toBeNull()
+      expect(event.percent).toBeGreaterThanOrEqual(0)
+      expect(event.percent).toBeLessThanOrEqual(100)
+    }
+  })
+
+  it('stops when the run is cancelled', () => {
+    let calls = 0
+    const { result } = runOnSample({ isCancelled: () => ++calls > 5 })
+
+    expect(result.success).toBe(false)
+    expect(result.schedule).toBeNull()
+    expect(result.conflictReport).toBeNull()
+    // the search stops at the first check that returns true: no further work is done
+    expect(calls).toBe(6)
+  })
+
+  it('backtracks and still finds a valid schedule in the requested period', () => {
+    // found by a small random search: the first choices fail, so assignments must be undone
+    const enrolment: [string, string[]][] = [
+      ['C0', ['s0', 's2']],
+      ['C1', ['s2', 's4']],
+      ['C2', ['s0', 's1', 's2', 's3']],
+      ['C3', ['s1']],
+      ['C4', ['s0', 's1', 's4']],
+    ]
+    const courses = enrolment.map(([id, students]) => new Course(id, id, students))
+    const classrooms = [new Classroom('R1', 10)]
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses,
+      classrooms,
+      daysCount: 2,
+      slotsPerDay: 3,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied).toEqual([])
+    expect(result.stats.backtrackCount).toBeGreaterThan(0)
+    // undone assignments leave no trace: each course exactly once, no violation
+    expect(result.schedule!.assignments.map((e) => e.courseId).sort()).toEqual(
+      enrolment.map(([id]) => id),
+    )
+    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('undoes every assignment when the search fails', () => {
+    // SR-01: one student in three courses never fits one day, but SR-02 alone would allow it
+    // (slots 0, 2, 4 of 6), so the search runs and has to backtrack out completely
+    const roots: Schedule[] = []
+    class UndoProbe extends ExamSchedulerEngine {
+      protected override backtrackSolver(courseIndex: number, schedule: Schedule): boolean {
+        if (courseIndex === 0) roots.push(schedule)
+        return super.backtrackSolver(courseIndex, schedule)
+      }
+    }
+    const oneDay: SchedulerConfig = {
+      ...DEFAULT_SCHEDULER_CONFIG,
+      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 6, maxDaysCount: 1 },
+    }
+    const result = new UndoProbe({
+      ...triangle(),
+      daysCount: 1,
+      slotsPerDay: 6,
+      config: oneDay,
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    expect(result.schedule).toBeNull()
+    expect(result.conflictReport).not.toBeNull()
+    expect(result.stats.backtrackCount).toBeGreaterThan(0)
+    expect(roots).toHaveLength(1)
+    expect(roots[0].assignments).toEqual([])
+  })
+
+  it('produces a result that crosses the worker and IPC boundary with classrooms and studentIds', () => {
+    const data = readSampleData()
+    const payload = {
+      studentIds: data.students.map((s) => s.studentId),
+      courses: data.courses.map((c) => ({
+        courseId: c.courseId,
+        enrolledStudentIds: [...c.enrolledStudentIds],
+      })),
+      classrooms: data.classrooms.map((r) => ({
+        classroomId: r.classroomId,
+        capacity: r.capacity,
+      })),
+      daysCount: 5,
+      slotsPerDay: 4,
+    }
+    const response = toSchedulerRunResponse(toRunResponse(runOnSample().result), payload)
+
+    expect(response.success).toBe(true)
+    expect(response.schedule!.assignments).toHaveLength(SAMPLE_COUNTS.courses)
+    expect(response.classrooms).toHaveLength(SAMPLE_COUNTS.classrooms)
+    expect(response.studentIds).toHaveLength(SAMPLE_COUNTS.students)
+    // plain data only: structured cloning (IPC and worker messages) keeps it unchanged
+    expect(structuredClone(response)).toEqual(response)
+  })
+
+  it('returns success with an empty schedule when there are no courses', () => {
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses: [],
+      classrooms: [],
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.schedule!.assignments).toEqual([])
+  })
+
+  it('posts searching progress from the engine through the worker before the result', () => {
+    const data = readSampleData()
+    const messages: WorkerResponse[] = []
+    handleRunRequest(
+      {
+        studentIds: data.students.map((s) => s.studentId),
+        courses: data.courses.map((c) => ({
+          courseId: c.courseId,
+          enrolledStudentIds: c.enrolledStudentIds,
+        })),
+        classrooms: data.classrooms.map((r) => ({
+          classroomId: r.classroomId,
+          capacity: r.capacity,
+        })),
+        daysCount: 5,
+        slotsPerDay: 4,
+      },
+      (message) => messages.push(message),
+    )
+
+    const resultIndex = messages.findIndex((m) => m.type === 'result')
+    const engineSearching = messages.findIndex(
+      (m) =>
+        m.type === 'progress' &&
+        m.payload.phase === 'searching' &&
+        m.payload.message.includes('exams placed'),
+    )
+    expect(resultIndex).toBeGreaterThan(-1)
+    expect(engineSearching).toBeGreaterThan(-1)
+    expect(engineSearching).toBeLessThan(resultIndex)
+    const result = messages[resultIndex]
+    expect(result.type === 'result' && result.payload.success).toBe(true)
+  })
 })
 
 describe('relaxation [D4-3]', () => {
-  it.todo('adds slots per day before adding days')
-  it.todo('finds a solution for a period that is initially too small')
-  it.todo('returns null at the configured limits')
+  const config = DEFAULT_SCHEDULER_CONFIG
+
+  it('adds slots per day before adding days', () => {
+    expect(nextRelaxationStep({ daysCount: 5, slotsPerDay: 4 }, config)).toEqual({
+      kind: 'addSlotPerDay',
+      daysCount: 5,
+      slotsPerDay: 5,
+    })
+    expect(nextRelaxationStep({ daysCount: 5, slotsPerDay: 6 }, config)).toEqual({
+      kind: 'addDay',
+      daysCount: 6,
+      slotsPerDay: 6,
+    })
+  })
+
+  it('walks from the default period to the D-03 limit in 7 steps', () => {
+    const steps: RelaxationStep[] = []
+    let period = { daysCount: config.daysCount, slotsPerDay: config.slotsPerDay }
+    for (
+      let step = nextRelaxationStep(period, config);
+      step;
+      step = nextRelaxationStep(period, config)
+    ) {
+      steps.push(step)
+      period = step
+    }
+
+    expect(steps.map((s) => s.kind)).toEqual([
+      'addSlotPerDay',
+      'addSlotPerDay',
+      'addDay',
+      'addDay',
+      'addDay',
+      'addDay',
+      'addDay',
+    ])
+    expect(period).toMatchObject({ daysCount: 10, slotsPerDay: 6 })
+  })
+
+  it('returns null at the configured limits', () => {
+    expect(nextRelaxationStep({ daysCount: 10, slotsPerDay: 6 }, config)).toBeNull()
+    // a period already beyond the limits is never enlarged further
+    expect(nextRelaxationStep({ daysCount: 12, slotsPerDay: 8 }, config)).toBeNull()
+  })
+
+  it('follows the configured order', () => {
+    const daysFirst: SchedulerConfig = {
+      ...config,
+      relaxation: { ...config.relaxation, order: ['addDay', 'addSlotPerDay'] },
+    }
+    expect(nextRelaxationStep({ daysCount: 5, slotsPerDay: 4 }, daysFirst)?.kind).toBe('addDay')
+  })
+
+  it('relaxConstraints enlarges the engine period and records each step', () => {
+    const engine = new RelaxationProbe({
+      students: [],
+      courses: [],
+      classrooms: [],
+      daysCount: 5,
+      slotsPerDay: 5,
+    })
+    engine.relax()
+    engine.relax()
+
+    expect(engine.period).toEqual({ daysCount: 6, slotsPerDay: 6 })
+    expect(engine.steps.map((s) => s.kind)).toEqual(['addSlotPerDay', 'addDay'])
+  })
+
+  it('relaxConstraints changes nothing at the limit', () => {
+    const engine = new RelaxationProbe({
+      students: [],
+      courses: [],
+      classrooms: [],
+      daysCount: 10,
+      slotsPerDay: 6,
+    })
+    engine.relax()
+
+    expect(engine.period).toEqual({ daysCount: 10, slotsPerDay: 6 })
+    expect(engine.steps).toEqual([])
+  })
+
+  it('finds a solution for a period that is initially too small', () => {
+    // SR-01/SR-02 allow at most 2 of the 3 conflicting exams per day, so one day never suffices
+    const events: SchedulerProgress[] = []
+    const result = new ExamSchedulerEngine({
+      ...triangle(),
+      daysCount: 1,
+      slotsPerDay: 1,
+      onProgress: (progress) => events.push(progress),
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied.map((s) => s.kind)).toEqual([
+      'addSlotPerDay',
+      'addSlotPerDay',
+      'addSlotPerDay',
+      'addSlotPerDay',
+      'addSlotPerDay',
+      'addDay',
+    ])
+    expect(result.schedule!.daysCount).toBe(2)
+    expect(result.schedule!.slotsPerDay).toBe(6)
+    expect(events.some((e) => e.phase === 'relaxing')).toBe(true)
+    // slots added by relaxation get a generic label (D-02)
+    const labels = result.schedule!.assignments.map((e) => e.timeSlot.timeLabel)
+    expect(labels.every((label) => label !== '')).toBe(true)
+  })
+
+  it('reports SR-08 with a conflict report at the D-03 limit', () => {
+    // 50 students never fit a 40-seat room, whatever the period
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses: [
+        new Course(
+          'BIG',
+          'BIG',
+          Array.from({ length: 50 }, (_, i) => `s${i}`),
+        ),
+      ],
+      classrooms: [new Classroom('R1', 40)],
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    expect(result.schedule).toBeNull()
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 10, slotsPerDay: 6 })
+    expect(result.conflictReport?.blockedCourseIds).toEqual(['BIG'])
+  })
+
+  it('never relaxes Rule 1 (SR-02) or Rule 2 (SR-01)', () => {
+    const before = structuredClone(DEFAULT_SCHEDULER_CONFIG)
+    const engine = new RelaxationProbe({
+      students: [],
+      courses: [],
+      classrooms: [],
+      daysCount: 5,
+      slotsPerDay: 4,
+    })
+    for (let i = 0; i < 10; i++) engine.relax()
+
+    expect(engine.period).toEqual({ daysCount: 10, slotsPerDay: 6 })
+    // only the period grows: each step carries the period size and nothing else
+    for (const step of engine.steps) {
+      expect(Object.keys(step).sort()).toEqual(['daysCount', 'kind', 'slotsPerDay'])
+    }
+    expect(DEFAULT_SCHEDULER_CONFIG).toEqual(before)
+    expect(DEFAULT_SCHEDULER_CONFIG.maxExamsPerStudentPerDay).toBe(2)
+    expect(DEFAULT_SCHEDULER_CONFIG.minSlotGapPerStudent).toBe(2)
+  })
 })
 
 describe('scoring [D4-4]', () => {
-  it.todo('scores a balanced schedule better than an unbalanced one')
+  const config = DEFAULT_SCHEDULER_CONFIG
+
+  it('scores a balanced schedule better than an unbalanced one', () => {
+    // same 4 exams and 2 rooms; only the spread over 2 days differs (SR-06)
+    const balanced = new Schedule(2, 4, [
+      exam('A', 'R1', 0, 0),
+      exam('B', 'R2', 0, 2),
+      exam('C', 'R1', 1, 0),
+      exam('D', 'R2', 1, 2),
+    ])
+    const unbalanced = new Schedule(2, 4, [
+      exam('A', 'R1', 0, 0),
+      exam('B', 'R2', 0, 0),
+      exam('C', 'R1', 0, 2),
+      exam('D', 'R2', 0, 2),
+    ])
+
+    expect(scoreSchedule(balanced, config)).toBeLessThan(scoreSchedule(unbalanced, config))
+  })
+
+  it('scores a schedule using fewer rooms better (SR-07)', () => {
+    const fewRooms = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('B', 'R1', 1, 0)])
+    const manyRooms = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('B', 'R2', 1, 0)])
+
+    expect(scoreSchedule(fewRooms, config)).toBeLessThan(scoreSchedule(manyRooms, config))
+  })
+
+  it('counts a course split across rooms as one exam of its day', () => {
+    const split = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('A', 'R2', 0, 0)])
+    const single = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+
+    // only the extra room differs, not the day balance
+    expect(scoreSchedule(split, config) - scoreSchedule(single, config)).toBe(
+      config.scoringWeights.classroomUsage,
+    )
+  })
+
+  it('prefers a candidate on the lighter day', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const room = new Classroom('R1', 40)
+
+    const sameDay = scoreCandidate(
+      { timeSlot: new TimeSlot(0, 2, ''), classroom: room },
+      schedule,
+      config,
+    )
+    const otherDay = scoreCandidate(
+      { timeSlot: new TimeSlot(1, 0, ''), classroom: room },
+      schedule,
+      config,
+    )
+
+    expect(otherDay).toBeLessThan(sameDay)
+  })
+
+  it('prefers a candidate that reuses a room already in use', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const slot = new TimeSlot(1, 0, '')
+
+    const reused = scoreCandidate(
+      { timeSlot: slot, classroom: new Classroom('R1', 40) },
+      schedule,
+      config,
+    )
+    const fresh = scoreCandidate(
+      { timeSlot: slot, classroom: new Classroom('R2', 40) },
+      schedule,
+      config,
+    )
+
+    expect(reused).toBeLessThan(fresh)
+  })
+
+  it('applies the configured weights', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const candidate = { timeSlot: new TimeSlot(1, 0, ''), classroom: new Classroom('R2', 40) }
+    const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 3 } }
+
+    expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
+  })
+
+  it('applies the day-balance weight to the variance of exams per day', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classroom: new Classroom('R1', 40) }
+    const balanceOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
+
+    // exams per day [1, 0] -> [2, 0]: variance 0.25 -> 1, so the cost is 2 × 0.75
+    expect(scoreCandidate(sameDay, schedule, balanceOnly)).toBe(1.5)
+    // schedule: variance of [1, 0] is 0.25, one room used
+    expect(scoreSchedule(schedule, balanceOnly)).toBe(0.5)
+    expect(scoreSchedule(schedule, config)).toBe(1.25)
+  })
+
+  it('an optimized run scores better than an unoptimized baseline on the sample data', () => {
+    // baseline: all weights 0, so candidates are tried in plain (day, slot, room) order and the
+    // first days fill up. A 10 × 6 period leaves room to spread the 20 exams (SR-06).
+    const baselineConfig = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 0 } }
+    const period = { daysCount: 10, slotsPerDay: 6 }
+    const optimized = runOnSample(period).result
+    const baseline = runOnSample({ ...period, config: baselineConfig }).result
+
+    expect(optimized.success && baseline.success).toBe(true)
+    expect(scoreSchedule(optimized.schedule!, config)).toBeLessThan(
+      scoreSchedule(baseline.schedule!, config),
+    )
+  })
 })
 
 describe('performance [D4-5]', () => {

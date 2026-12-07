@@ -68,15 +68,21 @@ beforeEach(() => {
 })
 
 describe('schedulerWorker.handleRunRequest', () => {
-  it('reports the unimplemented engine (D4-2) as ENGINE_ERROR without throwing', () => {
+  it('reports an unimplemented engine dependency (D3-4) as ENGINE_ERROR without throwing', () => {
     const messages = run()
 
-    expect(messages.map((message) => message.type)).toEqual(['progress', 'progress', 'error'])
+    // worker "preparing" and "searching", then the engine's own first "searching" event
+    expect(messages.map((message) => message.type)).toEqual([
+      'progress',
+      'progress',
+      'progress',
+      'error',
+    ])
     expect(messages.at(-1)).toEqual({
       type: 'error',
       payload: {
         code: 'ENGINE_ERROR',
-        message: 'The scheduling engine is not available yet (task D4-2).',
+        message: 'The scheduling engine is not available yet (task D3-4).',
       },
     })
   })
