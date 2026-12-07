@@ -3,7 +3,7 @@
  * Owner: Mehmet Çağan Karataş - D2-1, D2-2, D2-3, D2-4
  * Replace each it.todo with a real test when the task is implemented.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -450,6 +450,22 @@ describe('CsvParserService.parseAttendance [D2-3]', () => {
     for (const studentIds of attendance.values()) expect(studentIds).toHaveLength(40)
     expect(attendance.get('CourseCode_01')?.slice(0, 2)).toEqual(['Std_ID_170', 'Std_ID_077'])
     expect(parser.consumeWarnings()).toEqual([])
+  })
+
+  it('matches every sample list exactly, in file order', () => {
+    // independent reading of the raw file: each course line is followed by its bracketed list
+    const lines = readFileSync(ATTENDANCE_FILE, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => line.trim() !== '')
+    const expected = new Map<string, string[]>()
+    for (let i = 0; i < lines.length; i += 2) {
+      expected.set(lines[i].trim(), lines[i + 1].match(/Std_ID_\d+/g) ?? [])
+    }
+    const attendance = new CsvParserService().parseAttendance(ATTENDANCE_FILE)
+
+    expect(attendance).toEqual(expected)
+    // 239 distinct students attend at least one course; 11 of the 250 attend none
+    expect(new Set([...attendance.values()].flat()).size).toBe(239)
   })
 
   it('normalizes brackets, quotes and whitespace', () => {
