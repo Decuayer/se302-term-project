@@ -76,8 +76,11 @@ export class CsvParserService {
     this.warnings = []
 
     const lines = this.readNonEmptyLines(filePath, 'classrooms')
-    // heading has a ; too, skip first line if it is not id;number
-    if (lines.length > 0 && !/^[^\s;,]+\s*;\s*\d+$/.test(lines[0].text)) lines.shift()
+    // Only a real heading is skipped: like the students/courses heading, its first field
+    // contains spaces ("ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM"). A first
+    // line shaped like a data row is validated below, so an invalid row is reported with its
+    // line number instead of being dropped.
+    if (lines.length > 0 && /\s/.test(lines[0].text.split(';')[0].trim())) lines.shift()
     if (lines.length === 0) {
       throw new ParseError('classrooms', fileName, null, 'The file contains no classrooms.')
     }

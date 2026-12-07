@@ -14,6 +14,7 @@ const DATA_DIR = resolve(__dirname, '../../../data')
 const STUDENTS_FILE = join(DATA_DIR, 'sampleData_AllStudents.csv')
 const COURSES_FILE = join(DATA_DIR, 'sampleData_AllCourses.csv')
 const CLASSROOMS_FILE = join(DATA_DIR, 'sampleData_AllClassroomsAndTheirCapacities.csv')
+const ROOMS_HEADING = 'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM'
 
 const tempDir = mkdtempSync(join(tmpdir(), 'parser-test-'))
 afterAll(() => rmSync(tempDir, { recursive: true, force: true }))
@@ -165,7 +166,10 @@ describe('CsvParserService.parseClassrooms [D2-2]', () => {
   })
 
   it('rejects a non-numeric capacity with the line number', () => {
-    const file = tempFile('rooms-bad.csv', 'HEADING; LINE\nClassroom_01;40\nClassroom_02;forty\n')
+    const file = tempFile(
+      'rooms-bad.csv',
+      `${ROOMS_HEADING}\nClassroom_01;40\nClassroom_02;forty\n`,
+    )
     expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
     try {
       new CsvParserService().parseClassrooms(file)
@@ -178,7 +182,7 @@ describe('CsvParserService.parseClassrooms [D2-2]', () => {
     for (const capacity of ['0', '-5', '40.5']) {
       const file = tempFile(
         `rooms-cap-${capacity}.csv`,
-        `HEADING; LINE\nClassroom_01;${capacity}\n`,
+        `${ROOMS_HEADING}\nClassroom_01;${capacity}\n`,
       )
       expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
     }
@@ -186,13 +190,13 @@ describe('CsvParserService.parseClassrooms [D2-2]', () => {
 
   it('rejects a line without exactly one semicolon', () => {
     for (const line of ['Classroom_01', 'Classroom_01;40;extra', ';40']) {
-      const file = tempFile('rooms-format.csv', `HEADING; LINE\n${line}\n`)
+      const file = tempFile('rooms-format.csv', `${ROOMS_HEADING}\n${line}\n`)
       expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
     }
   })
 
   it('reports duplicate classrooms as warnings', () => {
-    const file = tempFile('rooms-dup.csv', 'HEADING; LINE\nClassroom_01;40\nClassroom_01;30\n')
+    const file = tempFile('rooms-dup.csv', `${ROOMS_HEADING}\nClassroom_01;40\nClassroom_01;30\n`)
     const parser = new CsvParserService()
     const classrooms = parser.parseClassrooms(file)
     expect(classrooms).toHaveLength(1)
