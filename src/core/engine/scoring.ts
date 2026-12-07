@@ -10,7 +10,6 @@
  * Owner: Alp Salın (CSP Engine) - D4-4
  * References: architecture.png (Optimization & Soft Heuristics), SRS SR-06, SR-07
  */
-import { NotImplementedError } from '../../shared/errors'
 import type { SchedulerConfig } from '../config/defaults'
 import type { CandidateAssignment } from '../constraints/candidateSlots'
 import type { Schedule } from '../models/Schedule'
@@ -23,9 +22,21 @@ export function scoreCandidate(
   schedule: Schedule,
   config: SchedulerConfig,
 ): number {
-  // TODO [D4-4 | Alp Salın]: Combine the increase in per-day exam variance and whether the room is
-  // newly used, weighted by config.scoringWeights.
-  throw new NotImplementedError('D4-4')
+  const before = examsPerDay(schedule)
+  const after = [...before]
+  const day = candidate.timeSlot.dayIndex
+  while (after.length <= day) after.push(0)
+  after[day] += 1
+  const balanceCost = variance(after) - variance(before)
+
+  const roomAlreadyUsed = schedule.assignments.some(
+    (assignment) => assignment.classroomId === candidate.classroom.classroomId,
+  )
+  const roomCost = roomAlreadyUsed ? 0 : 1
+
+  return (
+    config.scoringWeights.dayBalance * balanceCost + config.scoringWeights.classroomUsage * roomCost
+  )
 }
 
 /**
@@ -33,7 +44,30 @@ export function scoreCandidate(
  * Acceptance: an optimized run scores better than an unoptimized baseline on the sample data.
  */
 export function scoreSchedule(schedule: Schedule, config: SchedulerConfig): number {
-  // TODO [D4-4 | Alp Salın]: Weighted sum of the variance of exams per day and the number of
-  // distinct classrooms used.
-  throw new NotImplementedError('D4-4')
+  const usedRooms = new Set(schedule.assignments.map((assignment) => assignment.classroomId))
+  return (
+    config.scoringWeights.dayBalance * variance(examsPerDay(schedule)) +
+    config.scoringWeights.classroomUsage * usedRooms.size
+  )
+}
+
+/**
+ * Number of exams (distinct courses) on each day of the period. A course split across rooms
+ * (D-04) counts once.
+ */
+function examsPerDay(schedule: Schedule): number[] {
+  const coursesByDay: Set<string>[] = Array.from({ length: schedule.daysCount }, () => new Set())
+  for (const assignment of schedule.assignments) {
+    const day = assignment.timeSlot.dayIndex
+    while (coursesByDay.length <= day) coursesByDay.push(new Set())
+    coursesByDay[day].add(assignment.courseId)
+  }
+  return coursesByDay.map((courses) => courses.size)
+}
+
+/** Population variance; 0 for an empty list. */
+function variance(values: number[]): number {
+  if (values.length === 0) return 0
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+  return values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length
 }
