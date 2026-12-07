@@ -127,6 +127,75 @@ describe('Rule 1 - no consecutive slots (SR-02) [D3-1]', () => {
   })
 })
 
+describe('Rule 1 - edge cases [D3-1]', () => {
+  const validator = new ScheduleConstraintValidator()
+  const student = new Student('Std_ID_001')
+
+  it('rejects the first slot of a day when the student has an exam in the second slot', () => {
+    const schedule = scheduleWith(exam('CourseCode_01', slot(2, 1), ['Std_ID_001']))
+    expect(validator.checkNoConsecutiveSlots(student, slot(2, 0), schedule)).toBe(false)
+  })
+
+  it('rejects the last slot of a day when the student has an exam in the slot before it', () => {
+    const schedule = scheduleWith(exam('CourseCode_01', slot(2, LAST_SLOT - 1), ['Std_ID_001']))
+    expect(validator.checkNoConsecutiveSlots(student, slot(2, LAST_SLOT), schedule)).toBe(false)
+  })
+
+  it('accepts the first and the last slot of the same day', () => {
+    const schedule = scheduleWith(exam('CourseCode_01', slot(2, 0), ['Std_ID_001']))
+    expect(validator.checkNoConsecutiveSlots(student, slot(2, LAST_SLOT), schedule)).toBe(true)
+  })
+
+  it('does not treat the first slot of a day and the last slot of the previous day as consecutive', () => {
+    const schedule = scheduleWith(exam('CourseCode_01', slot(1, 0), ['Std_ID_001']))
+    expect(validator.checkNoConsecutiveSlots(student, slot(0, LAST_SLOT), schedule)).toBe(true)
+  })
+
+  it('accepts every slot for a student who has no exams in a busy schedule', () => {
+    const schedule = scheduleWith(
+      ...Array.from({ length: slotsPerDay }, (_, slotIndex) =>
+        exam(`CourseCode_0${slotIndex + 1}`, slot(0, slotIndex), ['Std_ID_002']),
+      ),
+    )
+    for (let slotIndex = 0; slotIndex < slotsPerDay; slotIndex++) {
+      expect(validator.checkNoConsecutiveSlots(student, slot(0, slotIndex), schedule)).toBe(true)
+    }
+  })
+
+  it('reports an exam that is already in the schedule as a same-slot clash when re-checked', () => {
+    // Callers re-checking a placed exam (e.g. validateFullSchedule, D3-5) must leave it out of
+    // the schedule first; otherwise it matches itself with a gap of 0.
+    const placed = exam('CourseCode_01', slot(0, 1), ['Std_ID_001'])
+    expect(validator.checkNoConsecutiveSlots(student, placed.timeSlot, scheduleWith(placed))).toBe(
+      false,
+    )
+    expect(validator.checkNoConsecutiveSlots(student, placed.timeSlot, scheduleWith())).toBe(true)
+  })
+
+  it('follows assignments that are added and undone while backtracking', () => {
+    const schedule = scheduleWith()
+    expect(validator.checkNoConsecutiveSlots(student, slot(0, 2), schedule)).toBe(true)
+
+    schedule.assignments.push(exam('CourseCode_01', slot(0, 1), ['Std_ID_001']))
+    expect(validator.checkNoConsecutiveSlots(student, slot(0, 2), schedule)).toBe(false)
+
+    schedule.assignments.pop()
+    expect(validator.checkNoConsecutiveSlots(student, slot(0, 2), schedule)).toBe(true)
+  })
+
+  it('checks the student of a split course part only against their own part (D-04)', () => {
+    // A course split across rooms is one assignment per room in the same slot (decision D-04).
+    const schedule = scheduleWith(
+      new ExamAssignment('CourseCode_01', 'Classroom_01', slot(0, 1), ['Std_ID_002']),
+      new ExamAssignment('CourseCode_01', 'Classroom_02', slot(0, 1), ['Std_ID_001']),
+    )
+    expect(validator.checkNoConsecutiveSlots(student, slot(0, 2), schedule)).toBe(false)
+    expect(validator.checkNoConsecutiveSlots(new Student('Std_ID_003'), slot(0, 2), schedule)).toBe(
+      true,
+    )
+  })
+})
+
 describe('SR-04 - no two exams in the same slot [D3-1]', () => {
   it('rejects two exams of one student in the same slot', () => {
     const validator = new ScheduleConstraintValidator()
