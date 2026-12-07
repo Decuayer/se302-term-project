@@ -24,6 +24,8 @@ describe('renderer scheduler IPC', () => {
       conflictReport: null,
       stats: null,
       errorMessage: null,
+      classrooms: [{ classroomId: 'Classroom_01', capacity: 40 }],
+      studentIds: ['Std_ID_001'],
     }
     const unsubscribe = vi.fn()
     let update: ((progress: SchedulerProgress) => void) | undefined
@@ -90,6 +92,8 @@ const generated = (overrides: Partial<SchedulerRunResponse> = {}): SchedulerRunR
   conflictReport: null,
   stats: null,
   errorMessage: null,
+  classrooms: [],
+  studentIds: [],
   ...overrides,
 })
 
