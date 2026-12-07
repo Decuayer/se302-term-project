@@ -353,6 +353,18 @@ describe('scoring [D4-4]', () => {
     expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
   })
 
+  it('applies the day-balance weight to the variance of exams per day', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classroom: new Classroom('R1', 40) }
+    const balanceOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
+
+    // exams per day [1, 0] -> [2, 0]: variance 0.25 -> 1, so the cost is 2 × 0.75
+    expect(scoreCandidate(sameDay, schedule, balanceOnly)).toBe(1.5)
+    // schedule: variance of [1, 0] is 0.25, one room used
+    expect(scoreSchedule(schedule, balanceOnly)).toBe(0.5)
+    expect(scoreSchedule(schedule, config)).toBe(1.25)
+  })
+
   // Needs a full engine run (D4-2) to compare against an unoptimized baseline.
   it.todo('an optimized run scores better than an unoptimized baseline on the sample data')
 })
