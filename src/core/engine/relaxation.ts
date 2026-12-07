@@ -9,7 +9,6 @@
  * Owner: Alp Salın (CSP Engine) - D4-3
  * References: docs/md/description.md (relaxing constraints), SRS SR-08, Sec. 8
  */
-import { NotImplementedError } from '../../shared/errors'
 import type { RelaxationStepDto } from '../../shared/ipcTypes'
 import type { SchedulerConfig } from '../config/defaults'
 
@@ -30,8 +29,13 @@ export function nextRelaxationStep(
   current: PeriodSize,
   config: SchedulerConfig,
 ): RelaxationStep | null {
-  // TODO [D4-3 | Alp Salın]: Add one slot per day while below relaxation.maxSlotsPerDay, otherwise
-  // add one day while below relaxation.maxDaysCount, otherwise return null. Acceptance: with a
-  // tight period the engine finds a solution by expanding; at the limit it reports SR-08.
-  throw new NotImplementedError('D4-3')
+  for (const kind of config.relaxation.order) {
+    if (kind === 'addSlotPerDay' && current.slotsPerDay < config.relaxation.maxSlotsPerDay) {
+      return { kind, daysCount: current.daysCount, slotsPerDay: current.slotsPerDay + 1 }
+    }
+    if (kind === 'addDay' && current.daysCount < config.relaxation.maxDaysCount) {
+      return { kind, daysCount: current.daysCount + 1, slotsPerDay: current.slotsPerDay }
+    }
+  }
+  return null
 }
