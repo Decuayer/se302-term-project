@@ -49,6 +49,26 @@ describe('ConflictGraph [D4-1]', () => {
     }
   })
 
+  it('has exactly the 20 sample courses as nodes and an edge for every pair sharing a student', () => {
+    const courses = readSampleAttendance()
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    const ordered = graph.getOrderedCourses().map((c) => c.courseId)
+    expect(new Set(ordered).size).toBe(SAMPLE_COUNTS.courses)
+    expect([...ordered].sort()).toEqual(courses.map((c) => c.courseId).sort())
+    // all pairs, not only listed neighbours, so a missing edge is caught too
+    for (const a of courses) {
+      for (const b of courses) {
+        if (a === b) continue
+        const shared = a.enrolledStudentIds.filter((id) => b.enrolledStudentIds.includes(id))
+        expect(graph.getSharedStudentCount(a.courseId, b.courseId)).toBe(shared.length)
+      }
+    }
+    // in the sample every pair of courses shares a student: a complete graph
+    for (const course of courses) expect(graph.getDegree(course.courseId)).toBe(19)
+  })
+
   it('links courses in a small hand-built chain', () => {
     // consecutive courses share one student
     const courses = Array.from({ length: 5 }, (_, i) => {
