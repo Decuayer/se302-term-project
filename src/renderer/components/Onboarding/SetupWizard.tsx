@@ -19,7 +19,7 @@ export function SetupWizard({
   onFinish,
 }: SetupWizardProps) {
   const { text, numbers } = useLanguage()
-  const { status, loadFailed } = useImportStatus()
+  const { status, failure } = useImportStatus()
   const heading = useRef<HTMLHeadingElement>(null)
   const firstIncomplete = importCategories.findIndex(
     (category) => status?.[category].status !== 'accepted',
@@ -77,9 +77,9 @@ export function SetupWizard({
             <p id="setup-file-availability" className="exam-muted">
               {text.pickerHint}
             </p>
-            {loadFailed && status === null && (
+            {failure && status === null && (
               <p className="exam-muted" role="status">
-                {text.importUnavailable}
+                {text.importStatusFailure[failure]}
               </p>
             )}
           </>

@@ -51,6 +51,10 @@ test.describe('Exam Scheduler', () => {
       await app.evaluate(({ BrowserWindow }) => {
         BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'open-import')
       })
+      const importStatus = await window.evaluate(() => globalThis.window.api.getImportStatus())
+      if (!importStatus.ok && importStatus.error.code === 'NOT_IMPLEMENTED') {
+        await expect(window.getByText(/backend import service.*D2-4/)).toBeVisible()
+      }
       const students = window.locator('[data-category="students"]')
       await expect(students.getByRole('button', { name: 'Choose file' })).toBeEnabled()
       await students

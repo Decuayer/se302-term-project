@@ -24,6 +24,18 @@ export const messages = {
     help: 'Help',
     helpSubtitle: 'From preparing input files to reading the exam timetable.',
     courseSchedule: 'Course Schedule',
+    classroomView: {
+      title: 'Classroom Schedule',
+      subtitle: 'Exams held in each classroom by day and time slot.',
+      importPrompt:
+        'Import the required data files and generate a schedule to see classroom exams.',
+      noExams: 'The current schedule has no classroom assignments.',
+      timetable: 'Classroom timetable',
+      capacity: (seats: string) => `Capacity: ${seats}`,
+      noCapacity: 'Capacity unavailable',
+      occupancy: (students: string, seats: string) => `${students} / ${seats} students`,
+      studentCount: (students: string) => `Students: ${students}`,
+    },
     courseSubtitle: 'Exam day, time and classroom of every course.',
     courseView: {
       code: 'Course code',
@@ -77,7 +89,12 @@ export const messages = {
     pickerHint: 'Choose a CSV file or drop it onto its category.',
     chooseOneFile: 'Drop one CSV file per category.',
     importSubtitle: 'Review the four datasets before generating an exam schedule.',
-    importUnavailable: 'Import status could not be loaded.',
+    importStatusFailure: {
+      desktopRequired: 'Open the desktop app to import files and check their status.',
+      backendPending:
+        'Import status is unavailable while the backend import service is being implemented (D2-4).',
+      loadFailed: 'Import status could not be loaded.',
+    },
     schedulingSetup: 'Exam period and schedule generation',
     days: 'Exam days',
     slots: 'Slots per day',
@@ -145,6 +162,18 @@ export const messages = {
     help: 'Yardım',
     helpSubtitle: 'Veri dosyalarını hazırlamaktan sınav çizelgesini okumaya kadar temel adımlar.',
     courseSchedule: 'Ders Sınav Çizelgesi',
+    classroomView: {
+      title: 'Sınıf Sınav Çizelgesi',
+      subtitle: 'Her sınıftaki sınavları gün ve oturuma göre görüntüleyin.',
+      importPrompt:
+        'Sınıflardaki sınavları görmek için gerekli dosyaları içe aktarıp çizelge oluşturun.',
+      noExams: 'Mevcut çizelgede sınıf ataması bulunmuyor.',
+      timetable: 'Sınıf çizelgesi',
+      capacity: (seats: string) => `Kapasite: ${seats}`,
+      noCapacity: 'Kapasite bilgisi yok',
+      occupancy: (students: string, seats: string) => `${students} / ${seats} öğrenci`,
+      studentCount: (students: string) => `Öğrenci sayısı: ${students}`,
+    },
     courseSubtitle: 'Her dersin sınav günü, saati ve sınıfı.',
     courseView: {
       code: 'Ders kodu',
@@ -200,7 +229,13 @@ export const messages = {
     pickerHint: 'Bir CSV dosyası seçin veya ilgili kategoriye bırakın.',
     chooseOneFile: 'Her kategoriye bir CSV dosyası bırakın.',
     importSubtitle: 'Sınav çizelgesi oluşturmadan önce dört veri dosyasını gözden geçirin.',
-    importUnavailable: 'İçe aktarma durumu yüklenemedi.',
+    importStatusFailure: {
+      desktopRequired:
+        'Dosyaları içe aktarmak ve durumlarını görmek için masaüstü uygulamasını açın.',
+      backendPending:
+        'Arka uçtaki içe aktarma servisi (D2-4) tamamlandığında dosya durumu gösterilecek.',
+      loadFailed: 'İçe aktarma durumu yüklenemedi.',
+    },
     schedulingSetup: 'Sınav dönemi ve çizelge oluşturma',
     days: 'Sınav günü sayısı',
     slots: 'Günlük oturum sayısı',

@@ -28,16 +28,16 @@ export default function ImportPage() {
 
 function RealImportData() {
   const { text } = useLanguage()
-  const { status, loadFailed } = useImportStatus()
+  const { status, failure } = useImportStatus()
 
   return (
     <>
       <p id="import-file-availability" className="exam-muted mb-2">
         {text.pickerHint}
       </p>
-      {loadFailed && status === null && (
+      {failure && status === null && (
         <p className="exam-muted mb-3" role="status">
-          {text.importUnavailable}
+          {text.importStatusFailure[failure]}
         </p>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

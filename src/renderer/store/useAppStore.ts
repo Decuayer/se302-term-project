@@ -38,7 +38,7 @@ export interface AppState {
   schedule: ScheduleDto | null
   toasts: ToastMessage[]
 
-  refreshImportStatus(): Promise<void>
+  refreshImportStatus(): Promise<IpcResult<ImportStatusMap>>
   importFile(category: InputCategory, filePath: string): Promise<void>
   removeFile(category: InputCategory): Promise<void>
   setPeriod(daysCount: number, slotsPerDay: number): void
@@ -68,7 +68,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
   toasts: [],
 
   refreshImportStatus: async () => {
-    set({ importStatus: unwrap(await window.api.getImportStatus()) })
+    const result = await window.api.getImportStatus()
+    if (result.ok) set({ importStatus: result.data })
+    return result
   },
   importFile: async (category, filePath) => {
     if (get().running || get().importing) return

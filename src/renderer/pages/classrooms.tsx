@@ -10,18 +10,18 @@
  */
 import Head from 'next/head'
 import Link from 'next/link'
-import { useState } from 'react'
-import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
+import { useMemo, useState } from 'react'
+import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
+import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
-import { useDisplayedSchedule } from '../demo/DemoProvider'
-
-interface SlotRow {
-  slotIndex: number
-  label: string
-}
+import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
+import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
 
 export default function ClassroomsPage() {
+  const { text, numbers } = useLanguage()
+  const copy = text.classroomView
+  const { demo } = useDemo()
   const schedule = useDisplayedSchedule()
   const [selectedClassroomId, setSelectedClassroomId] = useState<string | null>(null)
   const classroomIds = new Set(schedule?.assignments.map((exam) => exam.classroomId))
@@ -31,42 +31,35 @@ export default function ClassroomsPage() {
       ? selectedClassroomId
       : firstClassroomId
 
-  if (selectedClassroomId !== classroomId) {
-    setSelectedClassroomId(classroomId)
-  }
+  const capacity = classroomId === null ? undefined : demo?.classroomCapacities[classroomId]
 
   return (
     <>
       <Head>
-        <title>Classrooms - Exam Scheduler</title>
+        <title>{`${copy.title} - Exam Studio`}</title>
       </Head>
-      <PageHeader
-        title="Classroom Schedule"
-        subtitle="Exams held in each classroom by day and time slot."
-      />
+      <PageHeader title={copy.title} subtitle={copy.subtitle} />
       {!schedule ? (
         <section className="rounded-md border border-slate-200 bg-white p-4">
-          <h2 className="font-medium">No schedule has been generated</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Import the required data files and generate a schedule to see classroom exams.
-          </p>
+          <h2 className="font-medium">{text.courseView.noSchedule}</h2>
+          <p className="mt-1 text-sm text-slate-600">{copy.importPrompt}</p>
           <Link
             href="/import"
             className="mt-3 inline-block rounded-sm text-sm font-medium text-brand-700 underline underline-offset-4"
           >
-            Go to Import Data
+            {text.importData}
           </Link>
         </section>
       ) : classroomId === null ? (
         <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          The current schedule has no classroom assignments.
+          {copy.noExams}
         </p>
       ) : (
-        <section className="min-w-0" aria-label="Classroom timetable">
+        <section className="min-w-0" aria-label={copy.timetable}>
           <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
             <div>
               <label htmlFor="classroom" className="mb-1 block text-sm font-medium">
-                Classroom
+                {text.courseView.room}
               </label>
               <select
                 id="classroom"
@@ -83,10 +76,10 @@ export default function ClassroomsPage() {
               </select>
             </div>
             <p id="classroom-capacity" className="pb-2 text-sm text-slate-600">
-              Capacity unavailable
+              {capacity === undefined ? copy.noCapacity : copy.capacity(numbers.format(capacity))}
             </p>
           </div>
-          <ClassroomMatrix schedule={schedule} classroomId={classroomId} />
+          <ClassroomMatrix schedule={schedule} classroomId={classroomId} capacity={capacity} />
         </section>
       )}
     </>
@@ -96,54 +89,51 @@ export default function ClassroomsPage() {
 function ClassroomMatrix({
   schedule,
   classroomId,
+  capacity,
 }: {
   schedule: ScheduleDto
   classroomId: string
+  capacity: number | undefined
 }) {
-  const slotLabels = new Map<number, string>()
-  const examsByCell = new Map<string, ExamAssignmentDto[]>()
-
-  for (const exam of schedule.assignments) {
-    const { dayIndex, slotIndex, timeLabel } = exam.timeSlot
-    if (timeLabel.trim() && !slotLabels.has(slotIndex)) {
-      slotLabels.set(slotIndex, timeLabel)
-    }
-    if (exam.classroomId === classroomId) {
-      const key = `${dayIndex}:${slotIndex}`
-      const exams = examsByCell.get(key) ?? []
-      exams.push(exam)
-      examsByCell.set(key, exams)
-    }
-  }
-
-  const rows: SlotRow[] = Array.from({ length: schedule.slotsPerDay }, (_, slotIndex) => ({
-    slotIndex,
-    label: slotLabels.get(slotIndex) ?? `Slot ${slotIndex + 1}`,
-  }))
-  const columns: DataTableColumn<SlotRow>[] = [
+  const { text, numbers } = useLanguage()
+  const copy = text.classroomView
+  const { rows, assignmentsByCell } = useMemo(() => indexDailySchedule(schedule), [schedule])
+  const columns: DataTableColumn<DailySlotRow>[] = [
     {
       key: 'time-slot',
-      header: 'Time slot',
-      render: (row) => <span className="font-medium whitespace-nowrap">{row.label}</span>,
+      header: text.courseView.time,
+      render: ({ timeLabel, slotIndex }) => (
+        <span className="font-medium whitespace-nowrap">
+          {timeLabel ?? text.courseView.slotNumber(numbers.format(slotIndex + 1))}
+        </span>
+      ),
     },
-    ...Array.from({ length: schedule.daysCount }, (_, dayIndex): DataTableColumn<SlotRow> => ({
+    ...Array.from({ length: schedule.daysCount }, (_, dayIndex): DataTableColumn<DailySlotRow> => ({
       key: `day-${dayIndex}`,
-      header: `Day ${dayIndex + 1}`,
+      header: text.courseView.dayNumber(numbers.format(dayIndex + 1)),
       render: ({ slotIndex }) => {
-        const exams = examsByCell.get(`${dayIndex}:${slotIndex}`)
-        return exams ? (
+        const exams =
+          assignmentsByCell
+            .get(dailyCellKey(dayIndex, slotIndex))
+            ?.filter((exam) => exam.classroomId === classroomId) ?? []
+        return exams.length > 0 ? (
           <ul className="space-y-1">
-            {exams.map((exam) => (
-              <li key={exam.courseId} className="rounded-md bg-brand-50 px-2 py-1.5">
+            {exams.map((exam, index) => (
+              <li key={`${exam.courseId}-${index}`} className="rounded-md bg-brand-50 px-2 py-1.5">
                 <p className="font-semibold text-brand-700">{exam.courseId}</p>
                 <p className="text-slate-700">
-                  {exam.studentIds.length} {exam.studentIds.length === 1 ? 'student' : 'students'}
+                  {capacity === undefined
+                    ? copy.studentCount(numbers.format(exam.studentIds.length))
+                    : copy.occupancy(
+                        numbers.format(exam.studentIds.length),
+                        numbers.format(capacity),
+                      )}
                 </p>
               </li>
             ))}
           </ul>
         ) : (
-          <span className="text-slate-600">Available</span>
+          <span className="text-slate-600">{text.freeSlot}</span>
         )
       },
     })),
@@ -154,7 +144,7 @@ function ClassroomMatrix({
       className="overflow-x-auto rounded-md border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 [&_td]:min-w-28 [&_td]:align-top [&_th]:bg-brand-50 [&_th]:whitespace-nowrap [&_th]:text-brand-700"
       tabIndex={0}
       role="region"
-      aria-label={`Exam schedule for ${classroomId}`}
+      aria-label={`${copy.timetable} · ${classroomId}`}
     >
       <DataTable columns={columns} rows={rows} getRowKey={(row) => String(row.slotIndex)} />
     </div>

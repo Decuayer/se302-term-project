@@ -26,12 +26,14 @@ export type DemoScenario = (typeof demoScenarios)[number]
 
 export interface DemoFixtures {
   files: Record<InputCategory, { fileName: string; recordCount: number }>
+  classroomCapacities: Readonly<Record<string, number>>
   /** Canned placements for display. These are not solver output or checked against scheduling rules. */
   schedule: ScheduleDto
 }
 
 export interface DemoState {
   importStatus: ImportStatusMap
+  classroomCapacities: DemoFixtures['classroomCapacities']
   importing: boolean
   daysCount: number
   slotsPerDay: number
@@ -168,6 +170,7 @@ export function createDemoState(
   })
   const state: DemoState = {
     importStatus,
+    classroomCapacities: fixtures.classroomCapacities,
     importing: scenario === 'importing',
     daysCount: fixtures.schedule.daysCount,
     slotsPerDay: fixtures.schedule.slotsPerDay,
