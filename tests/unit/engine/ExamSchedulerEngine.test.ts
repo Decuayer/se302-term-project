@@ -237,6 +237,27 @@ describe('relaxation [D4-3]', () => {
     expect(engine.steps).toEqual([])
   })
 
+  it('never relaxes Rule 1 (SR-02) or Rule 2 (SR-01)', () => {
+    const before = structuredClone(DEFAULT_SCHEDULER_CONFIG)
+    const engine = new RelaxationProbe({
+      students: [],
+      courses: [],
+      classrooms: [],
+      daysCount: 5,
+      slotsPerDay: 4,
+    })
+    for (let i = 0; i < 10; i++) engine.relax()
+
+    expect(engine.period).toEqual({ daysCount: 10, slotsPerDay: 6 })
+    // only the period grows: each step carries the period size and nothing else
+    for (const step of engine.steps) {
+      expect(Object.keys(step).sort()).toEqual(['daysCount', 'kind', 'slotsPerDay'])
+    }
+    expect(DEFAULT_SCHEDULER_CONFIG).toEqual(before)
+    expect(DEFAULT_SCHEDULER_CONFIG.maxExamsPerStudentPerDay).toBe(2)
+    expect(DEFAULT_SCHEDULER_CONFIG.minSlotGapPerStudent).toBe(2)
+  })
+
   // Needs the backtracking search (D4-2), which waits for the D3-2..D3-5 checks.
   it.todo('finds a solution for a period that is initially too small')
 })
