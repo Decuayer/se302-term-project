@@ -21,7 +21,8 @@ import { Schedule } from '../../../src/core/models/Schedule'
 import { TimeSlot } from '../../../src/core/models/TimeSlot'
 import { ScheduleConstraintValidator } from '../../../src/core/constraints/ScheduleConstraintValidator'
 import { Student } from '../../../src/core/models/Student'
-import { handleRunRequest } from '../../../src/main/workers/schedulerWorker'
+import { toSchedulerRunResponse } from '../../../src/main/ipc/scheduleMapping'
+import { handleRunRequest, toRunResponse } from '../../../src/main/workers/schedulerWorker'
 import type { SchedulerProgress, WorkerResponse } from '../../../src/shared/ipcTypes'
 import { fakeValidateFullSchedule, readSampleData } from '../../helpers/fakeConstraints'
 import { SAMPLE_COUNTS, SAMPLE_FILES } from '../../helpers/sampleData'
@@ -293,6 +294,91 @@ describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
     expect(result.success).toBe(false)
     expect(result.schedule).toBeNull()
     expect(result.conflictReport).toBeNull()
+    // the search stops at the first check that returns true: no further work is done
+    expect(calls).toBe(6)
+  })
+
+  it('backtracks and still finds a valid schedule in the requested period', () => {
+    // found by a small random search: the first choices fail, so assignments must be undone
+    const enrolment: [string, string[]][] = [
+      ['C0', ['s0', 's2']],
+      ['C1', ['s2', 's4']],
+      ['C2', ['s0', 's1', 's2', 's3']],
+      ['C3', ['s1']],
+      ['C4', ['s0', 's1', 's4']],
+    ]
+    const courses = enrolment.map(([id, students]) => new Course(id, id, students))
+    const classrooms = [new Classroom('R1', 10)]
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses,
+      classrooms,
+      daysCount: 2,
+      slotsPerDay: 3,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied).toEqual([])
+    expect(result.stats.backtrackCount).toBeGreaterThan(0)
+    // undone assignments leave no trace: each course exactly once, no violation
+    expect(result.schedule!.assignments.map((e) => e.courseId).sort()).toEqual(
+      enrolment.map(([id]) => id),
+    )
+    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('undoes every assignment when the search fails', () => {
+    // SR-01: one student in three courses never fits one day, but SR-02 alone would allow it
+    // (slots 0, 2, 4 of 6), so the search runs and has to backtrack out completely
+    const roots: Schedule[] = []
+    class UndoProbe extends ExamSchedulerEngine {
+      protected override backtrackSolver(courseIndex: number, schedule: Schedule): boolean {
+        if (courseIndex === 0) roots.push(schedule)
+        return super.backtrackSolver(courseIndex, schedule)
+      }
+    }
+    const oneDay: SchedulerConfig = {
+      ...DEFAULT_SCHEDULER_CONFIG,
+      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 6, maxDaysCount: 1 },
+    }
+    const result = new UndoProbe({
+      ...triangle(),
+      daysCount: 1,
+      slotsPerDay: 6,
+      config: oneDay,
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    expect(result.schedule).toBeNull()
+    expect(result.conflictReport).not.toBeNull()
+    expect(result.stats.backtrackCount).toBeGreaterThan(0)
+    expect(roots).toHaveLength(1)
+    expect(roots[0].assignments).toEqual([])
+  })
+
+  it('produces a result that crosses the worker and IPC boundary with classrooms and studentIds', () => {
+    const data = readSampleData()
+    const payload = {
+      studentIds: data.students.map((s) => s.studentId),
+      courses: data.courses.map((c) => ({
+        courseId: c.courseId,
+        enrolledStudentIds: [...c.enrolledStudentIds],
+      })),
+      classrooms: data.classrooms.map((r) => ({
+        classroomId: r.classroomId,
+        capacity: r.capacity,
+      })),
+      daysCount: 5,
+      slotsPerDay: 4,
+    }
+    const response = toSchedulerRunResponse(toRunResponse(runOnSample().result), payload)
+
+    expect(response.success).toBe(true)
+    expect(response.schedule!.assignments).toHaveLength(SAMPLE_COUNTS.courses)
+    expect(response.classrooms).toHaveLength(SAMPLE_COUNTS.classrooms)
+    expect(response.studentIds).toHaveLength(SAMPLE_COUNTS.students)
+    // plain data only: structured cloning (IPC and worker messages) keeps it unchanged
+    expect(structuredClone(response)).toEqual(response)
   })
 
   it('returns success with an empty schedule when there are no courses', () => {
