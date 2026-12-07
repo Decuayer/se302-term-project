@@ -36,9 +36,10 @@ interface NumberedLine {
 }
 
 export class CsvParserService {
-  // warnings from the last parse (duplicates etc.)
+  /** Warnings (e.g. duplicate IDs) of the last parse; reset at the start of every parse. */
   private warnings: ImportIssueDto[] = []
 
+  /** Returns the warnings of the last parse and clears them. */
   consumeWarnings(): ImportIssueDto[] {
     const result = this.warnings
     this.warnings = []
@@ -108,18 +109,9 @@ export class CsvParserService {
           `Capacity of ${classroomId} must be a positive integer, found "${capacityText}".`,
         )
       }
-      const previous = firstSeenAt.get(classroomId)
-      if (previous !== undefined) {
-        this.warnings.push({
-          severity: 'warning',
-          fileName,
-          lineNumber,
-          message: `Duplicate classroom "${classroomId}" (first seen on line ${previous}); ignored.`,
-        })
-        continue
+      if (this.isFirstOccurrence(firstSeenAt, classroomId, lineNumber, fileName, 'classroom')) {
+        classrooms.push(new Classroom(classroomId, capacity))
       }
-      firstSeenAt.set(classroomId, lineNumber)
-      classrooms.push(new Classroom(classroomId, capacity))
     }
     return classrooms
   }
@@ -169,20 +161,34 @@ export class CsvParserService {
           `Expected a single ${label}, found "${text}".`,
         )
       }
-      const previous = firstSeenAt.get(text)
-      if (previous !== undefined) {
-        this.warnings.push({
-          severity: 'warning',
-          fileName,
-          lineNumber,
-          message: `Duplicate ${label} "${text}" (first seen on line ${previous}); ignored.`,
-        })
-        continue
-      }
-      firstSeenAt.set(text, lineNumber)
-      ids.push(text)
+      if (this.isFirstOccurrence(firstSeenAt, text, lineNumber, fileName, label)) ids.push(text)
     }
     return ids
+  }
+
+  /**
+   * Remembers the line where each ID first appears. For a repeated ID it records a warning
+   * and returns false, so the caller keeps only the first occurrence.
+   */
+  private isFirstOccurrence(
+    firstSeenAt: Map<string, number>,
+    id: string,
+    lineNumber: number,
+    fileName: string,
+    label: string,
+  ): boolean {
+    const previous = firstSeenAt.get(id)
+    if (previous !== undefined) {
+      this.warnings.push({
+        severity: 'warning',
+        fileName,
+        lineNumber,
+        message: `Duplicate ${label} "${id}" (first seen on line ${previous}); ignored.`,
+      })
+      return false
+    }
+    firstSeenAt.set(id, lineNumber)
+    return true
   }
 
   private readNonEmptyLines(filePath: string, category: InputCategory): NumberedLine[] {
