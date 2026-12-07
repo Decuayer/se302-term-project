@@ -5,8 +5,10 @@
  * Replace each it.todo with a real test when the task is implemented.
  */
 import { describe, expect, it } from 'vitest'
+import { Course } from '../../../src/core/models/Course'
 import { ExamAssignment } from '../../../src/core/models/ExamAssignment'
 import { Schedule } from '../../../src/core/models/Schedule'
+import { Student } from '../../../src/core/models/Student'
 import { TimeSlot } from '../../../src/core/models/TimeSlot'
 
 function exam(
@@ -31,8 +33,23 @@ function sampleSchedule(): Schedule {
 }
 
 describe('Student / Course [D2-3]', () => {
-  it.todo('Student.addCourse ignores duplicate course codes')
-  it.todo('Course.registeredCount equals the number of unique students')
+  it('Student.addCourse ignores duplicate course codes', () => {
+    const student = new Student('Std_ID_001')
+    student.addCourse('CourseCode_01')
+    student.addCourse('CourseCode_02')
+    student.addCourse('CourseCode_01')
+    expect(student.enrolledCourseIds).toEqual(['CourseCode_01', 'CourseCode_02'])
+  })
+
+  it('Course.registeredCount equals the number of unique students', () => {
+    expect(new Course('CourseCode_01').registeredCount).toBe(0)
+    const course = new Course('CourseCode_01', 'CourseCode_01', [
+      'Std_ID_001',
+      'Std_ID_002',
+      'Std_ID_001',
+    ])
+    expect(course.registeredCount).toBe(2)
+  })
 })
 
 describe('Schedule queries [D4-2]', () => {

@@ -25,8 +25,6 @@ export class Course {
 
   /** Number of registered students (uml.png Course.registeredCount). */
   get registeredCount(): number {
-    // TODO [D2-3 | Mehmet Çağan Karataş]: Return the number of unique registered students.
-    // Acceptance: matches the length of the course's list in AllAttendanceLists.
-    return 0
+    return new Set(this.enrolledStudentIds).size
   }
 }

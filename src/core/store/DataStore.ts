@@ -64,15 +64,35 @@ export class DataStore {
    * Student.enrolledCourseIds).
    */
   linkEnrollments(): void {
-    // TODO [D2-3 | Mehmet Çağan Karataş]: For each (courseId, studentIds) in attendance, fill
-    // Course.enrolledStudentIds and call Student.addCourse. Unknown IDs are reported by D2-4.
-    throw new NotImplementedError('D2-3')
+    const studentsById = new Map(this.students.map((student) => [student.studentId, student]))
+    // start from scratch so linking twice does not duplicate anything
+    for (const student of this.students) student.enrolledCourseIds = []
+    for (const course of this.courses) {
+      const studentIds = this.attendance.get(course.courseId) ?? []
+      course.enrolledStudentIds = [...studentIds]
+      for (const studentId of studentIds) {
+        studentsById.get(studentId)?.addCourse(course.courseId)
+      }
+    }
   }
 
   /** Builds the serializable input sent to the scheduler worker (D1-4). */
   toWorkerPayload(daysCount: number, slotsPerDay: number): WorkerRunPayload {
-    // TODO [D2-3 | Mehmet Çağan Karataş]: Map students, courses and classrooms to plain objects.
-    throw new NotImplementedError('D2-3')
+    this.linkEnrollments()
+    return {
+      // every student from the students file, also the ones without exams
+      studentIds: this.students.map((student) => student.studentId),
+      courses: this.courses.map((course) => ({
+        courseId: course.courseId,
+        enrolledStudentIds: [...course.enrolledStudentIds],
+      })),
+      classrooms: this.classrooms.map((room) => ({
+        classroomId: room.classroomId,
+        capacity: room.capacity,
+      })),
+      daysCount,
+      slotsPerDay,
+    }
   }
 
   getStudents(): Student[] {
