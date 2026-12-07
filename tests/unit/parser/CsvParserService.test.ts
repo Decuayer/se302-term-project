@@ -3,7 +3,7 @@
  * Owner: Mehmet Çağan Karataş - D2-1, D2-2, D2-3, D2-4
  * Replace each it.todo with a real test when the task is implemented.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -15,6 +15,7 @@ const DATA_DIR = resolve(__dirname, '../../../data')
 const STUDENTS_FILE = join(DATA_DIR, 'sampleData_AllStudents.csv')
 const COURSES_FILE = join(DATA_DIR, 'sampleData_AllCourses.csv')
 const CLASSROOMS_FILE = join(DATA_DIR, 'sampleData_AllClassroomsAndTheirCapacities.csv')
+const ATTENDANCE_FILE = join(DATA_DIR, 'sampleData_AllAttendanceLists.csv')
 const ROOMS_HEADING = 'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM'
 
 const tempDir = mkdtempSync(join(tmpdir(), 'parser-test-'))
@@ -439,9 +440,109 @@ describe('CsvParserService.consumeWarnings', () => {
 })
 
 describe('CsvParserService.parseAttendance [D2-3]', () => {
-  it.todo('maps all 20 sample courses to their student lists')
-  it.todo('normalizes brackets, quotes and whitespace')
-  it.todo('reports unreadable blocks and continues')
+  it('maps all 20 sample courses to their student lists', () => {
+    const parser = new CsvParserService()
+    const attendance = parser.parseAttendance(ATTENDANCE_FILE)
+    expect(attendance.size).toBe(20)
+    expect([...attendance.keys()]).toEqual(
+      Array.from({ length: 20 }, (_, i) => `CourseCode_${String(i + 1).padStart(2, '0')}`),
+    )
+    for (const studentIds of attendance.values()) expect(studentIds).toHaveLength(40)
+    expect(attendance.get('CourseCode_01')?.slice(0, 2)).toEqual(['Std_ID_170', 'Std_ID_077'])
+    expect(parser.consumeWarnings()).toEqual([])
+  })
+
+  it('matches every sample list exactly, in file order', () => {
+    // independent reading of the raw file: each course line is followed by its bracketed list
+    const lines = readFileSync(ATTENDANCE_FILE, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => line.trim() !== '')
+    const expected = new Map<string, string[]>()
+    for (let i = 0; i < lines.length; i += 2) {
+      expected.set(lines[i].trim(), lines[i + 1].match(/Std_ID_\d+/g) ?? [])
+    }
+    const attendance = new CsvParserService().parseAttendance(ATTENDANCE_FILE)
+
+    expect(attendance).toEqual(expected)
+    // 239 distinct students attend at least one course; 11 of the 250 attend none
+    expect(new Set([...attendance.values()].flat()).size).toBe(239)
+  })
+
+  it('normalizes brackets, quotes and whitespace', () => {
+    const file = tempFile(
+      'att-format.csv',
+      '\uFEFFCourseCode_01\r\n[ \'Std_ID_001\' ,"Std_ID_002",  Std_ID_003 ]\r\n\r\n CourseCode_02 \r\n[]\r\n',
+    )
+    const attendance = new CsvParserService().parseAttendance(file)
+    expect(attendance.get('CourseCode_01')).toEqual(['Std_ID_001', 'Std_ID_002', 'Std_ID_003'])
+    expect(attendance.get('CourseCode_02')).toEqual([])
+  })
+
+  it('reads a list that continues on the next lines', () => {
+    const file = tempFile(
+      'att-multiline.csv',
+      "CourseCode_01\n['Std_ID_001',\n'Std_ID_002',\n'Std_ID_003']\n\nCourseCode_02\n['Std_ID_004']\n",
+    )
+    const attendance = new CsvParserService().parseAttendance(file)
+    expect(attendance.get('CourseCode_01')).toEqual(['Std_ID_001', 'Std_ID_002', 'Std_ID_003'])
+    expect(attendance.get('CourseCode_02')).toEqual(['Std_ID_004'])
+  })
+
+  it('reports unreadable blocks and continues', () => {
+    const file = tempFile(
+      'att-broken.csv',
+      [
+        "['Std_ID_009']", // list without a course line
+        'CourseCode_01',
+        "['Std_ID_001', 'Std ID 002', 'Std_ID_003']", // unreadable entry
+        '',
+        'CourseCode_02', // no list
+        '',
+        'CourseCode_03',
+        "['Std_ID_004']",
+      ].join('\n'),
+    )
+    const parser = new CsvParserService()
+    const attendance = parser.parseAttendance(file)
+    expect([...attendance.keys()]).toEqual(['CourseCode_01', 'CourseCode_03'])
+    expect(attendance.get('CourseCode_01')).toEqual(['Std_ID_001', 'Std_ID_003'])
+    const warnings = parser.consumeWarnings()
+    expect(warnings.map((w) => w.lineNumber)).toEqual([1, 3, 5])
+    expect(warnings.every((w) => w.severity === 'warning')).toBe(true)
+  })
+
+  it('warns about duplicate courses and duplicate students in a list', () => {
+    const file = tempFile(
+      'att-dup.csv',
+      "CourseCode_01\n['Std_ID_001', 'Std_ID_001']\n\nCourseCode_01\n['Std_ID_002']\n",
+    )
+    const parser = new CsvParserService()
+    const attendance = parser.parseAttendance(file)
+    expect(attendance.get('CourseCode_01')).toEqual(['Std_ID_001'])
+    expect(parser.consumeWarnings().map((w) => w.lineNumber)).toEqual([2, 4])
+  })
+
+  it('warns when a list is not closed', () => {
+    const file = tempFile('att-open.csv', "CourseCode_01\n['Std_ID_001', 'Std_ID_002'\n")
+    const parser = new CsvParserService()
+    expect(parser.parseAttendance(file).get('CourseCode_01')).toEqual(['Std_ID_001', 'Std_ID_002'])
+    expect(parser.consumeWarnings()).toHaveLength(1)
+  })
+
+  it('skips a heading line', () => {
+    const file = tempFile(
+      'att-heading.csv',
+      "ALL OF THE ATTENDANCE LISTS\nCourseCode_01\n['Std_ID_001']\n",
+    )
+    expect([...new CsvParserService().parseAttendance(file).keys()]).toEqual(['CourseCode_01'])
+  })
+
+  it('rejects a file without any course list', () => {
+    const empty = tempFile('att-empty.csv', '\n\n')
+    const noLists = tempFile('att-nolists.csv', 'CourseCode_01\nCourseCode_02\n')
+    expect(() => new CsvParserService().parseAttendance(empty)).toThrow(ParseError)
+    expect(() => new CsvParserService().parseAttendance(noLists)).toThrow(ParseError)
+  })
 })
 
 describe('validation [D2-4]', () => {
