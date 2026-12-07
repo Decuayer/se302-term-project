@@ -42,14 +42,27 @@ export class ScheduleConstraintValidator {
   /**
    * Rule 1 (SR-02) and SR-04: placing `student` in `slot` must not put them in the same
    * slot as, or a slot adjacent to, another of their exams on the same day.
+   *
+   * Every existing exam of the student on `slot.dayIndex` must be at least
+   * config.minSlotGapPerStudent slots away. Exams on other days never conflict, so the last slot
+   * of one day and the first slot of the next day are not consecutive.
+   *
+   * Distance is measured in slot indexes, never clock times (T-0 decision D-02), so slots added
+   * by relaxation (index 4, 5, ...) follow the same rule and `TimeSlot.timeLabel` is ignored.
+   *
+   * The check is stateless: it scans `currentSchedule.assignments` on each call and finds the
+   * student's exams through `ExamAssignment.studentIds`. It therefore stays correct when the
+   * engine adds and removes assignments while backtracking.
    * @returns true when the placement is allowed
    */
   checkNoConsecutiveSlots(student: Student, slot: TimeSlot, currentSchedule: Schedule): boolean {
-    // TODO [D3-1 | Çağrı Taşöz]: For every existing exam of the student on slot.dayIndex, require
-    // |slotIndex - existing.slotIndex| >= config.minSlotGapPerStudent. The last slot of one day and
-    // the first slot of the next day are NOT consecutive. Keep a studentId -> (day, slot)[] index
-    // for O(1) lookups. Acceptance: consecutive or same-slot placements return false.
-    throw new NotImplementedError('D3-1')
+    for (const exam of currentSchedule.assignments) {
+      if (exam.timeSlot.dayIndex !== slot.dayIndex) continue
+      if (!exam.studentIds.includes(student.studentId)) continue
+      const gap = Math.abs(exam.timeSlot.slotIndex - slot.slotIndex)
+      if (gap < this.config.minSlotGapPerStudent) return false
+    }
+    return true
   }
 
   /**
