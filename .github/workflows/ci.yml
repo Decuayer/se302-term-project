@@ -1,4 +1,5 @@
-# Continuous integration: lint, type-check, unit tests and a no-pack build on every PR.
+# Continuous integration: lint, type-check, unit tests and a no-pack build on every PR,
+# on Linux (required check `verify`) and on Windows (`verify-windows`).
 # Owner: Utku Durmaz - D6-6
 name: CI
 
@@ -20,6 +21,24 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:nopack
+
+  # Windows is the target platform (NFR-01, NFR-06; D1-2 acceptance, issue #27). This job is
+  # not a required check: `verify` stays the merge gate, and the installer build stays in
+  # release.yml (D1-5). Prettier is checked on Linux only, because line endings differ here.
+  verify-windows:
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:nopack
