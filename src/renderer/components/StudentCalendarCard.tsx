@@ -9,28 +9,39 @@
  * Owner: Utku Durmaz (Frontend - Matrix & Student) - D6-3
  * References: SRS SR-01, SR-02, FR-10
  */
-import type { ExamAssignmentDto } from '../../shared/ipcTypes'
-import { TaskPlaceholder } from './TaskPlaceholder'
+import type { StudentExam } from '../lib/studentSchedule'
+import { useLanguage } from './LanguageProvider'
 
 export interface StudentCalendarCardProps {
   dayIndex: number
   slotLabels: string[]
   /** The student's exams on this day. */
-  exams: ExamAssignmentDto[]
+  exams: StudentExam[]
 }
 
-export function StudentCalendarCard({ dayIndex }: StudentCalendarCardProps) {
-  // TODO [D6-3 | Utku Durmaz]: Render one row per slot label, fill exam slots, visually mark the gap
-  // slots between exams and show the "count / 2" badge. Acceptance: Rule 1 and Rule 2 compliance
-  // can be verified visually.
+export function StudentCalendarCard({ dayIndex, slotLabels, exams }: StudentCalendarCardProps) {
+  const { text, numbers } = useLanguage()
   return (
     <div className="rounded border border-slate-200 bg-white p-3">
-      <p className="mb-2 text-sm font-medium">Day {dayIndex + 1}</p>
-      <TaskPlaceholder
-        taskId="D6-3"
-        owner="Utku Durmaz"
-        description="Slot timeline with gap highlighting."
-      />
+      <h3 className="mb-2 font-medium">
+        {text.courseView.dayNumber(numbers.format(dayIndex + 1))}
+      </h3>
+      <ul className="grid gap-1 text-sm">
+        {slotLabels.map((label, slot) => {
+          const assigned = exams.filter((exam) => exam.slotIndex === slot)
+          return (
+            <li
+              key={slot}
+              className={assigned.length ? 'rounded bg-brand-50 px-2 py-1' : 'px-2 py-1'}
+            >
+              {label}
+              {' · '}
+              {assigned.map((exam) => `${exam.courseId} (${exam.classroomId})`).join(', ') ||
+                text.freeSlot}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

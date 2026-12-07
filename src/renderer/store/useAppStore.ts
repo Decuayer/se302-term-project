@@ -11,9 +11,11 @@
  * References: SRS FR-06..FR-13, Sec. 6
  */
 import { create } from 'zustand'
+import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
 import type {
   ImportStatusMap,
   InputCategory,
+  IpcResult,
   ScheduleDto,
   SchedulerProgress,
   SchedulerRunResponse,
@@ -30,6 +32,8 @@ export interface AppState {
   daysCount: number
   slotsPerDay: number
   progress: SchedulerProgress
+  running: boolean
+  importing: boolean
   lastResult: SchedulerRunResponse | null
   schedule: ScheduleDto | null
   toasts: ToastMessage[]
@@ -44,36 +48,131 @@ export interface AppState {
   dismissToast(id: number): void
 }
 
-const notImplemented = (taskId: string): never => {
-  throw new Error(`Not implemented yet (task ${taskId}).`)
+function unwrap<T>(result: IpcResult<T>): T {
+  if (!result.ok) throw new Error(result.error.message)
+  return result.data
 }
 
-export const useAppStore = create<AppState>()(() => ({
+const config = DEFAULT_SCHEDULER_CONFIG
+let nextToastId = 0
+
+export const useAppStore = create<AppState>()((set, get) => ({
   importStatus: null,
-  // TODO [T-0 | Whole team]: Keep in sync with DEFAULT_SCHEDULER_CONFIG (src/core/config/defaults.ts).
-  daysCount: 5,
-  slotsPerDay: 4,
+  daysCount: config.daysCount,
+  slotsPerDay: config.slotsPerDay,
   progress: { phase: 'idle', percent: null, message: '' },
+  running: false,
+  importing: false,
   lastResult: null,
   schedule: null,
   toasts: [],
 
-  // TODO [D5-2 | Kutluay Aydın]: Load window.api.getImportStatus() into importStatus.
-  refreshImportStatus: async () => notImplemented('D5-2'),
-  // TODO [D5-2 | Kutluay Aydın]: Call window.api.importFile and update the matching category.
-  importFile: async () => notImplemented('D5-2'),
-  // TODO [D5-2 | Kutluay Aydın]: Call window.api.removeFile and replace importStatus (FR-07).
-  removeFile: async () => notImplemented('D5-2'),
-  // TODO [D5-2 | Kutluay Aydın]: Validate positive integers and store the period.
-  setPeriod: () => notImplemented('D5-2'),
-  // TODO [D5-5 | Kutluay Aydın]: Subscribe to window.api.onSchedulerProgress, call
-  // window.api.runScheduler, store lastResult/schedule and push a success, warning (relaxation
-  // applied) or error toast (FR-09, SR-08).
-  runScheduler: async () => notImplemented('D5-5'),
-  // TODO [D5-5 | Kutluay Aydın]: Call window.api.cancelScheduler and reset progress.
-  cancelScheduler: async () => notImplemented('D5-5'),
-  // TODO [D5-5 | Kutluay Aydın]: Append a toast with an incrementing id.
-  pushToast: () => notImplemented('D5-5'),
-  // TODO [D5-5 | Kutluay Aydın]: Remove the toast with the given id.
-  dismissToast: () => notImplemented('D5-5'),
+  refreshImportStatus: async () => {
+    set({ importStatus: unwrap(await window.api.getImportStatus()) })
+  },
+  importFile: async (category, filePath) => {
+    if (get().running || get().importing) return
+    set({ importing: true })
+    try {
+      const file = unwrap(await window.api.importFile({ category, filePath }))
+      set(({ importStatus }) => ({
+        importStatus: importStatus && { ...importStatus, [category]: file },
+        schedule: null,
+        lastResult: null,
+        progress: { phase: 'idle', percent: null, message: '' },
+      }))
+      if (get().importStatus === null) await get().refreshImportStatus()
+    } finally {
+      set({ importing: false })
+    }
+  },
+  removeFile: async (category) => {
+    if (get().running || get().importing) return
+    set({ importing: true })
+    try {
+      const importStatus = unwrap(await window.api.removeFile(category))
+      set({
+        importStatus,
+        schedule: null,
+        lastResult: null,
+        progress: { phase: 'idle', percent: null, message: '' },
+      })
+    } finally {
+      set({ importing: false })
+    }
+  },
+  setPeriod: (daysCount, slotsPerDay) => {
+    if (
+      Number.isInteger(daysCount) &&
+      daysCount > 0 &&
+      daysCount <= config.relaxation.maxDaysCount &&
+      Number.isInteger(slotsPerDay) &&
+      slotsPerDay > 0 &&
+      slotsPerDay <= config.relaxation.maxSlotsPerDay
+    ) {
+      set({ daysCount, slotsPerDay })
+    }
+  },
+  runScheduler: async () => {
+    const { running, daysCount, slotsPerDay, pushToast } = get()
+    if (running || get().importing) return
+
+    set({
+      running: true,
+      lastResult: null,
+      schedule: null,
+      progress: { phase: 'preparing', percent: null, message: '' },
+    })
+    let unsubscribe: (() => void) | undefined
+    try {
+      unsubscribe = window.api.onSchedulerProgress((progress) => set({ progress }))
+      const result = await window.api.runScheduler({ daysCount, slotsPerDay })
+      if (!result.ok) {
+        const cancelled = result.error.code === 'CANCELLED'
+        set({
+          progress: {
+            phase: cancelled ? 'cancelled' : 'failed',
+            percent: null,
+            message: result.error.message,
+          },
+        })
+        pushToast(cancelled ? 'info' : 'error', result.error.message)
+        return
+      }
+
+      const { data } = result
+      const message = data.success ? get().progress.message : (data.errorMessage ?? '')
+      set({
+        lastResult: data,
+        schedule: data.success ? data.schedule : null,
+        progress: { phase: data.success ? 'completed' : 'failed', percent: 100, message },
+      })
+      if (message)
+        pushToast(
+          data.success ? (data.relaxationsApplied.length ? 'warning' : 'success') : 'error',
+          message,
+        )
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      set({ progress: { phase: 'failed', percent: null, message } })
+      pushToast('error', message)
+    } finally {
+      unsubscribe?.()
+      set({ running: false })
+    }
+  },
+  cancelScheduler: async () => {
+    try {
+      unwrap(await window.api.cancelScheduler())
+    } catch (error) {
+      get().pushToast('error', error instanceof Error ? error.message : String(error))
+    }
+  },
+  pushToast: (kind, text) => {
+    const id = ++nextToastId
+    set(({ toasts }) => ({ toasts: [...toasts, { id, kind, text }] }))
+    if (kind !== 'error') window.setTimeout(() => get().dismissToast(id), 5000)
+  },
+  dismissToast: (id) =>
+    set(({ toasts }) => ({ toasts: toasts.filter((toast) => toast.id !== id) })),
 }))

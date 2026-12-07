@@ -15,7 +15,9 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle }: PageHeaderProps) {
   return (
     <header className="exam-page-header mb-6">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-semibold" tabIndex={-1}>
+        {title}
+      </h1>
       {subtitle ? <p className="mt-1 text-sm text-slate-600">{subtitle}</p> : null}
     </header>
   )
