@@ -12,8 +12,10 @@ import type { TimeSlot } from './TimeSlot'
 export class ExamAssignment {
   constructor(
     public readonly courseId: string,
-    // TODO [T-0 | Whole team]: If a course may be split across rooms, replace this with
-    // classroomIds: string[] and update the UML diagram accordingly.
+    /**
+     * One classroom per assignment. A course split across rooms (T-0 decision D-04) is stored
+     * as one ExamAssignment per room in the same time slot, each with its own students.
+     */
     public readonly classroomId: string,
     public readonly timeSlot: TimeSlot,
     /** Students sitting this exam (copied from Course.enrolledStudentIds). */
