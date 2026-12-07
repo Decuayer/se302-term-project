@@ -153,6 +153,14 @@ function finishSchedule(state: DemoState, fixtures: DemoFixtures, success: boole
           }
         : null,
       errorMessage: null,
+      // Required by the IPC contract since #13; the demo has no imported student list.
+      classrooms: Object.entries(fixtures.classroomCapacities).map(([classroomId, capacity]) => ({
+        classroomId,
+        capacity,
+      })),
+      studentIds: [
+        ...new Set(fixtures.schedule.assignments.flatMap((exam) => exam.studentIds)),
+      ].sort(),
     },
   }
 }

@@ -10,8 +10,8 @@ import type {
   ImportStatusMap,
   IpcResult,
   SchedulerProgress,
-  SchedulerRunResponse,
   WorkerRunPayload,
+  WorkerRunResult,
 } from '../../../src/shared/ipcTypes'
 
 const electron = vi.hoisted(() => ({
@@ -83,7 +83,8 @@ function makeDataStore(overrides: Partial<Record<keyof DataStore, unknown>> = {}
   } as unknown as DataStore & Record<string, ReturnType<typeof vi.fn>>
 }
 
-const successResponse: SchedulerRunResponse = {
+/** What the worker returns; the handler adds the imported catalog (#13). */
+const successResponse: WorkerRunResult = {
   success: true,
   schedule: {
     daysCount: 5,
@@ -103,10 +104,13 @@ const successResponse: SchedulerRunResponse = {
   errorMessage: null,
 }
 
-type RunImpl = (
-  payload: WorkerRunPayload,
-  options: WorkerRunOptions,
-) => Promise<SchedulerRunResponse>
+/** The catalog the handler adds, taken from makeDataStore().toWorkerPayload. */
+const catalog = {
+  classrooms: [{ classroomId: 'Classroom_01', capacity: 40 }],
+  studentIds: ['Std_ID_001'],
+}
+
+type RunImpl = (payload: WorkerRunPayload, options: WorkerRunOptions) => Promise<WorkerRunResult>
 
 function makeWorkerManager(run: RunImpl = async () => successResponse, isRunning = false) {
   return {
@@ -115,7 +119,7 @@ function makeWorkerManager(run: RunImpl = async () => successResponse, isRunning
       async (
         payload: WorkerRunPayload,
         options: WorkerRunOptions,
-      ): Promise<IpcResult<SchedulerRunResponse>> => ({
+      ): Promise<IpcResult<WorkerRunResult>> => ({
         ok: true,
         data: await run(payload, options),
       }),
@@ -271,7 +275,7 @@ describe('scheduler:run handler', () => {
 
     const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
 
-    expect(result).toEqual({ ok: true, data: successResponse })
+    expect(result).toEqual({ ok: true, data: { ...successResponse, ...catalog } })
     expect(structuredClone(result)).toEqual(result)
     expect(JSON.parse(JSON.stringify(result))).toEqual(result)
     expect(dataStore.toWorkerPayload).toHaveBeenCalledWith(5, 4)
@@ -289,12 +293,12 @@ describe('scheduler:run handler', () => {
   })
 
   it('returns BUSY for a second call while a run is active', async () => {
-    let finish: (response: SchedulerRunResponse) => void = () => {}
+    let finish: (response: WorkerRunResult) => void = () => {}
     let calls = 0
     // The first run stays pending until finish() is called; later runs resolve at once.
     const workerManager = makeWorkerManager(() =>
       ++calls === 1
-        ? new Promise<SchedulerRunResponse>((resolve) => (finish = resolve))
+        ? new Promise<WorkerRunResult>((resolve) => (finish = resolve))
         : Promise.resolve(successResponse),
     )
     registerSchedulerHandlers(makeDataStore(), workerManager)
@@ -357,7 +361,7 @@ describe('scheduler:run handler', () => {
     let finish: () => void = () => {}
     const workerManager = makeWorkerManager(
       (_payload, options) =>
-        new Promise<SchedulerRunResponse>((resolve) => {
+        new Promise<WorkerRunResult>((resolve) => {
           // 50 updates within 5 ms, far faster than the 100 ms interval.
           for (const update of updates) options.onProgress?.(update)
           finish = () => resolve(successResponse)
@@ -398,7 +402,7 @@ describe('scheduler:run handler', () => {
   })
 
   it('reports an engine "no valid schedule" result as ok data with a final failed event', async () => {
-    const noSolution: SchedulerRunResponse = {
+    const noSolution: WorkerRunResult = {
       ...successResponse,
       success: false,
       schedule: null,
@@ -412,12 +416,66 @@ describe('scheduler:run handler', () => {
 
     const result = await handlerFor(IPC_CHANNELS.schedulerRun)(event, request)
 
-    expect(result).toEqual({ ok: true, data: noSolution })
+    expect(result).toEqual({ ok: true, data: { ...noSolution, ...catalog } })
     expect(sender.send.mock.calls.at(-1)?.[1]).toEqual({
       phase: 'failed',
       percent: 100,
       message: 'No valid schedule exists for these inputs.',
     })
+  })
+})
+
+describe('scheduler:run imported catalog [#13]', () => {
+  const request = { daysCount: 5, slotsPerDay: 4 }
+
+  it('adds every imported classroom and student, including those without exams', async () => {
+    const payload: WorkerRunPayload = {
+      studentIds: ['Std_ID_001', 'Std_ID_002', 'Std_ID_250'],
+      courses: [{ courseId: 'CourseCode_01', enrolledStudentIds: ['Std_ID_001'] }],
+      classrooms: [
+        { classroomId: 'Classroom_01', capacity: 40 },
+        { classroomId: 'Classroom_02', capacity: 25 },
+      ],
+      daysCount: 5,
+      slotsPerDay: 4,
+    }
+    registerSchedulerHandlers(
+      makeDataStore({ toWorkerPayload: vi.fn(() => payload) }),
+      makeWorkerManager(),
+    )
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        classrooms: payload.classrooms,
+        studentIds: ['Std_ID_001', 'Std_ID_002', 'Std_ID_250'],
+      },
+    })
+    expect(structuredClone(result)).toEqual(result)
+  })
+
+  it('adds the catalog to a "no valid schedule" result too', async () => {
+    registerSchedulerHandlers(
+      makeDataStore(),
+      makeWorkerManager(async () => ({ ...successResponse, success: false, schedule: null })),
+    )
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
+
+    expect(result).toMatchObject({ ok: true, data: { success: false, ...catalog } })
+  })
+
+  it('returns a worker error unchanged, without a catalog', async () => {
+    const error = { code: 'ENGINE_ERROR', message: 'The scheduling engine stopped.' } as const
+    const workerManager = makeWorkerManager()
+    workerManager.run.mockResolvedValueOnce({ ok: false, error })
+    registerSchedulerHandlers(makeDataStore(), workerManager)
+
+    const result = await handlerFor(IPC_CHANNELS.schedulerRun)(makeEvent().event, request)
+
+    expect(result).toEqual({ ok: false, error })
   })
 })
 

@@ -18,7 +18,7 @@ import { Worker } from 'node:worker_threads'
 import type {
   IpcResult,
   SchedulerProgress,
-  SchedulerRunResponse,
+  WorkerRunResult,
   WorkerRequest,
   WorkerResponse,
   WorkerRunPayload,
@@ -45,7 +45,7 @@ export interface SchedulerWorkerManagerOptions {
   timeoutMs?: number
 }
 
-type RunResult = IpcResult<SchedulerRunResponse>
+type RunResult = IpcResult<WorkerRunResult>
 
 /** Narrows an untrusted message from the worker to a WorkerResponse. */
 function isWorkerResponse(message: unknown): message is WorkerResponse {

@@ -101,6 +101,12 @@ export interface RelaxationStepDto {
   slotsPerDay: number
 }
 
+/** A classroom and its number of seats, as imported (FR-03, FR-12, SR-03). */
+export interface ClassroomDto {
+  classroomId: string
+  capacity: number
+}
+
 export interface ConflictReportDto {
   /** Courses that could not be placed. */
   blockedCourseIds: string[]
@@ -126,7 +132,23 @@ export interface SchedulerRunResponse {
   conflictReport: ConflictReportDto | null
   stats: ScheduleStatsDto | null
   errorMessage: string | null
+  /**
+   * Every imported classroom with its capacity, including rooms without exams, so the
+   * classroom view can show "students / capacity" (FR-12, issue #13).
+   */
+  classrooms: ClassroomDto[]
+  /**
+   * Every imported student ID, including students without exams, so the student view can
+   * find all of them (FR-10, issue #13).
+   */
+  studentIds: string[]
 }
+
+/**
+ * The part of SchedulerRunResponse that the worker produces. The main process adds the
+ * imported classrooms and student IDs (see src/main/ipc/scheduleMapping.ts).
+ */
+export type WorkerRunResult = Omit<SchedulerRunResponse, 'classrooms' | 'studentIds'>
 
 // ---------------------------------------------------------------------------
 // Export (D2-5, D2-6)
@@ -250,7 +272,7 @@ export type WorkerRequest = { type: 'run'; payload: WorkerRunPayload } | { type:
 export interface WorkerRunPayload {
   studentIds: string[]
   courses: { courseId: string; enrolledStudentIds: string[] }[]
-  classrooms: { classroomId: string; capacity: number }[]
+  classrooms: ClassroomDto[]
   daysCount: number
   slotsPerDay: number
 }
@@ -258,5 +280,5 @@ export interface WorkerRunPayload {
 /** Messages posted by the scheduler worker; the only shapes the worker manager accepts. */
 export type WorkerResponse =
   | { type: 'progress'; payload: SchedulerProgress }
-  | { type: 'result'; payload: SchedulerRunResponse }
+  | { type: 'result'; payload: WorkerRunResult }
   | { type: 'error'; payload: IpcError }
