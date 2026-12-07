@@ -235,6 +235,209 @@ describe('CsvParserService.parseClassrooms [D2-2]', () => {
   })
 })
 
+describe('CsvParserService.parseClassrooms edge cases [D2-2]', () => {
+  const rooms = (classrooms: { classroomId: string; capacity: number }[]) =>
+    classrooms.map((room) => [room.classroomId, room.capacity])
+
+  it('reads exactly Classroom_01..Classroom_10 with capacity 40 from the CRLF sample', () => {
+    const parser = new CsvParserService()
+    const classrooms = parser.parseClassrooms(CLASSROOMS_FILE)
+    // Exact match proves the heading is skipped, "Classroom_02;40 " is trimmed and no "\r" is left.
+    expect(rooms(classrooms)).toEqual(
+      Array.from({ length: 10 }, (_, i) => [`Classroom_${String(i + 1).padStart(2, '0')}`, 40]),
+    )
+    expect(parser.consumeWarnings()).toEqual([])
+  })
+
+  it('handles a BOM, LF-only line endings and no final newline', () => {
+    const file = tempFile(
+      'rooms-bom-lf.csv',
+      `\uFEFF${ROOMS_HEADING}\nClassroom_01;40\nClassroom_02;35`,
+    )
+    expect(rooms(new CsvParserService().parseClassrooms(file))).toEqual([
+      ['Classroom_01', 40],
+      ['Classroom_02', 35],
+    ])
+  })
+
+  it('ignores blank lines anywhere, including before the heading', () => {
+    const file = tempFile(
+      'rooms-blank.csv',
+      `\r\n  \r\n${ROOMS_HEADING}\r\n\r\nClassroom_01;40\r\n\t\r\n\r\nClassroom_02;30\r\n\r\n`,
+    )
+    expect(rooms(new CsvParserService().parseClassrooms(file))).toEqual([
+      ['Classroom_01', 40],
+      ['Classroom_02', 30],
+    ])
+  })
+
+  it('trims whitespace around the ID, the semicolon and the capacity', () => {
+    const file = tempFile('rooms-ws.csv', `${ROOMS_HEADING}\n \tClassroom_01 \t; \t40 \t\n`)
+    expect(rooms(new CsvParserService().parseClassrooms(file))).toEqual([['Classroom_01', 40]])
+  })
+
+  it.each([
+    ['a zero-byte file', 'rooms-zero.csv', ''],
+    ['a heading-only file', 'rooms-heading-only.csv', ROOMS_HEADING],
+  ])('rejects %s as containing no classrooms', (_label, name, content) => {
+    const file = tempFile(name, content)
+    expectParseError(() => new CsvParserService().parseClassrooms(file), {
+      category: 'classrooms',
+      fileName: name,
+      lineNumber: null,
+      reason: /no classrooms/,
+    })
+  })
+
+  it('reports a missing file as a ParseError', () => {
+    expectParseError(() => new CsvParserService().parseClassrooms(join(tempDir, 'nope.csv')), {
+      category: 'classrooms',
+      fileName: 'nope.csv',
+      lineNumber: null,
+      reason: /cannot be read/,
+    })
+  })
+
+  it.each([
+    ['Classroom_01;abc', /positive integer/],
+    ['Classroom_01;0', /positive integer/],
+    ['Classroom_01;-5', /positive integer/],
+    ['Classroom_01;40.5', /positive integer/],
+    [';40', /Expected "classroomId;capacity"/],
+    ['Classroom_01', /Expected "classroomId;capacity"/],
+  ])('reports an invalid first row "%s" in a file without a heading on line 1', (row, reason) => {
+    const file = tempFile('rooms-first-row.csv', `${row}\nClassroom_02;40\n`)
+    expectParseError(() => new CsvParserService().parseClassrooms(file), {
+      category: 'classrooms',
+      fileName: 'rooms-first-row.csv',
+      lineNumber: 1,
+      reason,
+    })
+  })
+
+  it.each([
+    'forty',
+    '0',
+    '-5',
+    '40.5',
+    '+40',
+    '4e1',
+    '0x28',
+    '9007199254740993',
+    '99999999999999999999',
+  ])('rejects the capacity "%s" with its line number', (capacity) => {
+    const file = tempFile(
+      'rooms-capacity.csv',
+      `${ROOMS_HEADING}\nClassroom_01;40\nClassroom_02;${capacity}\n`,
+    )
+    expectParseError(() => new CsvParserService().parseClassrooms(file), {
+      category: 'classrooms',
+      fileName: 'rooms-capacity.csv',
+      lineNumber: 3,
+      reason: /Capacity of Classroom_02 must be a positive integer/,
+    })
+  })
+
+  it.each([
+    [
+      'a missing capacity',
+      'Classroom_01;',
+      /Capacity of Classroom_01 must be a positive integer, found ""/,
+    ],
+    ['a missing ID', ';40', /Expected "classroomId;capacity"/],
+    ['an extra field', 'Classroom_01;40;extra', /Expected "classroomId;capacity"/],
+    ['a trailing semicolon', 'Classroom_01;40;', /Expected "classroomId;capacity"/],
+    ['no semicolon', 'Classroom_01 40', /Expected "classroomId;capacity"/],
+  ])('rejects a row with %s', (_label, row, reason) => {
+    const file = tempFile('rooms-shape.csv', `${ROOMS_HEADING}\n${row}\n`)
+    expectParseError(() => new CsvParserService().parseClassrooms(file), {
+      category: 'classrooms',
+      fileName: 'rooms-shape.csv',
+      lineNumber: 2,
+      reason,
+    })
+  })
+
+  it('reports each duplicate classroom once and keeps the first occurrence', () => {
+    const file = tempFile(
+      'rooms-dups.csv',
+      `${ROOMS_HEADING}\nClassroom_01;40\nClassroom_02;30\nClassroom_01;20\nClassroom_01;10\n`,
+    )
+    const parser = new CsvParserService()
+
+    expect(rooms(parser.parseClassrooms(file))).toEqual([
+      ['Classroom_01', 40],
+      ['Classroom_02', 30],
+    ])
+    expect(parser.consumeWarnings()).toEqual([
+      {
+        severity: 'warning',
+        fileName: 'rooms-dups.csv',
+        lineNumber: 4,
+        message: 'Duplicate classroom "Classroom_01" (first seen on line 2); ignored.',
+      },
+      {
+        severity: 'warning',
+        fileName: 'rooms-dups.csv',
+        lineNumber: 5,
+        message: 'Duplicate classroom "Classroom_01" (first seen on line 2); ignored.',
+      },
+    ])
+  })
+})
+
+describe('CsvParserService.consumeWarnings', () => {
+  const duplicateFiles = () => ({
+    students: tempFile(
+      'w-students.csv',
+      'ALL OF THE STUDENTS IN THE SYSTEM\nStd_ID_001\nStd_ID_001\n',
+    ),
+    courses: tempFile(
+      'w-courses.csv',
+      'ALL OF THE COURSES IN THE SYSTEM\nCourseCode_01\nCourseCode_01\n',
+    ),
+    classrooms: tempFile('w-rooms.csv', `${ROOMS_HEADING}\nClassroom_01;40\nClassroom_01;40\n`),
+  })
+
+  it('behaves the same for students, courses and classrooms: one warning, then cleared', () => {
+    const files = duplicateFiles()
+    const parser = new CsvParserService()
+    const parses = [
+      () => parser.parseStudents(files.students),
+      () => parser.parseCourses(files.courses),
+      () => parser.parseClassrooms(files.classrooms),
+    ]
+    for (const parse of parses) {
+      parse()
+      expect(parser.consumeWarnings()).toHaveLength(1)
+      expect(parser.consumeWarnings()).toEqual([])
+    }
+  })
+
+  it('resets the warnings at the start of every parse', () => {
+    const files = duplicateFiles()
+    const parser = new CsvParserService()
+    parser.parseClassrooms(files.classrooms)
+    // Not consumed: the next parse must not carry the old warning over.
+    parser.parseStudents(STUDENTS_FILE)
+    expect(parser.consumeWarnings()).toEqual([])
+
+    parser.parseCourses(files.courses)
+    parser.parseClassrooms(CLASSROOMS_FILE)
+    expect(parser.consumeWarnings()).toEqual([])
+  })
+
+  it('starts empty and also resets when a parse fails', () => {
+    const files = duplicateFiles()
+    const parser = new CsvParserService()
+    expect(parser.consumeWarnings()).toEqual([])
+
+    parser.parseStudents(files.students)
+    expect(() => parser.parseClassrooms(join(tempDir, 'missing.csv'))).toThrow(ParseError)
+    expect(parser.consumeWarnings()).toEqual([])
+  })
+})
+
 describe('CsvParserService.parseAttendance [D2-3]', () => {
   it.todo('maps all 20 sample courses to their student lists')
   it.todo('normalizes brackets, quotes and whitespace')
