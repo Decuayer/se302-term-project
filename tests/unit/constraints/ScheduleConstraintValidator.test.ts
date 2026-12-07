@@ -4,18 +4,20 @@
  * Replace each it.todo with a real test when the task is implemented.
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SCHEDULER_CONFIG } from '../../../src/core/config/defaults'
+import { DEFAULT_SCHEDULER_CONFIG, getSlotLabel } from '../../../src/core/config/defaults'
 import { ScheduleConstraintValidator } from '../../../src/core/constraints/ScheduleConstraintValidator'
 import { ExamAssignment } from '../../../src/core/models/ExamAssignment'
 import { Schedule } from '../../../src/core/models/Schedule'
 import { Student } from '../../../src/core/models/Student'
 import { TimeSlot } from '../../../src/core/models/TimeSlot'
 
-const { daysCount, slotsPerDay, slotLabels } = DEFAULT_SCHEDULER_CONFIG
+const { daysCount, slotsPerDay, relaxation } = DEFAULT_SCHEDULER_CONFIG
 const LAST_SLOT = slotsPerDay - 1
+const LAST_RELAXED_SLOT = relaxation.maxSlotsPerDay - 1
 
+/** A slot labelled as the app labels it (D-02): default time ranges, then "Extra slot <n>". */
 function slot(dayIndex: number, slotIndex: number): TimeSlot {
-  return new TimeSlot(dayIndex, slotIndex, slotLabels[slotIndex] ?? `Slot ${slotIndex + 1}`)
+  return new TimeSlot(dayIndex, slotIndex, getSlotLabel(slotIndex))
 }
 
 function exam(courseId: string, at: TimeSlot, studentIds: string[]): ExamAssignment {
@@ -24,6 +26,11 @@ function exam(courseId: string, at: TimeSlot, studentIds: string[]): ExamAssignm
 
 function scheduleWith(...assignments: ExamAssignment[]): Schedule {
   return new Schedule(daysCount, slotsPerDay, assignments)
+}
+
+/** A schedule after relaxation added slots per day, up to the D-03 limit (6). */
+function relaxedScheduleWith(...assignments: ExamAssignment[]): Schedule {
+  return new Schedule(daysCount, relaxation.maxSlotsPerDay, assignments)
 }
 
 describe('Rule 1 - no consecutive slots (SR-02) [D3-1]', () => {
@@ -75,6 +82,48 @@ describe('Rule 1 - no consecutive slots (SR-02) [D3-1]', () => {
     const schedule = scheduleWith(exam('CourseCode_01', slot(0, 0), ['Std_ID_001']))
     expect(strict.checkNoConsecutiveSlots(student, slot(0, 2), schedule)).toBe(false)
     expect(strict.checkNoConsecutiveSlots(student, slot(0, 3), schedule)).toBe(true)
+  })
+
+  describe('T-0 decision D-02 (docs/md/decisions.md)', () => {
+    it('keeps the default minimum gap at 2 slot indexes', () => {
+      expect(DEFAULT_SCHEDULER_CONFIG.minSlotGapPerStudent).toBe(2)
+    })
+
+    it('compares slot indexes and ignores clock-time labels', () => {
+      // Adjacent indexes are rejected even when the labels look far apart in time...
+      const adjacent = scheduleWith(
+        exam('CourseCode_01', new TimeSlot(0, 0, '09:00–11:00'), ['Std_ID_001']),
+      )
+      expect(
+        validator.checkNoConsecutiveSlots(student, new TimeSlot(0, 1, '16:30–18:30'), adjacent),
+      ).toBe(false)
+
+      // ...and indexes two apart are accepted even when the labels are identical.
+      const twoApart = scheduleWith(
+        exam('CourseCode_01', new TimeSlot(0, 0, '09:00–11:00'), ['Std_ID_001']),
+      )
+      expect(
+        validator.checkNoConsecutiveSlots(student, new TimeSlot(0, 2, '09:00–11:00'), twoApart),
+      ).toBe(true)
+    })
+
+    it('rejects relaxation slots 4 and 5 as consecutive, like any other indexes', () => {
+      const schedule = relaxedScheduleWith(exam('CourseCode_01', slot(0, 4), ['Std_ID_001']))
+      expect(validator.checkNoConsecutiveSlots(student, slot(0, 5), schedule)).toBe(false)
+      expect(validator.checkNoConsecutiveSlots(student, slot(0, 3), schedule)).toBe(false)
+    })
+
+    it('accepts relaxation slots that are at least 2 indexes apart', () => {
+      const schedule = relaxedScheduleWith(exam('CourseCode_01', slot(0, 3), ['Std_ID_001']))
+      expect(validator.checkNoConsecutiveSlots(student, slot(0, 5), schedule)).toBe(true)
+    })
+
+    it('does not treat the last relaxation slot and the next day first slot as consecutive', () => {
+      const schedule = relaxedScheduleWith(
+        exam('CourseCode_01', slot(0, LAST_RELAXED_SLOT), ['Std_ID_001']),
+      )
+      expect(validator.checkNoConsecutiveSlots(student, slot(1, 0), schedule)).toBe(true)
+    })
   })
 })
 
