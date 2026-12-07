@@ -101,6 +101,11 @@ export const messages = {
     generate: 'Generate Schedule',
     cancel: 'Cancel',
     close: 'Dismiss notification',
+    toasts: {
+      scheduleGenerated: 'Schedule generated.',
+      periodAdjusted: (days: string, slots: string) =>
+        `Schedule generated after adjusting the exam period to ${days} days with ${slots} slots per day. See the dashboard for details.`,
+    },
     schedulingPrerequisite: 'All four files must be accepted before scheduling.',
     conflictDetails: 'Scheduling conflicts',
     freeSlot: 'Free',
@@ -242,6 +247,11 @@ export const messages = {
     generate: 'Çizelge Oluştur',
     cancel: 'İptal Et',
     close: 'Bildirimi kapat',
+    toasts: {
+      scheduleGenerated: 'Çizelge oluşturuldu.',
+      periodAdjusted: (days: string, slots: string) =>
+        `Sınav dönemi ${days} gün ve günde ${slots} oturum olarak ayarlanarak çizelge oluşturuldu. Ayrıntılar için Kontrol Paneli’ne bakın.`,
+    },
     schedulingPrerequisite: 'Planlamadan önce dört dosyanın da kabul edilmesi gerekir.',
     conflictDetails: 'Planlama çakışmaları',
     freeSlot: 'Boş',

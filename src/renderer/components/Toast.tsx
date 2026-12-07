@@ -8,7 +8,7 @@
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-5
  * References: SRS FR-06, FR-09, SR-08, NFR-03
  */
-import { useAppStore } from '../store/useAppStore'
+import { useAppStore, type ToastMessage } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 
 const colors = {
@@ -21,7 +21,15 @@ const colors = {
 export function ToastContainer() {
   const toasts = useAppStore((state) => state.toasts)
   const dismiss = useAppStore((state) => state.dismissToast)
-  const { text } = useLanguage()
+  const { text, numbers } = useLanguage()
+  const describe = ({ text: plain, notice }: ToastMessage) => {
+    if (!notice) return plain
+    if (notice.key === 'scheduleGenerated') return text.toasts.scheduleGenerated
+    return text.toasts.periodAdjusted(
+      numbers.format(notice.daysCount),
+      numbers.format(notice.slotsPerDay),
+    )
+  }
 
   return (
     <div
@@ -33,7 +41,7 @@ export function ToastContainer() {
           key={toast.id}
           className={`pointer-events-auto flex items-start gap-3 rounded border-s-4 bg-white p-3 text-sm shadow ${colors[toast.kind]}`}
         >
-          <p>{toast.text}</p>
+          <p>{describe(toast)}</p>
           <button
             type="button"
             className="ms-auto px-2"

@@ -21,10 +21,16 @@ import type {
   SchedulerRunResponse,
 } from '../../shared/ipcTypes'
 
+/** A scheduling outcome that the toast area words in the current UI language. */
+export type ToastNotice =
+  { key: 'scheduleGenerated' } | { key: 'periodAdjusted'; daysCount: number; slotsPerDay: number }
+
 export interface ToastMessage {
   id: number
   kind: 'success' | 'error' | 'warning' | 'info'
+  /** Plain text, e.g. an IpcError message; replaced by `notice` when one is given. */
   text: string
+  notice?: ToastNotice
 }
 
 export interface AppState {
@@ -44,7 +50,7 @@ export interface AppState {
   setPeriod(daysCount: number, slotsPerDay: number): void
   runScheduler(): Promise<void>
   cancelScheduler(): Promise<void>
-  pushToast(kind: ToastMessage['kind'], text: string): void
+  pushToast(kind: ToastMessage['kind'], text: string, notice?: ToastNotice): void
   dismissToast(id: number): void
 }
 
@@ -143,17 +149,25 @@ export const useAppStore = create<AppState>()((set, get) => ({
       }
 
       const { data } = result
-      const message = data.success ? get().progress.message : (data.errorMessage ?? '')
+      const message = data.success
+        ? get().progress.message
+        : (data.errorMessage ?? 'No valid schedule could be generated.')
       set({
         lastResult: data,
         schedule: data.success ? data.schedule : null,
         progress: { phase: data.success ? 'completed' : 'failed', percent: 100, message },
       })
-      if (message)
-        pushToast(
-          data.success ? (data.relaxationsApplied.length ? 'warning' : 'success') : 'error',
-          message,
-        )
+      // Every outcome is notified (FR-09). A relaxed exam period is a warning that names the
+      // period actually used, so the user knows the requested one was not enough.
+      const period = data.relaxationsApplied.at(-1)
+      if (!data.success) pushToast('error', message)
+      else if (period)
+        pushToast('warning', 'Schedule generated with an adjusted exam period.', {
+          key: 'periodAdjusted',
+          daysCount: period.daysCount,
+          slotsPerDay: period.slotsPerDay,
+        })
+      else pushToast('success', 'Schedule generated.', { key: 'scheduleGenerated' })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       set({ progress: { phase: 'failed', percent: null, message } })
@@ -170,9 +184,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
       get().pushToast('error', error instanceof Error ? error.message : String(error))
     }
   },
-  pushToast: (kind, text) => {
+  pushToast: (kind, text, notice) => {
     const id = ++nextToastId
-    set(({ toasts }) => ({ toasts: [...toasts, { id, kind, text }] }))
+    const toast: ToastMessage = notice ? { id, kind, text, notice } : { id, kind, text }
+    set(({ toasts }) => ({ toasts: [...toasts, toast] }))
     if (kind !== 'error') window.setTimeout(() => get().dismissToast(id), 5000)
   },
   dismissToast: (id) =>
