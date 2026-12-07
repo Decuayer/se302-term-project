@@ -1,6 +1,6 @@
 # Team decisions
 
-Decisions that close the open items of SRS Section 8 (team task T-0, issue #12). Each section gives the decision, the rationale, the tasks it affects, and the date and decider. The values are implemented in `src/core/config/defaults.ts` and `src/main/config.ts`, and are pinned by `tests/unit/config/defaults.test.ts`.
+Decisions that close the open items of SRS Section 8 (team task T-0, issue #12). This record replaces "SRS Section 8 – Items to finalize"; the submitted Milestone 1 PDF (`docs/Software_Requirements_Specification.pdf`) stays unchanged. Each section gives the decision, the rationale, the tasks it affects, and the date and decider. The values are implemented in `src/core/config/defaults.ts` and `src/main/config.ts`, and are pinned by `tests/unit/config/defaults.test.ts`.
 
 | ID   | Topic                     | Date       | Decided by                     |
 | ---- | ------------------------- | ---------- | ------------------------------ |
@@ -9,6 +9,7 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 | D-03 | Relaxation limits         | 07.12.2026 | Demir Cücü (project manager)   |
 | D-04 | Multi-classroom courses   | 07.12.2026 | Demir Cücü (project manager)   |
 | D-05 | Scheduler timeout         | 07.12.2026 | Demir Cücü (project manager)   |
+| D-06 | Confirmation of SR-04, SR-05 and SR-08 | 07.12.2026 | Demir Cücü (project manager) |
 
 ---
 
@@ -94,6 +95,16 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 
 ---
 
-## Not covered by this record
+## D-06: Confirmation of SR-04, SR-05 and SR-08
 
-- The final wording of SR-04, SR-05 and SR-08 (T-0 checklist) and the update of SRS Section 8 belong to the next SRS revision.
+**Decision.** The three requirements are confirmed as written in the SRS, with no change in meaning:
+
+- **SR-04:** Two examinations attended by the same student shall not occupy the same time slot.
+- **SR-05:** The same classroom shall not be assigned to overlapping examinations. Under D-04, a split course uses several rooms in one slot, but each room still hosts only one exam per slot.
+- **SR-08:** If no schedule satisfies the mandatory restrictions, the application shall report that no valid schedule could be generated, and it must not display an invalid timetable as a successful result. Demo or fictional data must never be shown as a real result.
+
+**Rationale.** The SRS marked these three for confirmation against the final specification. The wording already matches the instructor's description and the architecture; the SR-05 and SR-08 clarifications tie them to D-04 (multi-classroom courses) and to Demo Mode.
+
+**Affected tasks.** D3-1 (SR-04 same-slot check), D3-3 (SR-05 room overlap), D3-6 (conflict report), D4-2 (validate before success), D5-5 and D5-3 (failure display, Demo Mode labelling).
+
+**Date and decider.** 07.12.2026, Demir Cücü (project manager).
