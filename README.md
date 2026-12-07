@@ -4,7 +4,19 @@ Automated University Examination Scheduling System — **SE302 Software Engineer
 
 A Windows desktop application for Student Affairs. It imports students, courses, classrooms and attendance lists from files, generates an exam timetable that satisfies the mandatory rules, and presents it per student, per course, per classroom and per day/slot.
 
-> **Status:** project skeleton. Every module exists with typed signatures and `TODO [Task-ID | Owner]` comments; business logic is not implemented yet. The app builds, launches and navigates between placeholder screens.
+> **Status (07.12.2026, after PR #37):** the desktop shell, the secure IPC layer, the worker thread, the students/courses/classrooms parsers and the result views are merged. **Importing files and generating a real schedule do not work yet:** the import store (D2-3, D2-4) and the scheduling engine (D3-\*, D4-\*) are still stubs, so every real import or run ends with a clear "not available yet" message. Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
+
+### Task status
+
+| State                   | Tasks                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| Done                    | D1-1, D1-2, D1-3, D1-4 · D2-1, D2-2 · D5-1, D5-4, D5-5, D5-6 · D6-1, D6-2 · T-0 (decisions) |
+| Merged, partly complete | D5-2 Import view (waits for D2-4, #18) · D5-3 Classroom view (real capacity, #17)           |
+| Not started / in review | D1-5, D1-6 · D2-3 – D2-6 · D3-1 – D3-6 · D4-1 – D4-6 · D6-3 – D6-6                          |
+
+"Done" follows the TPS spreadsheet. Some done tasks have follow-up issues: the Windows check of the menu (#27), responsiveness with the real engine (#26), the user guide FAQ (#21) and the student search over all imported students (#19).
+
+**Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions (T-0)](docs/md/decisions.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
 
 ---
 
@@ -69,14 +81,23 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 - **`src/shared`** holds types only (plus `NotImplementedError`). Domain classes never cross IPC; plain DTOs do.
 - IPC channel names live in `src/main/ipc/channels.ts` because the preload bundle can only include code from `src/main`.
 
+### IPC and worker summary
+
+- **Bridge:** the preload script exposes only the typed functions of `window.api` (`ElectronApi` in `src/shared/ipcTypes.ts`). The renderer runs sandboxed with `contextIsolation` on and `nodeIntegration` off, and every handler checks that the call comes from the app's own window.
+- **Invoke channels** (renderer → main, each returns `IpcResult<T> = { ok: true, data } | { ok: false, error: { code, message } }`): `data:import-file`, `data:remove-file`, `data:get-status`, `scheduler:run`, `scheduler:cancel`, `export:schedule`. Error codes such as `INVALID_INPUT`, `NOT_READY`, `BUSY`, `CANCELLED`, `TIMEOUT` and `WORKER_CRASHED` carry a message that can be shown as is (NFR-03).
+- **Events** (main → renderer): `scheduler:progress` (throttled to one update per 100 ms, with a final event for every run) and `menu:command` (native menu → page navigation).
+- **Scheduling result:** `SchedulerRunResponse` holds the schedule DTO, the relaxation steps, the conflict report, statistics, and the imported `classrooms` (with capacities) and `studentIds`, including rooms and students without exams.
+- **Worker thread:** `SchedulerWorkerManager` runs the engine in `worker_threads` so the UI stays responsive (NFR-02). One run at a time; Cancel terminates the worker; a run stops after `SCHEDULER_TIMEOUT_MS` (60 s, decision D-05); a crash or malformed reply becomes a coded error instead of crashing the app.
+
 ---
 
 ## Folder structure
 
 ```
 .
-├── .github/workflows/        ci.yml (lint, typecheck, test, build) · release.yml (Windows installer on v* tags)
+├── .github/                  workflows/ci.yml (lint, format, typecheck, test, build) · workflows/release.yml (Windows installer on v* tags) · PR template · CODEOWNERS
 ├── data/                     Instructor sample input files (also used as test fixtures)
+├── docs/                     SRS (PDF) · diagram/ (architecture.png, uml.png) · md/ (description.md, decisions.md, links.md)
 ├── resources/                App icons for electron-builder (placeholders, replace in D1-5)
 ├── wiki/                     Source of the GitHub Wiki / Pages content (D6-5)
 ├── scripts/                  generateDataset.ts, benchmark.ts (D4-6)
@@ -84,10 +105,11 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 │   ├── shared/               ipcTypes.ts (IPC contract), errors.ts
 │   ├── main/                 Electron main process
 │   │   ├── main.ts           Entry point
+│   │   ├── config.ts         Main-process settings (scheduler timeout)
 │   │   ├── preload.ts        contextBridge → window.api
 │   │   ├── menu.ts           Native menu, Help, About
 │   │   ├── helpers/          createWindow.ts
-│   │   ├── ipc/              channels, import / scheduler / export handlers
+│   │   ├── ipc/              channels, handlers, validators, sender security, progress throttle, schedule mapping
 │   │   └── workers/          workerManager.ts, schedulerWorker.ts
 │   ├── core/                 Domain layer (pure TypeScript)
 │   │   ├── models/           Student, Course, Classroom, TimeSlot, ExamAssignment, Schedule, ScheduleResult
@@ -96,15 +118,20 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 │   │   ├── constraints/      ScheduleConstraintValidator, candidateSlots, ConflictReport
 │   │   ├── engine/           ExamSchedulerEngine, ConflictGraph, relaxation, scoring
 │   │   ├── export/           ExportService
-│   │   └── config/           defaults.ts (days, slots, limits)
+│   │   └── config/           defaults.ts (T-0 decisions: days, slots, labels, relaxation, multi-room)
 │   └── renderer/             Next.js UI
-│       ├── pages/            home (dashboard), import, students, courses, classrooms, daily, help
-│       ├── components/       Layout, FileStatusCard, DataTable, SlotCard, StudentCalendarCard, …
-│       ├── store/            useAppStore.ts (Zustand)
-│       └── content/          userGuide.ts (offline help)
+│       ├── pages/            home, dashboard, import, students, courses, classrooms, daily, help, seat-map (prototype)
+│       ├── components/       Layout, FileStatusCard, DataTable, SlotCard, StudentCalendarCard, view components, …
+│       ├── lib/              Pure view-model helpers (course, daily, student schedules)
+│       ├── demo/             Demo Mode (development builds only) and its fixtures
+│       ├── hooks/            Native menu command routing
+│       ├── store/            useAppStore.ts (Zustand), useImportStatus.ts
+│       └── content/          messages.ts (TR/EN), userGuide.ts (offline help)
 ├── tests/
-│   ├── unit/                 Vitest suites per module (it.todo placeholders)
-│   └── e2e/                  Playwright Electron tests (skipped until features land)
+│   ├── unit/                 Vitest suites per module (it.todo for unfinished tasks)
+│   ├── e2e/                  Playwright: Electron smoke test, demo navigation; import/run scenarios skipped until D2-4/D4-2
+│   ├── fixtures/             Worker fixtures for the worker-manager tests
+│   └── helpers/              Sample-data helpers
 ├── electron-builder.yml  nextron.config.ts  vitest.config.ts  playwright.config.ts
 └── package.json  tsconfig.json  eslint.config.mjs
 ```
@@ -122,19 +149,20 @@ npm install
 npm run dev          # Next.js dev server + Electron with hot reload
 ```
 
-| Script                                           | What it does                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------ |
-| `npm run dev`                                    | Start the app in development mode                            |
-| `npm run build:nopack`                           | Production build into `app/` without creating an installer   |
-| `npm run build:win64`                            | Build the Windows installer and portable `.exe` into `dist/` |
-| `npm run typecheck`                              | Type-check main/core/shared and the renderer                 |
-| `npm run lint`                                   | ESLint                                                       |
-| `npm run format`                                 | Prettier (write)                                             |
-| `npm test`                                       | Vitest unit tests                                            |
-| `npm run test:e2e`                               | Playwright E2E tests (run `npm run build:nopack` first)      |
-| `npm run dataset:generate` / `npm run benchmark` | Stress-test tooling (D4-6)                                   |
+| Script                                           | What it does                                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `npm run dev`                                    | Start the app in development mode                                                              |
+| `npm run build`                                  | Production build and installer for the current platform                                        |
+| `npm run build:nopack`                           | Production build into `app/` without creating an installer                                     |
+| `npm run build:win64`                            | Build the Windows installer and portable `.exe` into `dist/`                                   |
+| `npm run typecheck`                              | Type-check main/core/shared and the renderer                                                   |
+| `npm run lint`                                   | ESLint                                                                                         |
+| `npm run format` / `npm run format:check`        | Prettier (write / check only)                                                                  |
+| `npm test` / `npm run test:watch`                | Vitest unit tests (once / watch mode)                                                          |
+| `npm run test:e2e`                               | Playwright E2E tests (run `npm run build:nopack` first; set `DEMO_BASE_URL` for the demo test) |
+| `npm run dataset:generate` / `npm run benchmark` | Stress-test tooling (D4-6)                                                                     |
 
-Before opening a pull request, run: `npm run lint && npm run typecheck && npm test`.
+Before opening a pull request, run: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build:nopack`.
 
 ---
 
@@ -221,7 +249,7 @@ Unimplemented functions throw `NotImplementedError('<task-id>')`. Unit tests are
 | Utku Durmaz          | Frontend — Matrix & Student, QA | D6-1 – D6-6 | `pages/students` `daily`, `DataTable`, `SlotCard`, `StudentCalendarCard`, `tests/e2e`, `ci.yml`                                           |
 | Whole team           | Open decisions (SRS Sec. 8)     | T-0         | `src/core/config/defaults.ts`                                                                                                             |
 
-**Open decisions (T-0):** default exam days, slots per day and slot times; whether one course may be split across several classrooms. Update `defaults.ts`, `ExamAssignment` and the UML when decided.
+**T-0 decisions (07.12.2026):** 5 days × 4 slots (`09:00–11:00`, `11:30–13:30`, `14:00–16:00`, `16:30–18:30`), relaxation up to 6 slots per day then 10 days, courses split across rooms only when no single room fits, and a 60 s scheduler timeout. See [docs/md/decisions.md](docs/md/decisions.md); the values live in `src/core/config/defaults.ts`.
 
 ---
 
