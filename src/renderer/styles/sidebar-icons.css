@@ -1,0 +1,147 @@
+/* One pass per hover / keyboard-focus interaction; no persistent animated state. */
+.sidebar-icon .nav-house-door {
+  transform-origin: 9px 21px;
+}
+.sidebar-icon .nav-calendar-page {
+  transform-origin: 12px 10px;
+}
+.sidebar-icon .nav-question {
+  transform-origin: 12px 12px;
+}
+.sidebar-icon .nav-window,
+.sidebar-icon .nav-grid-cell,
+.sidebar-icon .nav-calendar-edge {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-house-door {
+    animation: nav-door-open 240ms cubic-bezier(0.22, 0.7, 0.3, 1) 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-download-arrow {
+    animation: nav-arrow-drop 240ms cubic-bezier(0.22, 0.7, 0.3, 1) 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-calendar-page {
+    animation: nav-page-flip 240ms cubic-bezier(0.22, 0.7, 0.3, 1) 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-calendar-edge {
+    animation: nav-page-edge 240ms ease-in-out 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-window {
+    animation: nav-window-light 150ms ease-in-out 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-user-first {
+    animation: nav-user-approach 240ms cubic-bezier(0.22, 0.7, 0.3, 1) 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-user-second {
+    animation: nav-user-approach-second 240ms cubic-bezier(0.22, 0.7, 0.3, 1) 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-grid-cell {
+    animation: nav-cell-fill 150ms ease-in-out 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-question {
+    animation: nav-question-tilt 240ms cubic-bezier(0.22, 0.7, 0.3, 1) 1;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-sequence-1 {
+    animation-delay: 30ms;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-sequence-2 {
+    animation-delay: 60ms;
+  }
+  .exam-sidebar a.exam-nav-item:is(:hover, :focus-visible) .nav-sequence-3 {
+    animation-delay: 90ms;
+  }
+}
+
+@keyframes nav-door-open {
+  0%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+  }
+  45% {
+    transform: scaleX(0.7) skewY(-8deg);
+  }
+}
+@keyframes nav-arrow-drop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(2.5px);
+  }
+}
+@keyframes nav-page-flip {
+  0%,
+  100% {
+    transform: perspective(60px) rotateX(0deg);
+  }
+  45% {
+    transform: perspective(60px) rotateX(-32deg);
+  }
+}
+@keyframes nav-page-edge {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.55;
+  }
+}
+@keyframes nav-window-light {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  60% {
+    opacity: 0.65;
+  }
+}
+@keyframes nav-user-approach {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  45% {
+    transform: translateX(0.8px);
+  }
+}
+@keyframes nav-user-approach-second {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  45% {
+    transform: translateX(-0.8px);
+  }
+}
+@keyframes nav-cell-fill {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  60% {
+    opacity: 0.3;
+  }
+}
+@keyframes nav-question-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  72% {
+    transform: rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-icon * {
+    animation: none !important;
+  }
+}

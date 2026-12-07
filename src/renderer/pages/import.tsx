@@ -1,76 +1,114 @@
-/**
- * @file import.tsx
- * @module renderer/pages
- *
- * Responsibility: Import Data screen. Shows the four input categories with their
- * status, lets the user select, replace or remove files, set the exam period and
- * start scheduling once every file is accepted.
- *
- * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-2
- * References: architecture.png (File Import / Parser View), SRS FR-05..FR-08, Sec. 5, Sec. 6 steps 2-4
- */
 import Head from 'next/head'
-import type { InputCategory } from '../../shared/ipcTypes'
+import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
 import { FileStatusCard } from '../components/FileStatusCard'
+import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
-import { TaskPlaceholder } from '../components/TaskPlaceholder'
-
-const INPUT_CARDS: { category: InputCategory; title: string; formatHint: string }[] = [
-  {
-    category: 'students',
-    title: 'Students',
-    formatHint: 'A heading line followed by one student ID per line (e.g. Std_ID_001).',
-  },
-  {
-    category: 'courses',
-    title: 'Courses',
-    formatHint: 'A heading line followed by one course code per line (e.g. CourseCode_01).',
-  },
-  {
-    category: 'classrooms',
-    title: 'Classrooms',
-    formatHint: 'A heading line followed by "Classroom;Capacity" lines (e.g. Classroom_01;40).',
-  },
-  {
-    category: 'attendance',
-    title: 'Attendance Lists',
-    formatHint: "Course code lines, each followed by a bracketed list: ['Std_ID_001', ...].",
-  },
-]
+import { importCategories } from '../content/messages'
+import { DemoModeControl } from '../demo/DemoControls'
+import { DemoImportPage } from '../demo/DemoImportPage'
+import { useDemo } from '../demo/DemoProvider'
+import { useAppStore } from '../store/useAppStore'
+import { useImportStatus } from '../store/useImportStatus'
 
 export default function ImportPage() {
-  // TODO [D5-2 | Kutluay Aydın]: Load the status with useAppStore.refreshImportStatus on mount, pass
-  // each category's state and the importFile/removeFile actions to the cards, add day and slot
-  // inputs, and enable "Generate Schedule" only when all four files are accepted (FR-08).
+  const { text } = useLanguage()
+  const { demo } = useDemo()
+
   return (
     <>
       <Head>
-        <title>Import Data - Exam Scheduler</title>
+        <title>{`${text.importData} - Exam Studio`}</title>
       </Head>
-      <PageHeader
-        title="Import Data"
-        subtitle="Select or drop the four input files. Replace a file at any time before generating."
-      />
+      <PageHeader title={text.importData} subtitle={text.importSubtitle} />
+      <DemoModeControl />
+      {demo ? <DemoImportPage /> : <RealImportData />}
+    </>
+  )
+}
+
+function RealImportData() {
+  const { text } = useLanguage()
+  const { status, failure } = useImportStatus()
+
+  return (
+    <>
+      <p id="import-file-availability" className="exam-muted mb-2">
+        {text.pickerHint}
+      </p>
+      {failure && status === null && (
+        <p className="exam-muted mb-3" role="status">
+          {text.importStatusFailure[failure]}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {INPUT_CARDS.map((card) => (
+        {importCategories.map((category) => (
           <FileStatusCard
-            key={card.category}
-            category={card.category}
-            title={card.title}
-            formatHint={card.formatHint}
-            state={null}
-            onFileSelected={() => undefined}
-            onRemove={() => undefined}
+            key={category}
+            category={category}
+            state={status?.[category]}
+            availabilityId="import-file-availability"
           />
         ))}
       </div>
-      <div className="mt-6">
-        <TaskPlaceholder
-          taskId="D5-2"
-          owner="Kutluay Aydın"
-          description="Exam period inputs (days, slots per day) and the Generate Schedule button."
-        />
-      </div>
+      <SchedulingSetup ready={importCategories.every((id) => status?.[id].status === 'accepted')} />
     </>
+  )
+}
+
+function SchedulingSetup({ ready }: { ready: boolean }) {
+  const { text, numbers } = useLanguage()
+  const days = useAppStore((state) => state.daysCount)
+  const slots = useAppStore((state) => state.slotsPerDay)
+  const running = useAppStore((state) => state.running)
+  const importing = useAppStore((state) => state.importing)
+  const setPeriod = useAppStore((state) => state.setPeriod)
+  const run = useAppStore((state) => state.runScheduler)
+  const limits = DEFAULT_SCHEDULER_CONFIG.relaxation
+
+  return (
+    <section className="exam-panel exam-glass mt-6">
+      <h2>{text.schedulingSetup}</h2>
+      <div className="flex flex-wrap items-end gap-3">
+        {[
+          {
+            label: text.days,
+            value: days,
+            max: limits.maxDaysCount,
+            change: (value: number) => setPeriod(value, slots),
+          },
+          {
+            label: text.slots,
+            value: slots,
+            max: limits.maxSlotsPerDay,
+            change: (value: number) => setPeriod(days, value),
+          },
+        ].map(({ label, value, max, change }) => (
+          <label key={label} className="grid gap-1">
+            {label}
+            <select
+              className="min-h-11 rounded-md border border-slate-500 bg-white px-3 py-2"
+              value={value}
+              disabled={running}
+              onChange={(event) => change(Number(event.currentTarget.value))}
+            >
+              {Array.from({ length: max }, (_, index) => (
+                <option key={index + 1} value={index + 1}>
+                  {numbers.format(index + 1)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <button
+          type="button"
+          className="exam-primary-action"
+          disabled={!ready || running || importing}
+          onClick={() => void run()}
+        >
+          {text.generate}
+        </button>
+      </div>
+      {!ready && <p className="exam-muted">{text.schedulingPrerequisite}</p>}
+    </section>
   )
 }

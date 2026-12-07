@@ -10,24 +10,72 @@
 
 import type { ScheduleDto } from '../../../shared/ipcTypes'
 
+export type SidebarIconName =
+  'home' | 'import' | 'courses' | 'rooms' | 'students' | 'matrix' | 'help'
+
 export interface NavigationItem {
   href: string
-  label: string
+  label: 'home' | 'importData' | 'students' | 'courses' | 'classrooms' | 'daily' | 'help'
+  icon: SidebarIconName
   requiresSchedule?: true
+  /** The page can explain an absent real schedule instead of being gated. */
+  availableWithoutSchedule?: true
+  /** The page is safe to open while Demo Mode is active, before a sample result exists. */
+  demoCompatible?: true
+  /** Keep planned routes visible without presenting them as available features. */
+  implemented?: false
   /** SRS requirement the screen fulfils. */
   requirement: string
 }
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
-  { href: '/home', label: 'Dashboard', requirement: 'Sec. 6' },
-  { href: '/import', label: 'Import Data', requirement: 'FR-05..FR-08' },
-  { href: '/students', requiresSchedule: true, label: 'Students', requirement: 'FR-10' },
-  { href: '/courses', requiresSchedule: true, label: 'Courses', requirement: 'FR-11' },
-  { href: '/classrooms', requiresSchedule: true, label: 'Classrooms', requirement: 'FR-12' },
-  { href: '/daily', requiresSchedule: true, label: 'Daily Slots', requirement: 'FR-13' },
-  { href: '/help', label: 'Help', requirement: 'FR-14' },
+  { href: '/home', label: 'home', icon: 'home', requirement: 'Sec. 6' },
+  { href: '/import', label: 'importData', icon: 'import', requirement: 'FR-05..FR-08' },
+  {
+    href: '/students',
+    requiresSchedule: true,
+    availableWithoutSchedule: true,
+    demoCompatible: true,
+    label: 'students',
+    icon: 'students',
+    requirement: 'FR-10',
+  },
+  {
+    href: '/courses',
+    requiresSchedule: true,
+    availableWithoutSchedule: true,
+    demoCompatible: true,
+    label: 'courses',
+    icon: 'courses',
+    requirement: 'FR-11',
+  },
+  {
+    href: '/classrooms',
+    requiresSchedule: true,
+    availableWithoutSchedule: true,
+    demoCompatible: true,
+    label: 'classrooms',
+    icon: 'rooms',
+    requirement: 'FR-12',
+  },
+  {
+    href: '/daily',
+    requiresSchedule: true,
+    demoCompatible: true,
+    label: 'daily',
+    icon: 'matrix',
+    requirement: 'FR-13',
+  },
+  { href: '/help', label: 'help', icon: 'help', requirement: 'FR-14' },
 ]
 
-export function isNavigationAvailable(item: NavigationItem, schedule: ScheduleDto | null): boolean {
-  return !item.requiresSchedule || schedule !== null
+export function isNavigationAvailable(
+  item: NavigationItem,
+  schedule: ScheduleDto | null,
+  demoMode = false,
+): boolean {
+  if (item.implemented === false) return false
+  if (!item.requiresSchedule) return true
+  if (demoMode && item.demoCompatible) return true
+  return schedule !== null || item.availableWithoutSchedule === true
 }

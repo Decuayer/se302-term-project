@@ -1,0 +1,43 @@
+.page {
+  max-width: 1160px;
+}
+
+@media print {
+  :global(body):has(.page),
+  :global(.exam-shell):has(.page) {
+    background: white;
+  }
+
+  :global(.exam-shell):has(.page) {
+    display: block;
+    height: auto;
+  }
+
+  :global(.exam-shell):has(.page)::before,
+  :global(.exam-shell):has(.page) > :not(:global(.exam-workspace)),
+  :global(.exam-workspace):has(.page) > :not(.page) {
+    display: none;
+  }
+
+  :global(.exam-workspace):has(.page),
+  .page .tableRegion {
+    overflow: visible;
+  }
+
+  :global(.exam-workspace):has(.page) {
+    padding: 0;
+  }
+
+  .page :global(.exam-panel) {
+    background: white;
+    box-shadow: none;
+  }
+
+  .page .tableRegion table {
+    min-width: 0;
+  }
+
+  .tableRegion tr {
+    break-inside: avoid;
+  }
+}
