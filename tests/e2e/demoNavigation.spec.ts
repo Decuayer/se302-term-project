@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+// Runs on Playwright's bundled Chromium, so it works on any OS and in a Linux CI job.
 const demoBaseUrl = process.env.DEMO_BASE_URL
-test.use({ channel: 'msedge' })
 
 test.describe('Demo navigation', () => {
   test.skip(!demoBaseUrl, 'Set DEMO_BASE_URL to a running development renderer.')
