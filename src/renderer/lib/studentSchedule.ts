@@ -84,3 +84,30 @@ export function summarizeStudentExams(exams: StudentExam[]) {
 
   return { rows, dayCount: days.size, incompleteDays, incompleteTiming, issues }
 }
+/** At most two exams per student per day (SR-02). */
+export const MAX_EXAMS_PER_DAY = 2
+
+/**
+ * Summary of one day of a student's calendar (D6-3): how many exams there are, whether the
+ * daily limit is exceeded, and which empty slots lie between two exams (SR-01 gaps).
+ */
+export function summarizeDay(exams: StudentExam[]) {
+  const usedSlots = exams
+    .map((exam) => exam.slotIndex)
+    .filter((slot): slot is number => slot !== null)
+
+  const gapSlots: number[] = []
+  if (usedSlots.length >= 2) {
+    const first = Math.min(...usedSlots)
+    const last = Math.max(...usedSlots)
+    for (let slot = first + 1; slot < last; slot++) {
+      if (!usedSlots.includes(slot)) gapSlots.push(slot)
+    }
+  }
+
+  return {
+    examCount: exams.length,
+    overLimit: exams.length > MAX_EXAMS_PER_DAY,
+    gapSlots,
+  }
+}

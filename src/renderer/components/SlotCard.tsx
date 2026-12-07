@@ -12,13 +12,13 @@ import type { ExamAssignmentDto } from '../../shared/ipcTypes'
 
 export interface SlotCardProps {
   assignment: ExamAssignmentDto
-  studentCountLabel?: string
+  studentCountLabel: string
   onSelect(courseId: string): void
   selected: boolean
 }
 
 export function SlotCard({ assignment, studentCountLabel, onSelect, selected }: SlotCardProps) {
-  const countLabel = studentCountLabel ?? `${assignment.studentIds.length} students`
+  const countLabel = studentCountLabel
 
   return (
     <button
