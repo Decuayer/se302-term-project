@@ -9,7 +9,6 @@
  * Consumers: Kutluay Aydın (D5-3, D5-4), Utku Durmaz (D6-1, D6-2)
  * References: uml.png (Schedule), SRS FR-10..FR-13
  */
-import { NotImplementedError } from '../../shared/errors'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import type { ExamAssignment } from './ExamAssignment'
 
@@ -37,13 +36,12 @@ export class Schedule {
   }
 
   /**
-   * FR-11: the exam of one course.
-   * @returns the course's assignment, or undefined if the course is not scheduled
+   * FR-11: the exam of one course. A course split across classrooms (T-0 decision D-04) has
+   * one assignment per classroom, all in the same time slot.
+   * @returns every part of the course's exam, or an empty array if the course is not scheduled
    */
-  getExamsByCourse(courseId: string): ExamAssignment | undefined {
-    // TODO [D4-2 | Alp Salın]: Return the assignment of courseId. If T-0 allows multi-room
-    // courses, change the return type to ExamAssignment[] and update uml.png.
-    throw new NotImplementedError('D4-2')
+  getExamsByCourse(courseId: string): ExamAssignment[] {
+    return sortByTime(this.assignments.filter((exam) => exam.courseId === courseId))
   }
 
   /**

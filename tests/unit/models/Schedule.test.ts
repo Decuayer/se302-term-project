@@ -51,8 +51,25 @@ describe('Schedule queries [D4-2]', () => {
     expect(sampleSchedule().getExamsByClassroom('R9')).toEqual([])
   })
 
-  // Waits for the decision on returning every part of a split course (D-04).
-  it.todo('getExamsByCourse returns the course assignment')
+  it('getExamsByCourse returns the course assignment', () => {
+    const exams = sampleSchedule().getExamsByCourse('C1')
+
+    expect(exams).toHaveLength(1)
+    expect(exams[0].classroomId).toBe('R1')
+    expect(exams[0].studentIds).toEqual(['s1', 's2'])
+  })
+
+  it('getExamsByCourse returns every part of a split course (D-04)', () => {
+    const exams = sampleSchedule().getExamsByCourse('C3')
+
+    expect(exams.map((e) => e.classroomId)).toEqual(['R1', 'R3'])
+    expect(exams.every((e) => e.timeSlot.dayIndex === 0 && e.timeSlot.slotIndex === 0)).toBe(true)
+    expect(exams.flatMap((e) => e.studentIds)).toEqual(['s2', 's3'])
+  })
+
+  it('getExamsByCourse returns an empty array for an unscheduled course', () => {
+    expect(sampleSchedule().getExamsByCourse('C9')).toEqual([])
+  })
 
   it('getExamsByDayAndSlot returns every exam in that slot', () => {
     const exams = sampleSchedule().getExamsByDayAndSlot(0, 0)
