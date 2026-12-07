@@ -99,7 +99,8 @@ export class CsvParserService {
       }
       const [classroomId, capacityText] = parts
       const capacity = Number(capacityText)
-      if (!/^\d+$/.test(capacityText) || capacity <= 0) {
+      // Digits only (no sign, decimal point or exponent), and small enough to be exact.
+      if (!/^\d+$/.test(capacityText) || !Number.isSafeInteger(capacity) || capacity <= 0) {
         throw new ParseError(
           'classrooms',
           fileName,
