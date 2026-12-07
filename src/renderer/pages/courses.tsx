@@ -75,7 +75,7 @@ export default function CoursesPage() {
             type="button"
             className="exam-text-link min-h-9 rounded px-2 aria-[current=true]:bg-orange-50"
             aria-controls="course-details"
-            aria-current={exam.key === selectedExams?.[0].key ? 'true' : undefined}
+            aria-current={code === courseCode ? 'true' : undefined}
             onClick={() => {
               setSelectedCode(code)
               detailHeading.current?.focus()
