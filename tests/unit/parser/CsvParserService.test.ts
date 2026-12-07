@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { CsvParserService } from '../../../src/core/parser/CsvParserService'
 import { ParseError } from '../../../src/core/parser/ParseError'
+import type { InputCategory } from '../../../src/shared/ipcTypes'
 
 const DATA_DIR = resolve(__dirname, '../../../data')
 const STUDENTS_FILE = join(DATA_DIR, 'sampleData_AllStudents.csv')
@@ -23,6 +24,30 @@ function tempFile(name: string, content: string): string {
   const path = join(tempDir, name)
   writeFileSync(path, content, 'utf8')
   return path
+}
+
+/**
+ * Asserts that parse() throws a ParseError with the given category, file name, line number and
+ * (optionally) message. Fails when nothing is thrown, unlike a try/catch assertion.
+ */
+function expectParseError(
+  parse: () => unknown,
+  expected: {
+    category: InputCategory
+    fileName: string
+    lineNumber: number | null
+    reason?: RegExp
+  },
+): void {
+  expect(parse).toThrow(ParseError)
+  expect(parse).toThrow(
+    expect.objectContaining({
+      category: expected.category,
+      fileName: expected.fileName,
+      lineNumber: expected.lineNumber,
+      reason: expected.reason ? expect.stringMatching(expected.reason) : expect.any(String),
+    }),
+  )
 }
 
 describe('CsvParserService.parseStudents [D2-1]', () => {
@@ -79,12 +104,12 @@ describe('CsvParserService.parseStudents [D2-1]', () => {
 
   it('rejects a line that is not a single identifier with its line number', () => {
     const file = tempFile('students-bad.csv', 'HEADING LINE\nStd_ID_001\nClassroom_01;40\n')
-    expect(() => new CsvParserService().parseStudents(file)).toThrow(ParseError)
-    try {
-      new CsvParserService().parseStudents(file)
-    } catch (error) {
-      expect((error as ParseError).lineNumber).toBe(3)
-    }
+    expectParseError(() => new CsvParserService().parseStudents(file), {
+      category: 'students',
+      fileName: 'students-bad.csv',
+      lineNumber: 3,
+      reason: /Expected a single student ID/,
+    })
   })
 
   it('rejects an empty file and a missing file', () => {
@@ -170,12 +195,12 @@ describe('CsvParserService.parseClassrooms [D2-2]', () => {
       'rooms-bad.csv',
       `${ROOMS_HEADING}\nClassroom_01;40\nClassroom_02;forty\n`,
     )
-    expect(() => new CsvParserService().parseClassrooms(file)).toThrow(ParseError)
-    try {
-      new CsvParserService().parseClassrooms(file)
-    } catch (error) {
-      expect((error as ParseError).lineNumber).toBe(3)
-    }
+    expectParseError(() => new CsvParserService().parseClassrooms(file), {
+      category: 'classrooms',
+      fileName: 'rooms-bad.csv',
+      lineNumber: 3,
+      reason: /Capacity of Classroom_02 must be a positive integer, found "forty"/,
+    })
   })
 
   it('rejects zero, negative and decimal capacities', () => {
