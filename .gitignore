@@ -1,10 +1,16 @@
 # ---------------------------------------------------------------
 # Private project material (never committed)
+# docs/ is published except course material, exports and personal notes (#28).
 # ---------------------------------------------------------------
-/docs/
+/docs/info/
+/docs/csv/
+/docs/md/roles.md
+/docs/md/summary.md
+/docs/md/*.private.md
 /CLAUDE.md
 /.claude/
 /trello_tasks.csv
+/REVIEW.md
 
 # ---------------------------------------------------------------
 # Dependencies

@@ -45,4 +45,4 @@ Commit format: Conventional Commits with the task ID, e.g. feat(parser): parse a
 - [ ] The task's `it.todo(...)` entries under `tests/unit` are converted into real tests
 - [ ] Function names and signatures from the skeleton are kept
 - [ ] No files of other owners are changed without a note in "Changes"
-- [ ] Nothing from `docs/`, `node_modules/`, `.env` or other private files is committed
+- [ ] Nothing private is committed: no `docs/info/`, `docs/csv/` or `*.private.md` notes, `node_modules/` or `.env`
