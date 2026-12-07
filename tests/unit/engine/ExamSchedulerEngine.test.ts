@@ -131,6 +131,26 @@ describe('ConflictGraph [D4-1]', () => {
     }
   })
 
+  it('has exactly the 20 sample courses as nodes and an edge for every pair sharing a student', () => {
+    const courses = readSampleAttendance()
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    const ordered = graph.getOrderedCourses().map((c) => c.courseId)
+    expect(new Set(ordered).size).toBe(SAMPLE_COUNTS.courses)
+    expect([...ordered].sort()).toEqual(courses.map((c) => c.courseId).sort())
+    // all pairs, not only listed neighbours, so a missing edge is caught too
+    for (const a of courses) {
+      for (const b of courses) {
+        if (a === b) continue
+        const shared = a.enrolledStudentIds.filter((id) => b.enrolledStudentIds.includes(id))
+        expect(graph.getSharedStudentCount(a.courseId, b.courseId)).toBe(shared.length)
+      }
+    }
+    // in the sample every pair of courses shares a student: a complete graph
+    for (const course of courses) expect(graph.getDegree(course.courseId)).toBe(19)
+  })
+
   it('links courses in a small hand-built chain', () => {
     // consecutive courses share one student
     const courses = Array.from({ length: 5 }, (_, i) => {
@@ -454,6 +474,27 @@ describe('relaxation [D4-3]', () => {
     expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 10, slotsPerDay: 6 })
     expect(result.conflictReport?.blockedCourseIds).toEqual(['BIG'])
   })
+
+  it('never relaxes Rule 1 (SR-02) or Rule 2 (SR-01)', () => {
+    const before = structuredClone(DEFAULT_SCHEDULER_CONFIG)
+    const engine = new RelaxationProbe({
+      students: [],
+      courses: [],
+      classrooms: [],
+      daysCount: 5,
+      slotsPerDay: 4,
+    })
+    for (let i = 0; i < 10; i++) engine.relax()
+
+    expect(engine.period).toEqual({ daysCount: 10, slotsPerDay: 6 })
+    // only the period grows: each step carries the period size and nothing else
+    for (const step of engine.steps) {
+      expect(Object.keys(step).sort()).toEqual(['daysCount', 'kind', 'slotsPerDay'])
+    }
+    expect(DEFAULT_SCHEDULER_CONFIG).toEqual(before)
+    expect(DEFAULT_SCHEDULER_CONFIG.maxExamsPerStudentPerDay).toBe(2)
+    expect(DEFAULT_SCHEDULER_CONFIG.minSlotGapPerStudent).toBe(2)
+  })
 })
 
 describe('scoring [D4-4]', () => {
@@ -536,6 +577,18 @@ describe('scoring [D4-4]', () => {
     const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 3 } }
 
     expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
+  })
+
+  it('applies the day-balance weight to the variance of exams per day', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classroom: new Classroom('R1', 40) }
+    const balanceOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
+
+    // exams per day [1, 0] -> [2, 0]: variance 0.25 -> 1, so the cost is 2 × 0.75
+    expect(scoreCandidate(sameDay, schedule, balanceOnly)).toBe(1.5)
+    // schedule: variance of [1, 0] is 0.25, one room used
+    expect(scoreSchedule(schedule, balanceOnly)).toBe(0.5)
+    expect(scoreSchedule(schedule, config)).toBe(1.25)
   })
 
   it('an optimized run scores better than an unoptimized baseline on the sample data', () => {
