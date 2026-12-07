@@ -187,3 +187,47 @@ describe('renderer scheduler outcomes [D5-5]', () => {
     ])
   })
 })
+
+describe('renderer file import [D5-2]', () => {
+  it('surfaces the parser explanation of a rejected file and unlocks the controls', async () => {
+    const reason = 'Classrooms.csv line 3: Capacity of Classroom_02 must be a positive integer.'
+    vi.stubGlobal('window', {
+      api: {
+        importFile: async () => ({ ok: false, error: { code: 'IMPORT_FAILED', message: reason } }),
+      },
+    })
+
+    await expect(
+      useAppStore.getState().importFile('classrooms', '/data/Classrooms.csv'),
+    ).rejects.toThrow(reason)
+    expect(useAppStore.getState().importing).toBe(false)
+  })
+
+  it('replaces a file and clears the previous schedule', async () => {
+    const accepted = {
+      category: 'students' as const,
+      status: 'accepted' as const,
+      filePath: '/data/new.csv',
+      recordCount: 250,
+      issues: [],
+    }
+    const importFile = vi.fn(async () => ({ ok: true as const, data: accepted }))
+    vi.stubGlobal('window', { api: { importFile } })
+    const missing = { status: 'missing' as const, filePath: null, recordCount: 0, issues: [] }
+    useAppStore.setState({
+      importStatus: {
+        students: { ...missing, category: 'students', status: 'accepted', filePath: '/old.csv' },
+        courses: { ...missing, category: 'courses' },
+        classrooms: { ...missing, category: 'classrooms' },
+        attendance: { ...missing, category: 'attendance' },
+      },
+      schedule: { daysCount: 1, slotsPerDay: 1, assignments: [] },
+    })
+
+    await useAppStore.getState().importFile('students', '/data/new.csv')
+
+    expect(importFile).toHaveBeenCalledWith({ category: 'students', filePath: '/data/new.csv' })
+    expect(useAppStore.getState().importStatus?.students).toEqual(accepted)
+    expect(useAppStore.getState().schedule).toBeNull()
+  })
+})
