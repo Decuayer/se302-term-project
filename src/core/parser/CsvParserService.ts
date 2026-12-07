@@ -20,7 +20,6 @@
  */
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import { NotImplementedError } from '../../shared/errors'
 import type { ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
 import { Classroom } from '../models/Classroom'
 import { Course } from '../models/Course'
@@ -29,6 +28,9 @@ import { ParseError } from './ParseError'
 
 /** Course code -> registered student IDs, as read from AllAttendanceLists. */
 export type AttendanceMap = Map<string, string[]>
+
+// a single identifier such as Std_ID_001 or CourseCode_01
+const ID_PATTERN = /^[^\s,;'"[\]]+$/
 
 interface NumberedLine {
   lineNumber: number
@@ -123,10 +125,83 @@ export class CsvParserService {
    * @throws ParseError for blocks that cannot be read (reported, then skipped)
    */
   parseAttendance(filePath: string): AttendanceMap {
-    // TODO [D2-3 | Mehmet Çağan Karataş]: Parse "course line / bracketed list line / blank line"
-    // blocks, strip brackets, quotes and whitespace, and collect unreadable entries as issues
-    // (SRS Sec. 5 note). Acceptance: all 20 sample courses are mapped to their student lists.
-    throw new NotImplementedError('D2-3')
+    const fileName = basename(filePath)
+    this.warnings = []
+    const warn = (lineNumber: number, message: string): void => {
+      this.warnings.push({ severity: 'warning', fileName, lineNumber, message })
+    }
+
+    const lines = this.readNonEmptyLines(filePath, 'attendance')
+    // optional heading line (has spaces and is not a list)
+    if (lines.length > 0 && !lines[0].text.startsWith('[') && /\s/.test(lines[0].text)) {
+      lines.shift()
+    }
+
+    const attendance: AttendanceMap = new Map()
+    const firstSeenAt = new Map<string, number>()
+    let i = 0
+    while (i < lines.length) {
+      const { lineNumber, text } = lines[i]
+      i++
+      if (text.startsWith('[')) {
+        warn(lineNumber, 'Student list without a course code line; ignored.')
+        continue
+      }
+      if (!ID_PATTERN.test(text)) {
+        warn(lineNumber, `Expected a course code, found "${text}"; ignored.`)
+        continue
+      }
+      if (i >= lines.length || !lines[i].text.startsWith('[')) {
+        warn(lineNumber, `Course ${text} has no student list; ignored.`)
+        continue
+      }
+
+      // the list can continue on the next lines until the closing ]
+      const listLine = lines[i].lineNumber
+      let listText = lines[i].text
+      i++
+      while (!listText.endsWith(']') && i < lines.length && !ID_PATTERN.test(lines[i].text)) {
+        listText += ' ' + lines[i].text
+        i++
+      }
+      if (!listText.endsWith(']')) {
+        warn(listLine, `Student list of ${text} is not closed with "]".`)
+      }
+
+      const studentIds: string[] = []
+      const inList = new Set<string>()
+      const inner = listText.replace(/^\[/, '').replace(/\]$/, '')
+      for (const part of inner.split(',')) {
+        const id = part
+          .trim()
+          .replace(/^['"]|['"]$/g, '')
+          .trim()
+        if (id === '') continue
+        if (!ID_PATTERN.test(id)) {
+          warn(listLine, `Unreadable entry "${part.trim()}" in the list of ${text}; ignored.`)
+          continue
+        }
+        if (inList.has(id)) {
+          warn(listLine, `Student ${id} appears twice in the list of ${text}; ignored.`)
+          continue
+        }
+        inList.add(id)
+        studentIds.push(id)
+      }
+
+      const previous = firstSeenAt.get(text)
+      if (previous !== undefined) {
+        warn(lineNumber, `Duplicate course "${text}" (first seen on line ${previous}); ignored.`)
+        continue
+      }
+      firstSeenAt.set(text, lineNumber)
+      attendance.set(text, studentIds)
+    }
+
+    if (attendance.size === 0) {
+      throw new ParseError('attendance', fileName, null, 'The file contains no course lists.')
+    }
+    return attendance
   }
 
   /**
