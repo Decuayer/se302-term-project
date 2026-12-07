@@ -1,3 +1,4 @@
+import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 
 export interface StudentExam {
@@ -83,4 +84,33 @@ export function summarizeStudentExams(exams: StudentExam[]) {
   }
 
   return { rows, dayCount: days.size, incompleteDays, incompleteTiming, issues }
+}
+
+/** Rule 2 (SR-01): at most two exams per student per day, from the T-0 scheduler config. */
+export const MAX_EXAMS_PER_DAY = DEFAULT_SCHEDULER_CONFIG.maxExamsPerStudentPerDay
+
+/**
+ * Summary of one day of a student's calendar (D6-3): how many exams there are, whether the
+ * daily limit is exceeded (Rule 2, SR-01), and which empty slots lie between two exams (the
+ * breaks required by Rule 1, SR-02). Pass the exams of one day only: gaps never span two days.
+ */
+export function summarizeDay(exams: StudentExam[]) {
+  const usedSlots = exams
+    .map((exam) => exam.slotIndex)
+    .filter((slot): slot is number => slot !== null)
+
+  const gapSlots: number[] = []
+  if (usedSlots.length >= 2) {
+    const first = Math.min(...usedSlots)
+    const last = Math.max(...usedSlots)
+    for (let slot = first + 1; slot < last; slot++) {
+      if (!usedSlots.includes(slot)) gapSlots.push(slot)
+    }
+  }
+
+  return {
+    examCount: exams.length,
+    overLimit: exams.length > MAX_EXAMS_PER_DAY,
+    gapSlots,
+  }
 }

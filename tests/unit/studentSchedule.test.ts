@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import fixtures from '../../src/renderer/demo/fixtures.json'
-import { indexStudentExams, summarizeStudentExams } from '../../src/renderer/lib/studentSchedule'
+import {
+  indexStudentExams,
+  summarizeDay,
+  summarizeStudentExams,
+  type StudentExam,
+} from '../../src/renderer/lib/studentSchedule'
 import type { ScheduleDto } from '../../src/shared/ipcTypes'
 
 describe('Student Schedule view model', () => {
@@ -78,5 +83,80 @@ describe('Student Schedule view model', () => {
       incompleteTiming: true,
       issues: [],
     })
+  })
+})
+
+describe('Student calendar day summary (D6-3)', () => {
+  const examsAt = (...slots: (number | null)[]): StudentExam[] =>
+    slots.map((slotIndex, index) => ({
+      key: String(index),
+      courseId: `COURSE-${index}`,
+      classroomId: 'ROOM',
+      dayIndex: 0,
+      slotIndex,
+      timeLabel: '',
+    }))
+
+  it('marks the empty slots between two exams as gaps', () => {
+    expect(summarizeDay(examsAt(0, 2)).gapSlots).toEqual([1])
+    expect(summarizeDay(examsAt(3, 0)).gapSlots).toEqual([1, 2])
+  })
+
+  it('finds no gap for zero or one exam, or for back-to-back exams', () => {
+    expect(summarizeDay([]).gapSlots).toEqual([])
+    expect(summarizeDay(examsAt(2)).gapSlots).toEqual([])
+    expect(summarizeDay(examsAt(1, 2)).gapSlots).toEqual([])
+  })
+
+  it('ignores exams without a slot when looking for gaps', () => {
+    expect(summarizeDay(examsAt(0, null, 2)).gapSlots).toEqual([1])
+  })
+
+  it('counts the exams of the day for the "x / 2" badge and flags more than two', () => {
+    expect(summarizeDay([])).toMatchObject({ examCount: 0, overLimit: false })
+    expect(summarizeDay(examsAt(0, 2))).toMatchObject({ examCount: 2, overLimit: false })
+    expect(summarizeDay(examsAt(0, 2, 4))).toMatchObject({ examCount: 3, overLimit: true })
+  })
+})
+
+describe('Student calendar day summary on a relaxed period (D6-3, D-02)', () => {
+  // 2 days × 6 slots, as produced after relaxation; slot 4 and 5 are the extra slots
+  const schedule: ScheduleDto = {
+    daysCount: 2,
+    slotsPerDay: 6,
+    assignments: [
+      { course: 'C1', day: 0, slot: 0, label: '09:00–11:00' },
+      { course: 'C2', day: 0, slot: 5, label: 'Extra slot 6' },
+      { course: 'C3', day: 1, slot: 0, label: '09:00–11:00' },
+      { course: 'C4', day: 1, slot: 4, label: 'Extra slot 5' },
+    ].map(({ course, day, slot, label }) => ({
+      courseId: course,
+      classroomId: 'Classroom_01',
+      timeSlot: { dayIndex: day, slotIndex: slot, timeLabel: label },
+      studentIds: ['Std_ID_001'],
+    })),
+  }
+  const exams = indexStudentExams(schedule).get('Std_ID_001') ?? []
+  // the view passes the exams of one day to each card
+  const day = (dayIndex: number) => summarizeDay(exams.filter((e) => e.dayIndex === dayIndex))
+
+  it('finds gaps up to the extra slots within each day', () => {
+    expect(day(0)).toMatchObject({ examCount: 2, overLimit: false, gapSlots: [1, 2, 3, 4] })
+    expect(day(1)).toMatchObject({ examCount: 2, overLimit: false, gapSlots: [1, 2, 3] })
+  })
+
+  it('never treats the last slot of a day and the first slot of the next day as adjacent', () => {
+    // day 0 ends in slot 5 and day 1 starts in slot 0: no consecutive-slot issue is raised
+    expect(summarizeStudentExams(exams).issues).toEqual([])
+    expect(day(1).gapSlots).not.toContain(5)
+  })
+
+  it('keeps the extra slot labels of D-02', () => {
+    expect(exams.map((e) => e.timeLabel)).toEqual([
+      '09:00–11:00',
+      'Extra slot 6',
+      '09:00–11:00',
+      'Extra slot 5',
+    ])
   })
 })
