@@ -106,7 +106,7 @@ export function DailyScheduleView() {
 }
 
 function DailyModeControl() {
-  const { available, demo, loading, loadFailed, enterDemo, exitDemo } = useDemo()
+  const { available, demo, loading, entryBlocked, loadFailed, enterDemo, exitDemo } = useDemo()
   const { language } = useLanguage()
   const copy = demoMessages[language]
   if (!available) return null
@@ -117,7 +117,12 @@ function DailyModeControl() {
         <button type="button" aria-pressed={demo === null} onClick={exitDemo}>
           {copy.real}
         </button>
-        <button type="button" aria-pressed={demo !== null} disabled={loading} onClick={enterDemo}>
+        <button
+          type="button"
+          aria-pressed={demo !== null}
+          disabled={loading || entryBlocked}
+          onClick={enterDemo}
+        >
           {copy.demo}
         </button>
       </div>

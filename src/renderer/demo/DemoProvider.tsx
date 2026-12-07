@@ -18,6 +18,8 @@ interface DemoContextValue {
   available: boolean
   demo: DemoState | null
   loading: boolean
+  /** True while a real scheduling run is active; Demo Mode would hide its progress and outcome. */
+  entryBlocked: boolean
   loadFailed: boolean
   enterDemo: () => void
   exitDemo: () => void
@@ -28,10 +30,12 @@ const DemoContext = createContext<DemoContextValue | null>(null)
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<DemoSession>({ phase: 'real' })
+  const realRunActive = useAppStore((state) => state.running)
 
   function enterDemo() {
     if (
       process.env.NODE_ENV !== 'development' ||
+      useAppStore.getState().running ||
       session.phase === 'loading' ||
       session.phase === 'demo'
     )
@@ -70,6 +74,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         available,
         demo: session.phase === 'demo' ? session.state : null,
         loading: session.phase === 'loading',
+        entryBlocked: realRunActive,
         loadFailed: session.phase === 'error',
         enterDemo,
         exitDemo,

@@ -3,7 +3,7 @@ import { useDemo } from './DemoProvider'
 import { demoMessages } from './messages'
 
 export function DemoModeControl() {
-  const { available, demo, loading, loadFailed, enterDemo, exitDemo } = useDemo()
+  const { available, demo, loading, entryBlocked, loadFailed, enterDemo, exitDemo } = useDemo()
   const { language } = useLanguage()
   const copy = demoMessages[language]
 
@@ -24,7 +24,7 @@ export function DemoModeControl() {
           type="button"
           className="exam-secondary-action aria-pressed:border-[var(--exam-navy)] aria-pressed:bg-brand-50"
           aria-pressed={demo !== null}
-          disabled={loading}
+          disabled={loading || entryBlocked}
           onClick={enterDemo}
         >
           {copy.demo}
