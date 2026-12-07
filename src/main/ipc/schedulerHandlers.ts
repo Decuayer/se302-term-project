@@ -23,6 +23,7 @@ import type { SchedulerWorkerManager } from '../workers/workerManager'
 import { IPC_CHANNELS } from './channels'
 import { fail, handleInvoke, logUnexpectedError, ok, toIpcError } from './invoke'
 import { createProgressThrottle } from './progressThrottle'
+import { toSchedulerRunResponse } from './scheduleMapping'
 import { parseNoArgs, parseSchedulerRunArgs } from './validators'
 
 /** Tracks the single run that may be active at a time. */
@@ -75,7 +76,8 @@ async function handleRunScheduler(
   try {
     progress.push({ phase: 'preparing', percent: 0, message: 'Preparing the input data…' })
     const payload = dataStore.toWorkerPayload(request.daysCount, request.slotsPerDay)
-    result = await workerManager.run(payload, { onProgress: progress.push })
+    const workerResult = await workerManager.run(payload, { onProgress: progress.push })
+    result = workerResult.ok ? ok(toSchedulerRunResponse(workerResult.data, payload)) : workerResult
     if (result.ok && result.data.success && result.data.schedule) {
       state.onScheduleGenerated(result.data.schedule)
     }

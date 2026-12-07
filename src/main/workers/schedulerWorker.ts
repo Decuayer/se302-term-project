@@ -22,10 +22,10 @@ import { Student } from '../../core/models/Student'
 import { NotImplementedError } from '../../shared/errors'
 import type {
   IpcError,
-  SchedulerRunResponse,
   WorkerRequest,
   WorkerResponse,
   WorkerRunPayload,
+  WorkerRunResult,
 } from '../../shared/ipcTypes'
 
 let cancelRequested = false
@@ -57,7 +57,7 @@ export function buildModels(payload: WorkerRunPayload): {
 }
 
 /** Converts the engine result to the plain DTO that crosses the thread and IPC boundary. */
-export function toRunResponse(result: ScheduleResult): SchedulerRunResponse {
+export function toRunResponse(result: ScheduleResult): WorkerRunResult {
   return {
     success: result.success,
     schedule: result.schedule ? result.schedule.toDto() : null,
