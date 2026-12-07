@@ -23,6 +23,8 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 
 **Implementation.** `DEFAULT_SCHEDULER_CONFIG.daysCount = 5`, `slotsPerDay = 4`.
 
+**Note on the sample data (08.12.2026).** The sample data cannot be scheduled in 5 days × 4 slots. All 190 pairs of its 20 courses share at least one student, so no two of them may be in the same slot or in consecutive slots (SR-02, SR-04). That allows at most 2 exams per day with 4 slots and 3 with 5 or 6 slots: 5 × 4 holds at most 10 of the 20 exams, so "20 slots for 20 courses" in the rationale above is not enough for this data. The default **stays 5 × 4**, as in the instructor's example. The relaxation of D-03 reaches 7 days × 6 slots (5×5 → 5×6 → 6×6 → 7×6), the smallest period on its path, and finds a schedule there in about 20 ms with 0 violations (engine of PR #43, run with test stand-ins for the unfinished D3 checks). This is the intended behaviour, and the result reports the relaxation steps to the user (`relaxationsApplied`, listed on the dashboard). The Milestone 2 design document reached the same 7 × 6 result.
+
 ---
 
 ## D-02: Slot time labels
