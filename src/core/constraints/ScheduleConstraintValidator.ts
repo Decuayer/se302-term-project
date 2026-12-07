@@ -47,6 +47,9 @@ export class ScheduleConstraintValidator {
    * config.minSlotGapPerStudent slots away. Exams on other days never conflict, so the last slot
    * of one day and the first slot of the next day are not consecutive.
    *
+   * Distance is measured in slot indexes, never clock times (T-0 decision D-02), so slots added
+   * by relaxation (index 4, 5, ...) follow the same rule and `TimeSlot.timeLabel` is ignored.
+   *
    * The check is stateless: it scans `currentSchedule.assignments` on each call and finds the
    * student's exams through `ExamAssignment.studentIds`. It therefore stays correct when the
    * engine adds and removes assignments while backtracking.
