@@ -21,6 +21,7 @@ import type { Course } from '../models/Course'
 import type { Schedule } from '../models/Schedule'
 import type { ScheduleResult } from '../models/ScheduleResult'
 import type { Student } from '../models/Student'
+import { nextRelaxationStep, type RelaxationStep } from './relaxation'
 
 export interface ExamSchedulerEngineOptions {
   students: Student[]
@@ -46,6 +47,8 @@ export class ExamSchedulerEngine {
   protected readonly config: SchedulerConfig
   protected readonly onProgress?: (progress: SchedulerProgress) => void
   protected readonly isCancelled: () => boolean
+  /** Period enlargements applied so far, in order (D4-3, reported in ScheduleResult). */
+  protected relaxationsApplied: RelaxationStep[] = []
 
   constructor(options: ExamSchedulerEngineOptions) {
     this.students = options.students
@@ -90,8 +93,14 @@ export class ExamSchedulerEngine {
    * Enlarges the exam period (slots per day, then days) without touching SR-01/SR-02.
    */
   protected relaxConstraints(): void {
-    // TODO [D4-3 | Alp Salın]: Apply nextRelaxationStep to daysCount/slotsPerDay and record the
-    // step so it can be reported in ScheduleResult.relaxationsApplied.
-    throw new NotImplementedError('D4-3')
+    const step = nextRelaxationStep(
+      { daysCount: this.daysCount, slotsPerDay: this.slotsPerDay },
+      this.config,
+    )
+    // At the D-03 limits nothing changes; generateSchedule then reports SR-08.
+    if (!step) return
+    this.daysCount = step.daysCount
+    this.slotsPerDay = step.slotsPerDay
+    this.relaxationsApplied.push(step)
   }
 }
