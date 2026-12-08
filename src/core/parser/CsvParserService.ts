@@ -32,6 +32,23 @@ export type AttendanceMap = Map<string, string[]>
 // a single identifier such as Std_ID_001 or CourseCode_01
 const ID_PATTERN = /^[^\s,;'"[\]]+$/
 
+// also handles BOM and old Mac (CR only) line endings
+export function splitLines(content: string): string[] {
+  return content.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)
+}
+
+// "Std_ID_017" -> "Std_ID_#"
+function idShape(text: string): string {
+  return text.replace(/\d+/g, '#')
+}
+
+function isHeading(first: string, next: NumberedLine[]): boolean {
+  if (/\s/.test(first)) return true
+  if (next.length === 0) return false
+  const shape = idShape(next[0].text)
+  return next.every((line) => idShape(line.text) === shape) && idShape(first) !== shape
+}
+
 interface NumberedLine {
   lineNumber: number
   text: string
@@ -209,8 +226,7 @@ export class CsvParserService {
    * Shared by all parse methods; handles BOM and CRLF line endings.
    */
   protected readLines(filePath: string): string[] {
-    const content = readFileSync(filePath, 'utf8')
-    return content.replace(/^\uFEFF/, '').split(/\r?\n/)
+    return splitLines(readFileSync(filePath, 'utf8'))
   }
 
   // used by parseStudents and parseCourses
@@ -219,8 +235,8 @@ export class CsvParserService {
     this.warnings = []
 
     const lines = this.readNonEmptyLines(filePath, category)
-    // skip heading line (it has spaces), files without heading also work
-    if (lines.length > 0 && /\s/.test(lines[0].text)) lines.shift()
+    // skip heading (e.g. "STUDENTS"), files without heading also work
+    if (lines.length > 0 && isHeading(lines[0].text, lines.slice(1, 6))) lines.shift()
     if (lines.length === 0) {
       throw new ParseError(category, fileName, null, `The file contains no ${label}s.`)
     }

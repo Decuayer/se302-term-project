@@ -2,25 +2,35 @@
  * Unit tests for DataStore.
  * Owner: Mehmet Çağan Karataş - D2-3, D2-4
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { CsvParserService } from '../../../src/core/parser/CsvParserService'
+import { afterAll, describe, expect, it } from 'vitest'
 import { DataStore } from '../../../src/core/store/DataStore'
+import type { InputCategory } from '../../../src/shared/ipcTypes'
 
 const DATA_DIR = resolve(__dirname, '../../../data')
+const SAMPLES: Record<InputCategory, string> = {
+  students: join(DATA_DIR, 'sampleData_AllStudents.csv'),
+  courses: join(DATA_DIR, 'sampleData_AllCourses.csv'),
+  classrooms: join(DATA_DIR, 'sampleData_AllClassroomsAndTheirCapacities.csv'),
+  attendance: join(DATA_DIR, 'sampleData_AllAttendanceLists.csv'),
+}
+const CATEGORIES = Object.keys(SAMPLES) as InputCategory[]
 
-// fills the store with the sample files (importFile is D2-4)
+const tempDir = mkdtempSync(join(tmpdir(), 'store-test-'))
+afterAll(() => rmSync(tempDir, { recursive: true, force: true }))
+
+function tempFile(name: string, content: string): string {
+  const path = join(tempDir, name)
+  writeFileSync(path, content, 'utf8')
+  return path
+}
+
+// imports the four sample files
 function sampleStore(): DataStore {
-  const parser = new CsvParserService()
   const store = new DataStore()
-  Object.assign(store, {
-    students: parser.parseStudents(join(DATA_DIR, 'sampleData_AllStudents.csv')),
-    courses: parser.parseCourses(join(DATA_DIR, 'sampleData_AllCourses.csv')),
-    classrooms: parser.parseClassrooms(
-      join(DATA_DIR, 'sampleData_AllClassroomsAndTheirCapacities.csv'),
-    ),
-    attendance: parser.parseAttendance(join(DATA_DIR, 'sampleData_AllAttendanceLists.csv')),
-  })
+  for (const category of CATEGORIES) store.importFile(category, SAMPLES[category])
   return store
 }
 
@@ -78,5 +88,150 @@ describe('DataStore.toWorkerPayload [D2-3]', () => {
     // changing the payload does not change the store
     payload.courses[0].enrolledStudentIds.push('Std_ID_999')
     expect(store.getCourses()[0].registeredCount).toBe(40)
+  })
+})
+
+describe('DataStore import [D2-4]', () => {
+  it('starts with all four categories missing and not ready', () => {
+    const store = new DataStore()
+    const status = store.getStatus()
+    expect(Object.keys(status)).toEqual(CATEGORIES)
+    for (const category of CATEGORIES) {
+      expect(status[category]).toEqual({
+        category,
+        status: 'missing',
+        filePath: null,
+        recordCount: 0,
+        issues: [],
+      })
+    }
+    expect(store.isReady()).toBe(false)
+  })
+
+  it('accepts the four sample files with their record counts and becomes ready', () => {
+    const store = new DataStore()
+    const counts: Record<InputCategory, number> = {
+      students: 250,
+      courses: 20,
+      classrooms: 10,
+      attendance: 20,
+    }
+    for (const category of CATEGORIES) {
+      const state = store.importFile(category, SAMPLES[category])
+      expect(state).toMatchObject({
+        category,
+        status: 'accepted',
+        filePath: SAMPLES[category],
+        recordCount: counts[category],
+      })
+      expect(store.isReady()).toBe(category === 'attendance')
+    }
+    expect(Object.values(store.getStatus()).every((state) => state.issues.length === 0)).toBe(true)
+  })
+
+  it('rejects an invalid file with readable issues instead of throwing', () => {
+    const store = new DataStore()
+    const bad = tempFile(
+      'rooms-bad.csv',
+      'ALL OF THE CLASSROOMS; AND CAPACITIES\nClassroom_01;40\nClassroom_02;forty\n',
+    )
+    const state = store.importFile('classrooms', bad)
+    expect(state.status).toBe('rejected')
+    expect(state.recordCount).toBe(0)
+    expect(state.issues[0]).toMatchObject({
+      severity: 'error',
+      fileName: 'rooms-bad.csv',
+      lineNumber: 3,
+    })
+    expect(store.getClassrooms()).toEqual([])
+  })
+
+  it('rejects an unsupported type, a missing file and the wrong category', () => {
+    const store = new DataStore()
+    expect(store.importFile('students', tempFile('list.xlsx', 'Std_ID_001\n')).status).toBe(
+      'rejected',
+    )
+    expect(store.importFile('students', join(tempDir, 'missing.csv')).status).toBe('rejected')
+    const wrong = store.importFile('students', SAMPLES.classrooms)
+    expect(wrong.status).toBe('rejected')
+    expect(wrong.issues[0].message).toContain('classrooms')
+  })
+
+  it('shows parser warnings on the card of an accepted file', () => {
+    const store = new DataStore()
+    const file = tempFile('dup.csv', 'ALL OF THE STUDENTS\nStd_ID_001\nStd_ID_001\n')
+    const state = store.importFile('students', file)
+    expect(state.status).toBe('accepted')
+    expect(state.recordCount).toBe(1)
+    expect(state.issues).toHaveLength(1)
+    expect(state.issues[0]).toMatchObject({ severity: 'warning', lineNumber: 3 })
+  })
+
+  it('replaces a file, and a rejected replacement removes the old data', () => {
+    const store = sampleStore()
+    const smaller = tempFile('students-2.csv', 'ALL OF THE STUDENTS\nStd_ID_001\n')
+    expect(store.importFile('students', smaller).recordCount).toBe(1)
+    expect(store.getStudents()).toHaveLength(1)
+
+    store.importFile('students', tempFile('students-bad.csv', 'Std_ID_001;40\nStd_ID_002;x\n'))
+    expect(store.getStudents()).toEqual([])
+    expect(store.isReady()).toBe(false)
+  })
+
+  it('removeFile resets the category to missing', () => {
+    const store = sampleStore()
+    store.removeFile('courses')
+    expect(store.getStatus().courses).toEqual({
+      category: 'courses',
+      status: 'missing',
+      filePath: null,
+      recordCount: 0,
+      issues: [],
+    })
+    expect(store.getCourses()).toEqual([])
+    expect(store.isReady()).toBe(false)
+  })
+
+  it('rejects the attendance file when it refers to unknown students', () => {
+    const store = sampleStore()
+    // a students file without Std_ID_170 (it attends CourseCode_01)
+    const ids = Array.from({ length: 250 }, (_, i) => `Std_ID_${String(i + 1).padStart(3, '0')}`)
+    const file = tempFile('students-short.csv', ids.filter((id) => id !== 'Std_ID_170').join('\n'))
+    expect(store.importFile('students', file).status).toBe('accepted')
+
+    const attendance = store.getStatus().attendance
+    expect(attendance.status).toBe('rejected')
+    expect(attendance.issues[0].message).toContain('Std_ID_170')
+    expect(store.isReady()).toBe(false)
+
+    // putting the full file back fixes it
+    store.importFile('students', SAMPLES.students)
+    expect(store.getStatus().attendance.status).toBe('accepted')
+    expect(store.isReady()).toBe(true)
+  })
+
+  it('warns on the classrooms card when a course cannot fit in all rooms together', () => {
+    const store = sampleStore()
+    const rooms = tempFile(
+      'rooms-small.csv',
+      'ALL OF THE CLASSROOMS; AND CAPACITIES\nClassroom_01;30\n',
+    )
+    store.importFile('classrooms', rooms)
+    const classrooms = store.getStatus().classrooms
+    expect(classrooms.status).toBe('accepted')
+    expect(classrooms.issues).toHaveLength(20)
+    expect(classrooms.issues.every((issue) => issue.severity === 'warning')).toBe(true)
+    expect(store.isReady()).toBe(true)
+  })
+
+  it('getStatus returns copies that do not change the store', () => {
+    const store = sampleStore()
+    store.getStatus().students.issues.push({
+      severity: 'error',
+      fileName: 'x',
+      lineNumber: null,
+      message: 'x',
+    })
+    expect(store.getStatus().students.issues).toEqual([])
   })
 })
