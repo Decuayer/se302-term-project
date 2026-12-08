@@ -9,9 +9,9 @@
  * References: architecture.png (Course Schedule View), SRS FR-11
  */
 import Head from 'next/head'
-import Link from 'next/link'
 import { useMemo, useRef, useState } from 'react'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
+import { EmptyState } from '../components/EmptyState'
 import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
@@ -96,13 +96,7 @@ export default function CoursesPage() {
       </Head>
       <PageHeader title={text.courseSchedule} subtitle={text.courseSubtitle} />
       {!schedule ? (
-        <section className="exam-panel exam-glass">
-          <h2>{copy.noSchedule}</h2>
-          <p>{copy.importPrompt}</p>
-          <Link className="exam-text-link justify-self-start" href="/import">
-            {text.importData}
-          </Link>
-        </section>
+        <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
       ) : rows.length === 0 ? (
         <p className="exam-panel exam-glass">{copy.noExams}</p>
       ) : (

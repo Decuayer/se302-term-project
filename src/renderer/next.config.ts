@@ -20,6 +20,10 @@ const config: NextConfig = {
   },
   // Do not generate AGENTS.md in the renderer folder during `next dev`.
   agentRules: false,
+  // The dev-only route indicator covered the TR/EN switch in the sidebar, and every other
+  // corner holds app controls (toasts, Demo Mode banner). Compile and runtime errors are
+  // still shown in development; production builds never include the indicator.
+  devIndicators: false,
 }
 
 export default config

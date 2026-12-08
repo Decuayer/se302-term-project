@@ -1,7 +1,7 @@
-import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
+import { EmptyState } from './EmptyState'
 import { demoMessages } from '../demo/messages'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
 import styles from '../styles/dailySchedule.module.css'
@@ -72,7 +72,7 @@ type PrintMode = 'readable' | 'compact'
 export function DailyScheduleView() {
   const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
-  const { language, text } = useLanguage()
+  const { language } = useLanguage()
   const copy = messages[language]
 
   return (
@@ -80,23 +80,21 @@ export function DailyScheduleView() {
       {!schedule ? (
         <>
           <DailyModeControl />
-          <section className="exam-panel exam-glass">
-            <h2>{copy.noSchedule}</h2>
-            <p>{demo ? copy.demoEmpty : copy.realEmpty}</p>
-            {demo ? (
-              <button
-                type="button"
-                className="exam-primary-action justify-self-start"
-                onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
-              >
-                {copy.loadDemo}
-              </button>
-            ) : (
-              <Link href="/import" className="exam-text-link justify-self-start">
-                {text.importData}
-              </Link>
-            )}
-          </section>
+          <EmptyState
+            title={copy.noSchedule}
+            message={demo ? copy.demoEmpty : copy.realEmpty}
+            action={
+              demo ? (
+                <button
+                  type="button"
+                  className="exam-primary-action justify-self-start"
+                  onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
+                >
+                  {copy.loadDemo}
+                </button>
+              ) : undefined
+            }
+          />
         </>
       ) : (
         <DailyMatrix key={demo ? 'demo' : 'real'} schedule={schedule} />
