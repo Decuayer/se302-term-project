@@ -9,10 +9,10 @@
  * References: architecture.png (Classroom Schedule View), SRS FR-12
  */
 import Head from 'next/head'
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
+import { EmptyState } from '../components/EmptyState'
 import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
@@ -40,16 +40,7 @@ export default function ClassroomsPage() {
       </Head>
       <PageHeader title={copy.title} subtitle={copy.subtitle} />
       {!schedule ? (
-        <section className="rounded-md border border-slate-200 bg-white p-4">
-          <h2 className="font-medium">{text.courseView.noSchedule}</h2>
-          <p className="mt-1 text-sm text-slate-600">{copy.importPrompt}</p>
-          <Link
-            href="/import"
-            className="mt-3 inline-block rounded-sm text-sm font-medium text-brand-700 underline underline-offset-4"
-          >
-            {text.importData}
-          </Link>
-        </section>
+        <EmptyState title={text.courseView.noSchedule} message={copy.importPrompt} />
       ) : classroomId === null ? (
         <p className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600">
           {copy.noExams}

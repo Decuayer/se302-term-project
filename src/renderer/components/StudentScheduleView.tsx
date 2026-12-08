@@ -1,8 +1,8 @@
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
+import { EmptyState } from './EmptyState'
 import { indexDailySchedule } from '../lib/dailySchedule'
 import { indexStudentExams, summarizeStudentExams, type StudentExam } from '../lib/studentSchedule'
 import styles from '../styles/studentSchedule.module.css'
@@ -99,23 +99,21 @@ export function StudentScheduleView() {
       {schedule ? (
         <StudentTimetable schedule={schedule} key={demo ? 'demo' : 'real'} />
       ) : (
-        <section className="exam-panel exam-glass">
-          <h2>{copy.noSchedule}</h2>
-          <p>{demo ? copy.demoEmpty : copy.realEmpty}</p>
-          {demo ? (
-            <button
-              type="button"
-              className="exam-primary-action justify-self-start"
-              onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
-            >
-              {copy.loadDemo}
-            </button>
-          ) : (
-            <Link href="/import" className="exam-text-link justify-self-start">
-              {text.importData}
-            </Link>
-          )}
-        </section>
+        <EmptyState
+          title={copy.noSchedule}
+          message={demo ? copy.demoEmpty : copy.realEmpty}
+          action={
+            demo ? (
+              <button
+                type="button"
+                className="exam-primary-action justify-self-start"
+                onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
+              >
+                {copy.loadDemo}
+              </button>
+            ) : undefined
+          }
+        />
       )}
     </div>
   )
