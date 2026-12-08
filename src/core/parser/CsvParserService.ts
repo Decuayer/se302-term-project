@@ -236,7 +236,19 @@ export class CsvParserService {
 
     const lines = this.readNonEmptyLines(filePath, category)
     // skip heading (e.g. "STUDENTS"), files without heading also work
-    if (lines.length > 0 && isHeading(lines[0].text, lines.slice(1, 6))) lines.shift()
+    if (lines.length > 0 && isHeading(lines[0].text, lines.slice(1, 6))) {
+      const heading = lines[0]
+      lines.shift()
+      // a heading without spaces is only a guess, so report the skipped line (issue #16)
+      if (!/\s/.test(heading.text)) {
+        this.warnings.push({
+          severity: 'warning',
+          fileName,
+          lineNumber: heading.lineNumber,
+          message: `"${heading.text}" was read as a heading and skipped. If it is a ${label}, add a heading line above it.`,
+        })
+      }
+    }
     if (lines.length === 0) {
       throw new ParseError(category, fileName, null, `The file contains no ${label}s.`)
     }

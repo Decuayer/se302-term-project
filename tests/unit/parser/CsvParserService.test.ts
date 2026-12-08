@@ -669,6 +669,25 @@ describe('heading and line endings [issue #16]', () => {
     ])
   })
 
+  it('reports a skipped heading without spaces, so a real ID is never dropped silently', () => {
+    const parser = new CsvParserService()
+    const file = tempFile('students-odd-first.csv', 'S1\nStd_ID_002\nStd_ID_003\n')
+    expect(parser.parseStudents(file)).toHaveLength(2)
+    expect(parser.consumeWarnings()).toEqual([
+      {
+        severity: 'warning',
+        fileName: 'students-odd-first.csv',
+        lineNumber: 1,
+        message:
+          '"S1" was read as a heading and skipped. If it is a student ID, add a heading line above it.',
+      },
+    ])
+
+    // the sample heading has spaces and needs no warning
+    parser.parseStudents(STUDENTS_FILE)
+    expect(parser.consumeWarnings()).toEqual([])
+  })
+
   it('keeps the first ID when there is no heading', () => {
     const file = tempFile('students-plain.csv', 'Std_ID_001\nStd_ID_002\nStd_ID_010\n')
     expect(new CsvParserService().parseStudents(file)).toHaveLength(3)
