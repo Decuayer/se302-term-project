@@ -5,7 +5,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { CsvParserService } from '../../../src/core/parser/CsvParserService'
 import { DataStore } from '../../../src/core/store/DataStore'
 import type { InputCategory } from '../../../src/shared/ipcTypes'
 
@@ -233,5 +234,71 @@ describe('DataStore import [D2-4]', () => {
       message: 'x',
     })
     expect(store.getStatus().students.issues).toEqual([])
+  })
+})
+
+describe('DataStore error types [D2-4]', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('rejects a heading-only file for each category with a clear reason', () => {
+    const headings: Record<InputCategory, string> = {
+      students: 'ALL OF THE STUDENTS IN THE SYSTEM\n',
+      courses: 'ALL OF THE COURSES IN THE SYSTEM\n',
+      classrooms: 'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM\n',
+      attendance: 'ALL ATTENDANCE LISTS\n',
+    }
+    for (const category of CATEGORIES) {
+      const state = new DataStore().importFile(
+        category,
+        tempFile(`heading-${category}.csv`, headings[category]),
+      )
+      expect(state.status).toBe('rejected')
+      expect(state.issues).toHaveLength(1)
+      expect(state.issues[0]).toMatchObject({ severity: 'error' })
+      expect(state.issues[0].message).toMatch(/contains no/)
+    }
+  })
+
+  it('accepts a UTF-8 file with a BOM and rejects a UTF-16 file', () => {
+    const store = new DataStore()
+    const bom = tempFile('bom.csv', '\uFEFFALL OF THE STUDENTS\nStd_ID_001\nStd_ID_002\n')
+    expect(store.importFile('students', bom)).toMatchObject({ status: 'accepted', recordCount: 2 })
+
+    const utf16 = join(tempDir, 'utf16.csv')
+    writeFileSync(utf16, Buffer.from('\uFEFFStd_ID_001\n', 'utf16le'))
+    const state = store.importFile('students', utf16)
+    expect(state.status).toBe('rejected')
+    expect(state.issues[0].message).toContain('UTF-8')
+    expect(store.getStudents()).toEqual([])
+  })
+
+  it('rejects the attendance file when it lists an unknown course code', () => {
+    const store = sampleStore()
+    const file = tempFile(
+      'att-unknown-course.csv',
+      "CourseCode_01\n['Std_ID_001']\nCourseCode_99\n['Std_ID_002']\n",
+    )
+    const state = store.importFile('attendance', file)
+    expect(state.status).toBe('rejected')
+    expect(state.issues[0]).toMatchObject({ severity: 'error', fileName: 'att-unknown-course.csv' })
+    expect(state.issues[0].message).toContain('CourseCode_99')
+    expect(store.isReady()).toBe(false)
+  })
+
+  it('reports an unexpected failure as a rejected file instead of throwing (NFR-03)', () => {
+    const store = sampleStore()
+    vi.spyOn(CsvParserService.prototype, 'parseCourses').mockImplementation(() => {
+      throw new Error('disk error')
+    })
+    let state: ReturnType<DataStore['importFile']> | undefined
+    expect(() => (state = store.importFile('courses', SAMPLES.courses))).not.toThrow()
+    expect(state).toMatchObject({ status: 'rejected', recordCount: 0 })
+    expect(state?.issues[0]).toMatchObject({
+      severity: 'error',
+      fileName: 'sampleData_AllCourses.csv',
+      lineNumber: null,
+    })
+    expect(store.getCourses()).toEqual([])
+    expect(store.isReady()).toBe(false)
   })
 })
