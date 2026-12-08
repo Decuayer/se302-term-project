@@ -10,6 +10,7 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 | D-04 | Multi-classroom courses   | 07.12.2026 | Demir Cücü (project manager)   |
 | D-05 | Scheduler timeout         | 07.12.2026 | Demir Cücü (project manager)   |
 | D-06 | Confirmation of SR-04, SR-05 and SR-08 | 07.12.2026 | Demir Cücü (project manager) |
+| D-07 | Schedule result carries classrooms and student IDs | 07.12.2026 | Demir Cücü (project manager, IPC contract owner) |
 
 ---
 
@@ -110,3 +111,22 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 **Affected tasks.** D3-1 (SR-04 same-slot check), D3-3 (SR-05 room overlap), D3-6 (conflict report), D4-2 (validate before success), D5-5 and D5-3 (failure display, Demo Mode labelling).
 
 **Date and decider.** 07.12.2026, Demir Cücü (project manager).
+
+---
+
+## D-07: Schedule result carries classrooms and student IDs
+
+**Decision.** Every successful scheduler run result (`SchedulerRunResponse`) includes:
+
+- `classrooms`: every imported classroom with its capacity (`{ classroomId, capacity }`), including rooms that host no exam;
+- `studentIds`: every imported student ID, including students without exams.
+
+The fields are also present when a run ends without a schedule (SR-08 report). The main process fills both fields from the worker payload (`DataStore.toWorkerPayload`), so no new IPC channel and no new `DataStore` method is needed.
+
+**Rationale.** `ScheduleDto` alone carries only the assignments. The classroom view must show "students / capacity" (FR-12, SR-03), and the student search must also find students who have no exams (FR-10). Taking both lists from the payload keeps them consistent with the data the engine scheduled.
+
+**Affected tasks.** D1-3 (IPC contract and mapping), D2-3 and D2-4 (`toWorkerPayload` sends all students and classrooms), D5-3 (capacity in the classroom view, #17), D6-1 (student search over all imported students, #19).
+
+**Implementation.** Issue #13, PR #36. The fields are documented in `src/shared/ipcTypes.ts` and filled by `toSchedulerRunResponse` in `src/main/ipc/scheduleMapping.ts`.
+
+**Date and decider.** 07.12.2026, Demir Cücü (project manager and IPC contract owner).
