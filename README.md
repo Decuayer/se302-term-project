@@ -4,17 +4,17 @@ Automated University Examination Scheduling System — **SE302 Software Engineer
 
 A Windows desktop application for Student Affairs. It imports students, courses, classrooms and attendance lists from files, generates an exam timetable that satisfies the mandatory rules, and presents it per student, per course, per classroom and per day/slot.
 
-> **Status (07.12.2026, after PR #37):** the desktop shell, the secure IPC layer, the worker thread, the students/courses/classrooms parsers and the result views are merged. **Importing files and generating a real schedule do not work yet:** the import store (D2-3, D2-4) and the scheduling engine (D3-\*, D4-\*) are still stubs, so every real import or run ends with a clear "not available yet" message. Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
+> **Status (09.12.2026, after PR #54):** the desktop shell, the secure IPC layer, the worker thread, the four input parsers with validation and the import store (D2-1 to D2-4), the D4 scheduling engine (conflict graph, backtracking search, relaxation and soft scoring) and the result views are merged. Importing the four files works in the app. **A real scheduling run does not finish yet:** it stops with a clear "not available yet (task D3-4)" message because the constraint checks D3-2 to D3-6 are still missing. It never shows an unvalidated timetable (SR-08). Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
 
 ### Task status
 
-| State                   | Tasks                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| Done                    | D1-1, D1-2, D1-3, D1-4 · D2-1, D2-2 · D5-1, D5-4, D5-5, D5-6 · D6-1, D6-2 · T-0 (decisions) |
-| Merged, partly complete | D5-2 Import view (waits for D2-4, #18) · D5-3 Classroom view (real capacity, #17)           |
-| Not started / in review | D1-5, D1-6 · D2-3 – D2-6 · D3-1 – D3-6 · D4-1 – D4-6 · D6-3 – D6-6                          |
+| State                   | Tasks                                                                                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done                    | D1-1, D1-2, D1-3, D1-4 · D2-1, D2-2, D2-3, D2-4 · D3-1 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                                                                                   |
+| Merged, partly complete | D4-2 Engine (needs D3-2 – D3-6 and room splitting, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
+| Not started / on hold   | D1-5, D1-6 (on hold) · D2-5, D2-6 · D3-2 – D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                                                                                                    |
 
-"Done" follows the TPS spreadsheet. Some done tasks have follow-up issues: the Windows check of the menu (#27), responsiveness with the real engine (#26), the user guide FAQ (#21) and the student search over all imported students (#19).
+"Done" follows the TPS spreadsheet and the reviews in #32. Some done tasks have follow-up issues: the Windows check of the menu (#27) and responsiveness with the real engine (#26), both deferred to D1-6; `;`- and space-separated attendance lists (#51); and the D-02 labels of unused slots (#52).
 
 **Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions (T-0)](docs/md/decisions.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
 

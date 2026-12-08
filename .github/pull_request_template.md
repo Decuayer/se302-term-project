@@ -33,6 +33,7 @@ Commit format: Conventional Commits with the task ID, e.g. feat(parser): parse a
 ## Screenshots
 
 <!-- Required for UI tasks (before/after if the change alters an existing screen). Write "N/A" otherwise. -->
+<!-- Attach screenshots to the PR description or the Trello card; don't commit them to the repository. -->
 
 ## Checklist
 
