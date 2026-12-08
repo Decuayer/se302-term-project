@@ -7,8 +7,17 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { CsvParserService } from '../../../src/core/parser/CsvParserService'
+import { Classroom } from '../../../src/core/models/Classroom'
+import { Course } from '../../../src/core/models/Course'
+import { Student } from '../../../src/core/models/Student'
+import { CsvParserService, splitLines } from '../../../src/core/parser/CsvParserService'
 import { ParseError } from '../../../src/core/parser/ParseError'
+import {
+  detectCategoryMismatch,
+  validateCapacityFeasibility,
+  validateCrossReferences,
+  validateFileBasics,
+} from '../../../src/core/parser/validation'
 import type { InputCategory } from '../../../src/shared/ipcTypes'
 
 const DATA_DIR = resolve(__dirname, '../../../data')
@@ -546,7 +555,155 @@ describe('CsvParserService.parseAttendance [D2-3]', () => {
 })
 
 describe('validation [D2-4]', () => {
-  it.todo('rejects an unsupported file extension with a visible error')
-  it.todo('detects a file uploaded to the wrong category')
-  it.todo('reports unknown course and student IDs in the attendance file')
+  const SAMPLES: Record<InputCategory, string> = {
+    students: STUDENTS_FILE,
+    courses: COURSES_FILE,
+    classrooms: CLASSROOMS_FILE,
+    attendance: ATTENDANCE_FILE,
+  }
+  const CATEGORIES = Object.keys(SAMPLES) as InputCategory[]
+  const linesOf = (file: string) => splitLines(readFileSync(file, 'utf8'))
+
+  it('rejects an unsupported file extension with a visible error', () => {
+    const file = tempFile('students.xlsx', 'Std_ID_001\n')
+    const issues = validateFileBasics(file, 'students')
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ severity: 'error', fileName: 'students.xlsx' })
+    expect(issues[0].message).toContain('.xlsx')
+  })
+
+  it('accepts the sample files and .txt files', () => {
+    for (const category of CATEGORIES) {
+      expect(validateFileBasics(SAMPLES[category], category)).toEqual([])
+    }
+    expect(validateFileBasics(tempFile('ids.TXT', 'Std_ID_001\n'), 'students')).toEqual([])
+  })
+
+  it('rejects a missing file, an empty file and a file that is not UTF-8', () => {
+    const missing = validateFileBasics(join(tempDir, 'nope.csv'), 'students')
+    const empty = validateFileBasics(tempFile('empty.csv', ''), 'students')
+    const latin1 = join(tempDir, 'latin1.csv')
+    writeFileSync(latin1, Buffer.from([0x53, 0x74, 0xfc, 0x64, 0x0a]))
+    const notUtf8 = validateFileBasics(latin1, 'students')
+    for (const issues of [missing, empty, notUtf8]) {
+      expect(issues).toHaveLength(1)
+      expect(issues[0].severity).toBe('error')
+    }
+  })
+
+  it('detects a file uploaded to the wrong category', () => {
+    for (const actual of CATEGORIES) {
+      for (const expected of CATEGORIES) {
+        const issue = detectCategoryMismatch(linesOf(SAMPLES[actual]), expected, 'x.csv')
+        if (actual === expected) expect(issue).toBeNull()
+        else expect(issue).toMatchObject({ severity: 'error', fileName: 'x.csv' })
+      }
+    }
+  })
+
+  it('does not guess when the content is unclear', () => {
+    expect(detectCategoryMismatch(['A1', 'B2'], 'students')).toBeNull()
+    expect(detectCategoryMismatch([], 'courses')).toBeNull()
+  })
+
+  it('reports unknown course and student IDs in the attendance file', () => {
+    const students = [new Student('Std_ID_001'), new Student('Std_ID_002')]
+    const courses = [new Course('CourseCode_01'), new Course('CourseCode_02')]
+    const attendance = new Map([
+      ['CourseCode_01', ['Std_ID_001', 'Std_ID_009']],
+      ['CourseCode_02', ['Std_ID_002']],
+      ['CourseCode_99', ['Std_ID_001']],
+    ])
+    const issues = validateCrossReferences(students, courses, attendance, 'att.csv')
+    expect(issues.filter((issue) => issue.severity === 'error')).toHaveLength(2)
+    expect(issues[0].message).toContain('CourseCode_99')
+    expect(issues[1].message).toContain('Std_ID_009')
+    expect(issues.every((issue) => issue.fileName === 'att.csv')).toBe(true)
+  })
+
+  it('warns about courses without students and finds no problem in the samples', () => {
+    const students = [new Student('Std_ID_001')]
+    const courses = [new Course('CourseCode_01'), new Course('CourseCode_02')]
+    const issues = validateCrossReferences(
+      students,
+      courses,
+      new Map([['CourseCode_01', ['Std_ID_001']]]),
+    )
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ severity: 'warning' })
+    expect(issues[0].message).toContain('CourseCode_02')
+
+    const parser = new CsvParserService()
+    const sample = validateCrossReferences(
+      parser.parseStudents(STUDENTS_FILE),
+      parser.parseCourses(COURSES_FILE),
+      parser.parseAttendance(ATTENDANCE_FILE),
+    )
+    expect(sample).toEqual([])
+  })
+
+  it('warns only when a course is larger than all classrooms together (D-04)', () => {
+    const big = new Course('CourseCode_01', 'CourseCode_01', ['a', 'b', 'c'])
+    const fits = new Course('CourseCode_02', 'CourseCode_02', ['a', 'b'])
+    const rooms = [new Classroom('Classroom_01', 1), new Classroom('Classroom_02', 1)]
+    // CourseCode_02 is larger than every single room but can be split, so no warning
+    const issues = validateCapacityFeasibility([big, fits], rooms, 'rooms.csv')
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ severity: 'warning', fileName: 'rooms.csv' })
+    expect(issues[0].message).toContain('CourseCode_01')
+  })
+})
+
+describe('heading and line endings [issue #16]', () => {
+  it('skips a heading without spaces instead of importing it', () => {
+    const students = tempFile('students-word.csv', 'STUDENTS\nStd_ID_001\nStd_ID_002\n')
+    const courses = tempFile('courses-word.csv', 'COURSES\nCourseCode_01\nCourseCode_02\n')
+    const parser = new CsvParserService()
+    expect(parser.parseStudents(students).map((s) => s.studentId)).toEqual([
+      'Std_ID_001',
+      'Std_ID_002',
+    ])
+    expect(parser.parseCourses(courses).map((c) => c.courseId)).toEqual([
+      'CourseCode_01',
+      'CourseCode_02',
+    ])
+  })
+
+  it('reports a skipped heading without spaces, so a real ID is never dropped silently', () => {
+    const parser = new CsvParserService()
+    const file = tempFile('students-odd-first.csv', 'S1\nStd_ID_002\nStd_ID_003\n')
+    expect(parser.parseStudents(file)).toHaveLength(2)
+    expect(parser.consumeWarnings()).toEqual([
+      {
+        severity: 'warning',
+        fileName: 'students-odd-first.csv',
+        lineNumber: 1,
+        message:
+          '"S1" was read as a heading and skipped. If it is a student ID, add a heading line above it.',
+      },
+    ])
+
+    // the sample heading has spaces and needs no warning
+    parser.parseStudents(STUDENTS_FILE)
+    expect(parser.consumeWarnings()).toEqual([])
+  })
+
+  it('keeps the first ID when there is no heading', () => {
+    const file = tempFile('students-plain.csv', 'Std_ID_001\nStd_ID_002\nStd_ID_010\n')
+    expect(new CsvParserService().parseStudents(file)).toHaveLength(3)
+  })
+
+  it('reads files with old Mac (CR-only) line endings', () => {
+    const students = tempFile('students-cr.csv', 'ALL OF THE STUDENTS\rStd_ID_001\rStd_ID_002\r')
+    const attendance = tempFile(
+      'att-cr.csv',
+      "CourseCode_01\r['Std_ID_001', 'Std_ID_002']\r\rCourseCode_02\r['Std_ID_002']\r",
+    )
+    const parser = new CsvParserService()
+    expect(parser.parseStudents(students)).toHaveLength(2)
+    expect(parser.parseAttendance(attendance).get('CourseCode_01')).toEqual([
+      'Std_ID_001',
+      'Std_ID_002',
+    ])
+  })
 })

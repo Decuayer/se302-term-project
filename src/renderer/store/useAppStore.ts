@@ -89,7 +89,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
         lastResult: null,
         progress: { phase: 'idle', percent: null, message: '' },
       }))
-      if (get().importStatus === null) await get().refreshImportStatus()
+      // other cards can change too (cross-file checks)
+      await get().refreshImportStatus()
     } finally {
       set({ importing: false })
     }

@@ -216,14 +216,21 @@ describe('renderer file import [D5-2]', () => {
       issues: [],
     }
     const importFile = vi.fn(async () => ({ ok: true as const, data: accepted }))
-    vi.stubGlobal('window', { api: { importFile } })
     const missing = { status: 'missing' as const, filePath: null, recordCount: 0, issues: [] }
+    const others = {
+      courses: { ...missing, category: 'courses' as const },
+      classrooms: { ...missing, category: 'classrooms' as const },
+      attendance: { ...missing, category: 'attendance' as const },
+    }
+    const getImportStatus = async () => ({
+      ok: true as const,
+      data: { students: accepted, ...others },
+    })
+    vi.stubGlobal('window', { api: { importFile, getImportStatus } })
     useAppStore.setState({
       importStatus: {
         students: { ...missing, category: 'students', status: 'accepted', filePath: '/old.csv' },
-        courses: { ...missing, category: 'courses' },
-        classrooms: { ...missing, category: 'classrooms' },
-        attendance: { ...missing, category: 'attendance' },
+        ...others,
       },
       schedule: { daysCount: 1, slotsPerDay: 1, assignments: [] },
     })
@@ -233,5 +240,51 @@ describe('renderer file import [D5-2]', () => {
     expect(importFile).toHaveBeenCalledWith({ category: 'students', filePath: '/data/new.csv' })
     expect(useAppStore.getState().importStatus?.students).toEqual(accepted)
     expect(useAppStore.getState().schedule).toBeNull()
+  })
+
+  it('refreshes the other cards after an import [D2-4]', async () => {
+    const missing = { status: 'missing' as const, filePath: null, recordCount: 0, issues: [] }
+    const accepted = (category: 'students' | 'courses' | 'classrooms') => ({
+      ...missing,
+      category,
+      status: 'accepted' as const,
+      filePath: `/data/${category}.csv`,
+      recordCount: 1,
+    })
+    // importing the students file makes the attendance file fail the cross-file check
+    const attendance = {
+      ...missing,
+      category: 'attendance' as const,
+      status: 'rejected' as const,
+      filePath: '/data/attendance.csv',
+      issues: [
+        {
+          severity: 'error' as const,
+          fileName: 'attendance.csv',
+          lineNumber: null,
+          message:
+            '1 student ID(s) in the attendance lists are not in the students file: Std_ID_999.',
+        },
+      ],
+    }
+    const status = {
+      students: accepted('students'),
+      courses: accepted('courses'),
+      classrooms: accepted('classrooms'),
+      attendance,
+    }
+    vi.stubGlobal('window', {
+      api: {
+        importFile: async () => ({ ok: true as const, data: status.students }),
+        getImportStatus: async () => ({ ok: true as const, data: status }),
+      },
+    })
+    useAppStore.setState({
+      importStatus: { ...status, attendance: { ...attendance, status: 'accepted', issues: [] } },
+    })
+
+    await useAppStore.getState().importFile('students', '/data/students.csv')
+
+    expect(useAppStore.getState().importStatus?.attendance).toEqual(attendance)
   })
 })
