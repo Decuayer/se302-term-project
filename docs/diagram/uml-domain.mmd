@@ -43,10 +43,10 @@ classDiagram
     +getExamsByClassroom(classroomId: string) ExamAssignment[]
     +getExamsByCourse(courseId: string) ExamAssignment[]
     +getExamsByDayAndSlot(day: number, slot: number) ExamAssignment[]
-    +isRoomFree(classroomId: string, day: number, slot: number) boolean «planned D3-3»
+    +isRoomFree(classroomId: string, day: number, slot: number) boolean
     +toDto() ScheduleDto
   }
-  note for Schedule "getExamsByCourse returns every part of a split course (D-04).<br>isRoomFree is planned for D3-3 and not in the code yet."
+  note for Schedule "getExamsByCourse returns every part of a split course (D-04).<br>isRoomFree answers SR-05 per room; each part of a split course occupies only its own room (D3-3)."
 
   class ScheduleResult {
     <<interface>>
