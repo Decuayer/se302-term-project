@@ -7,11 +7,12 @@ classDiagram
     #config: SchedulerConfig «readonly»
     +checkNoConsecutiveSlots(student, slot, currentSchedule) boolean
     +checkMaxExamsPerDay(student, day, currentSchedule) boolean
-    +checkRoomCapacity(room, studentCount) boolean «stub D3-3»
-    +checkRoomAvailable(room, slot, currentSchedule) boolean «stub D3-3»
+    +checkRoomCapacity(room, studentCount) boolean
+    +checkRoomCapacity(rooms: Classroom[], studentCount) boolean
+    +checkRoomAvailable(room, slot, currentSchedule) boolean
     +validateFullSchedule(schedule, students, classrooms) ConstraintViolation[] «stub D3-5»
   }
-  note for ScheduleConstraintValidator "Rule 1 / SR-02 + SR-04 (D3-1) and Rule 2 / SR-01 (D3-2) are done.<br>Both are stateless: they rescan Schedule.assignments on every call,<br>so they stay correct when the engine undoes an assignment."
+  note for ScheduleConstraintValidator "Rule 1 / SR-02 + SR-04 (D3-1), Rule 2 / SR-01 (D3-2) and Rule 3 / SR-03 + SR-05 (D3-3) are done.<br>All are stateless: they rescan Schedule.assignments on every call,<br>so they stay correct when the engine undoes an assignment.<br>checkRoomCapacity(rooms[], n) checks the combined capacity of a split course (D-04);<br>checkRoomAvailable delegates to Schedule.isRoomFree."
 
   class candidateSlots {
     <<module>>
@@ -79,4 +80,10 @@ classDiagram
   ConstraintViolation --> HardRule : rule
   ConflictReportModule ..> ConstraintViolation : groups
   ConflictReportModule ..> ConflictReport : «creates»
+  ScheduleConstraintValidator ..> Schedule : isRoomFree
+
+  class Schedule {
+    +isRoomFree(classroomId, day, slot) boolean
+    see uml-domain
+  }
   ConflictReport "1" *-- "0..*" ConflictReason : reasons

@@ -78,8 +78,8 @@ classDiagram
     class ScheduleConstraintValidator {
       +checkNoConsecutiveSlots(student, slot, schedule) boolean
       +checkMaxExamsPerDay(student, day, schedule) boolean
-      +checkRoomCapacity(room, studentCount) boolean «stub D3-3»
-      +checkRoomAvailable(room, slot, schedule) boolean «stub D3-3»
+      +checkRoomCapacity(room or rooms[], studentCount) boolean
+      +checkRoomAvailable(room, slot, schedule) boolean
       +validateFullSchedule(schedule, students, classrooms) «stub D3-5»
     }
     class candidateSlots {
@@ -119,7 +119,7 @@ classDiagram
     class Schedule {
       +assignments: ExamAssignment[]
       +getExamsByCourse(courseId) ExamAssignment[]
-      +isRoomFree(classroomId, day, slot) «planned D3-3»
+      +isRoomFree(classroomId, day, slot) boolean
     }
     class ScheduleResult {
       <<interface>>
