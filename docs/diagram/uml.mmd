@@ -1,0 +1,155 @@
+%% Class diagram overview. Members are listed in the detail diagrams:
+%% uml-domain.mmd, uml-parser.mmd, uml-constraints.mmd, uml-engine.mmd, uml-worker.mmd.
+%% Methods marked «stub Dx-y» still throw NotImplementedError; «planned» ones are not in the code yet.
+%% Render: npx -y @mermaid-js/mermaid-cli -i uml.mmd -o uml.png -b white
+classDiagram
+  direction TB
+
+  namespace Main_process_src_main {
+    class schedulerHandlers {
+      <<module>>
+      +registerSchedulerHandlers(dataStore, workerManager, onScheduleGenerated)
+    }
+    class SchedulerWorkerManager {
+      +run(payload, options) Promise
+      +cancel() Promise
+      +isRunning() boolean
+    }
+    class SchedulerRunResponse {
+      <<DTO>>
+      +classrooms: ClassroomDto[] (D-07)
+      +studentIds: string[] (D-07)
+    }
+  }
+
+  namespace Worker_thread {
+    class schedulerWorker {
+      <<worker entry>>
+      +handleRunRequest(payload, post)
+    }
+  }
+
+  namespace Parser_and_store {
+    class DataStore {
+      +importFile(category, filePath) ImportFileState
+      +removeFile(category)
+      +getStatus() ImportStatusMap
+      +isReady() boolean
+      +toWorkerPayload(daysCount, slotsPerDay) WorkerRunPayload
+    }
+    class CsvParserService {
+      +parseStudents(filePath) Student[]
+      +parseCourses(filePath) Course[]
+      +parseClassrooms(filePath) Classroom[]
+      +parseAttendance(filePath) AttendanceMap
+      +consumeWarnings() ImportIssueDto[]
+    }
+    class validation {
+      <<module>>
+    }
+    class ParseError
+    class ImportFileState {
+      <<DTO>>
+    }
+    class ImportIssueDto {
+      <<DTO>>
+    }
+  }
+
+  namespace Engine {
+    class ExamSchedulerEngine {
+      +generateSchedule() ScheduleResult
+      #backtrackSolver(courseIndex, schedule) boolean
+      #relaxConstraints()
+      #onProgress / #isCancelled hooks
+    }
+    class ConflictGraph {
+      +getOrderedCourses() Course[]
+    }
+    class scoring {
+      <<module>>
+    }
+    class relaxation {
+      <<module>>
+    }
+  }
+
+  namespace Constraints {
+    class ScheduleConstraintValidator {
+      +checkNoConsecutiveSlots(student, slot, schedule) boolean
+      +checkMaxExamsPerDay(student, day, schedule) boolean
+      +checkRoomCapacity(room, studentCount) boolean «stub D3-3»
+      +checkRoomAvailable(room, slot, schedule) boolean «stub D3-3»
+      +validateFullSchedule(schedule, students, classrooms) «stub D3-5»
+    }
+    class candidateSlots {
+      <<module>>
+      +generateCandidateSlots(course, context) «stub D3-4»
+    }
+    class ConflictReport {
+      <<interface>>
+      buildConflictReport «stub D3-6»
+    }
+  }
+
+  namespace Domain_model {
+    class Student {
+      +studentId
+      +enrolledCourseIds
+    }
+    class Course {
+      +courseId
+      +enrolledStudentIds
+    }
+    class Classroom {
+      +classroomId
+      +capacity
+    }
+    class TimeSlot {
+      +dayIndex
+      +slotIndex
+      +timeLabel
+    }
+    class ExamAssignment {
+      +courseId
+      +classroomId: one per room, D-04
+      +timeSlot
+      +studentIds
+    }
+    class Schedule {
+      +assignments: ExamAssignment[]
+      +getExamsByCourse(courseId) ExamAssignment[]
+      +isRoomFree(classroomId, day, slot) «planned D3-3»
+    }
+    class ScheduleResult {
+      <<interface>>
+    }
+  }
+
+  schedulerHandlers ..> DataStore : toWorkerPayload
+  schedulerHandlers --> SchedulerWorkerManager : run / cancel
+  schedulerHandlers ..> SchedulerRunResponse : «creates»
+  SchedulerWorkerManager --> schedulerWorker : spawns (60 s timeout, D-05)
+  schedulerWorker ..> ExamSchedulerEngine : runs
+
+  DataStore *-- CsvParserService
+  DataStore ..> validation
+  DataStore *-- ImportFileState
+  CsvParserService ..> ParseError : «throws»
+  ImportFileState *-- ImportIssueDto
+  CsvParserService ..> Student : builds
+  CsvParserService ..> Course : builds
+  CsvParserService ..> Classroom : builds
+
+  ExamSchedulerEngine ..> ConflictGraph
+  ExamSchedulerEngine ..> scoring
+  ExamSchedulerEngine ..> relaxation
+  ExamSchedulerEngine --> ScheduleConstraintValidator
+  ExamSchedulerEngine ..> candidateSlots
+  ExamSchedulerEngine ..> ConflictReport : on failure (SR-08)
+  candidateSlots ..> ScheduleConstraintValidator
+  ExamSchedulerEngine ..> ScheduleResult : «creates»
+
+  ScheduleResult o-- Schedule
+  Schedule *-- ExamAssignment
+  ExamAssignment --> TimeSlot

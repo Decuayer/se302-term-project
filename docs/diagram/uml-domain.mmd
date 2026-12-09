@@ -1,0 +1,66 @@
+%% Domain model (src/core/models). Drawn from the code on main; see docs/md/decisions.md.
+%% Render: npx -y @mermaid-js/mermaid-cli -i uml-domain.mmd -o uml-domain.png -b white
+classDiagram
+  direction TB
+
+  class Student {
+    +studentId: string «readonly»
+    +enrolledCourseIds: string[]
+    +addCourse(courseId: string) void
+  }
+
+  class Course {
+    +courseId: string «readonly»
+    +courseName: string «readonly»
+    +enrolledStudentIds: string[]
+    +registeredCount: number «get»
+  }
+
+  class Classroom {
+    +classroomId: string «readonly»
+    +capacity: number «readonly»
+  }
+
+  class TimeSlot {
+    +dayIndex: number «readonly»
+    +slotIndex: number «readonly»
+    +timeLabel: string «readonly»
+  }
+
+  class ExamAssignment {
+    +courseId: string «readonly»
+    +classroomId: string «readonly»
+    +timeSlot: TimeSlot «readonly»
+    +studentIds: string[] «readonly»
+  }
+  note for ExamAssignment "D-04: a split course is one ExamAssignment per classroom,<br>all with the same course and slot, each holding the students<br>seated in that room. There is no RoomAllocation."
+
+  class Schedule {
+    +daysCount: number «readonly»
+    +slotsPerDay: number «readonly»
+    +assignments: ExamAssignment[]
+    +getExamsByStudent(studentId: string) ExamAssignment[]
+    +getExamsByClassroom(classroomId: string) ExamAssignment[]
+    +getExamsByCourse(courseId: string) ExamAssignment[]
+    +getExamsByDayAndSlot(day: number, slot: number) ExamAssignment[]
+    +isRoomFree(classroomId: string, day: number, slot: number) boolean «planned D3-3»
+    +toDto() ScheduleDto
+  }
+  note for Schedule "getExamsByCourse returns every part of a split course (D-04).<br>isRoomFree is planned for D3-3 and not in the code yet."
+
+  class ScheduleResult {
+    <<interface>>
+    +success: boolean
+    +schedule: Schedule | null
+    +relaxationsApplied: RelaxationStep[]
+    +conflictReport: ConflictReport | null
+    +stats: ScheduleStatsDto
+  }
+
+  ScheduleResult "1" o-- "0..1" Schedule : schedule
+  Schedule "1" *-- "0..*" ExamAssignment : assignments
+  ExamAssignment "1" --> "1" TimeSlot : timeSlot
+  ExamAssignment ..> Course : courseId
+  ExamAssignment ..> Classroom : classroomId
+  ExamAssignment ..> Student : studentIds
+  Student "0..*" -- "0..*" Course : enrolled in (attendance list)
