@@ -207,9 +207,86 @@ describe('SR-04 - no two exams in the same slot [D3-1]', () => {
 })
 
 describe('Rule 2 - at most two exams per day (SR-01) [D3-2]', () => {
-  it.todo('accepts a second exam on the same day')
-  it.todo('rejects a third exam on the same day')
-  it.todo('keeps counters correct after an assignment is undone')
+  const validator = new ScheduleConstraintValidator()
+  const student = new Student('Std_ID_001')
+
+  it('accepts a second exam on the same day', () => {
+    const schedule = scheduleWith(exam('CourseCode_01', slot(0, 0), ['Std_ID_001']))
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(true)
+  })
+
+  it('rejects a third exam on the same day', () => {
+    const schedule = scheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_001']),
+      exam('CourseCode_02', slot(0, 2), ['Std_ID_001']),
+    )
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
+  })
+
+  it('keeps counters correct after an assignment is undone', () => {
+    const schedule = scheduleWith(exam('CourseCode_01', slot(0, 0), ['Std_ID_001']))
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(true)
+
+    schedule.assignments.push(exam('CourseCode_02', slot(0, 2), ['Std_ID_001']))
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
+
+    schedule.assignments.pop()
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(true)
+  })
+
+  it('accepts any day when the schedule is empty', () => {
+    expect(validator.checkMaxExamsPerDay(student, 0, scheduleWith())).toBe(true)
+  })
+
+  it('counts only the exams on the given day', () => {
+    const schedule = scheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_001']),
+      exam('CourseCode_02', slot(0, 2), ['Std_ID_001']),
+    )
+    expect(validator.checkMaxExamsPerDay(student, 1, schedule)).toBe(true)
+  })
+
+  it("ignores other students' exams on the same day", () => {
+    const schedule = scheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_002']),
+      exam('CourseCode_02', slot(0, 2), ['Std_ID_002', 'Std_ID_003']),
+    )
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(true)
+  })
+
+  it('counts a course split across rooms as one exam (D-04)', () => {
+    // A split course is one assignment per room in the same slot (decision D-04).
+    const schedule = scheduleWith(
+      new ExamAssignment('CourseCode_01', 'Classroom_01', slot(0, 0), ['Std_ID_001']),
+      new ExamAssignment('CourseCode_01', 'Classroom_02', slot(0, 0), ['Std_ID_001']),
+    )
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(true)
+  })
+
+  it('rejects a third exam that Rule 1 alone would allow after relaxation', () => {
+    // With 6 slots per day, slots 0, 2 and 4 are never consecutive, so only SR-01 stops it.
+    const schedule = relaxedScheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_001']),
+      exam('CourseCode_02', slot(0, 2), ['Std_ID_001']),
+    )
+    expect(validator.checkNoConsecutiveSlots(student, slot(0, 4), schedule)).toBe(true)
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
+  })
+
+  it('uses config.maxExamsPerStudentPerDay as the limit', () => {
+    const lenient = new ScheduleConstraintValidator({
+      ...DEFAULT_SCHEDULER_CONFIG,
+      maxExamsPerStudentPerDay: 3,
+    })
+    const schedule = relaxedScheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_001']),
+      exam('CourseCode_02', slot(0, 2), ['Std_ID_001']),
+    )
+    expect(lenient.checkMaxExamsPerDay(student, 0, schedule)).toBe(true)
+
+    schedule.assignments.push(exam('CourseCode_03', slot(0, 4), ['Std_ID_001']))
+    expect(lenient.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
+  })
 })
 
 describe('Rule 3 - classroom capacity and overlap (SR-03, SR-05) [D3-3]', () => {
