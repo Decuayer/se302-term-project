@@ -113,22 +113,16 @@ export class ScheduleConstraintValidator {
   /**
    * Rule 3 (SR-05): the room must not already host an exam in `slot`.
    *
-   * Each part of a course split across rooms (T-0 decision D-04) is its own assignment, so it
-   * blocks only its own room.
+   * Room occupancy is the schedule's job, so this delegates to `Schedule.isRoomFree`. Each part
+   * of a course split across rooms (T-0 decision D-04) is its own assignment, so it blocks only
+   * its own room.
    *
-   * The check is stateless: it scans `currentSchedule.assignments` on each call, so the room's
-   * (day, slot) occupancy stays correct when the engine adds and removes assignments while
-   * backtracking.
+   * The check is stateless: the schedule is read on each call, so the room's (day, slot)
+   * occupancy stays correct when the engine adds and removes assignments while backtracking.
    * @returns true when no assignment uses the room at (slot.dayIndex, slot.slotIndex)
    */
   checkRoomAvailable(room: Classroom, slot: TimeSlot, currentSchedule: Schedule): boolean {
-    for (const exam of currentSchedule.assignments) {
-      if (exam.classroomId !== room.classroomId) continue
-      if (exam.timeSlot.dayIndex === slot.dayIndex && exam.timeSlot.slotIndex === slot.slotIndex) {
-        return false
-      }
-    }
-    return true
+    return currentSchedule.isRoomFree(room.classroomId, slot.dayIndex, slot.slotIndex)
   }
 
   /**
