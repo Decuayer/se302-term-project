@@ -31,6 +31,7 @@ export function fakeGenerateCandidateSlots(
   context: CandidateContext,
 ): CandidateAssignment[] {
   const { schedule, classrooms, config } = context
+  const validator = new ScheduleConstraintValidator(config)
   const students = new Set(course.enrolledStudentIds)
   const studentExams = schedule.assignments.filter((exam) =>
     exam.studentIds.some((id) => students.has(id)),
@@ -40,15 +41,13 @@ export function fakeGenerateCandidateSlots(
   for (let day = 0; day < schedule.daysCount; day++) {
     for (let slot = 0; slot < schedule.slotsPerDay; slot++) {
       if (!studentRulesAllow(course, day, slot, studentExams, schedule, config)) continue
+      const timeSlot = new TimeSlot(day, slot, '')
       for (const room of classrooms) {
-        if (room.capacity < students.size) continue
-        const roomTaken = schedule.assignments.some(
-          (exam) =>
-            exam.classroomId === room.classroomId &&
-            exam.timeSlot.dayIndex === day &&
-            exam.timeSlot.slotIndex === slot,
-        )
-        if (!roomTaken) candidates.push({ timeSlot: new TimeSlot(day, slot, ''), classroom: room })
+        // Rule 3 uses the real checks (D3-3): SR-03 capacity and SR-05 room overlap.
+        if (!validator.checkRoomCapacity(room, students.size)) continue
+        if (validator.checkRoomAvailable(room, timeSlot, schedule)) {
+          candidates.push({ timeSlot, classroom: room })
+        }
       }
     }
   }
