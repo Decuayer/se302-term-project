@@ -1,0 +1,82 @@
+%% Hard-constraint layer (src/core/constraints; D3-1 to D3-6). «stub Dx-y» = still throws NotImplementedError.
+%% Render: npx -y @mermaid-js/mermaid-cli -i uml-constraints.mmd -o uml-constraints.png -b white
+classDiagram
+  direction TB
+
+  class ScheduleConstraintValidator {
+    #config: SchedulerConfig «readonly»
+    +checkNoConsecutiveSlots(student, slot, currentSchedule) boolean
+    +checkMaxExamsPerDay(student, day, currentSchedule) boolean
+    +checkRoomCapacity(room, studentCount) boolean «stub D3-3»
+    +checkRoomAvailable(room, slot, currentSchedule) boolean «stub D3-3»
+    +validateFullSchedule(schedule, students, classrooms) ConstraintViolation[] «stub D3-5»
+  }
+  note for ScheduleConstraintValidator "Rule 1 / SR-02 + SR-04 (D3-1) and Rule 2 / SR-01 (D3-2) are done.<br>Both are stateless: they rescan Schedule.assignments on every call,<br>so they stay correct when the engine undoes an assignment."
+
+  class candidateSlots {
+    <<module>>
+    +generateCandidateSlots(course, context) CandidateAssignment[] «stub D3-4»
+    +countCandidateSlots(course, context) number «stub D3-4»
+  }
+
+  class CandidateContext {
+    <<interface>>
+    +schedule: Schedule
+    +classrooms: Classroom[]
+    +studentsById: Map~string, Student~
+    +validator: ScheduleConstraintValidator
+    +config: SchedulerConfig
+  }
+
+  class CandidateAssignment {
+    <<interface>>
+    +timeSlot: TimeSlot
+    +classroom: Classroom
+  }
+
+  class ConstraintViolation {
+    <<interface>>
+    +rule: HardRule
+    +courseId: string
+    +studentId: string | null
+    +classroomId: string | null
+    +message: string
+  }
+
+  class HardRule {
+    <<enumeration>>
+    SR-01
+    SR-02
+    SR-03
+    SR-04
+    SR-05
+  }
+
+  class ConflictReportModule {
+    <<module ConflictReport.ts>>
+    +buildConflictReport(blockedCourses, partialSchedule, violations) ConflictReport «stub D3-6»
+    +toConflictReportDto(report) ConflictReportDto
+  }
+
+  class ConflictReport {
+    <<interface>>
+    +blockedCourseIds: string[]
+    +affectedStudentIds: string[]
+    +reasons: ConflictReason[]
+  }
+
+  class ConflictReason {
+    <<interface>>
+    +courseId: string
+    +rule: string
+    +detail: string
+  }
+
+  candidateSlots ..> CandidateContext : input
+  candidateSlots ..> CandidateAssignment : «creates»
+  CandidateContext "1" --> "1" ScheduleConstraintValidator : validator
+  ScheduleConstraintValidator ..> ConstraintViolation : «creates»
+  ConstraintViolation --> HardRule : rule
+  ConflictReportModule ..> ConstraintViolation : groups
+  ConflictReportModule ..> ConflictReport : «creates»
+  ConflictReport "1" *-- "0..*" ConflictReason : reasons

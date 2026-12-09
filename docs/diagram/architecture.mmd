@@ -1,0 +1,73 @@
+%% Architecture of Exam Scheduler, drawn from the code on main.
+%% Render: npx -y @mermaid-js/mermaid-cli -i architecture.mmd -o architecture.png -b white
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 40, "rankSpacing": 50}}}%%
+flowchart TB
+  subgraph R["Renderer process (Next.js pages router) · src/renderer"]
+    direction TB
+    Pages["Pages: home · dashboard · import · help<br/>students · courses · classrooms · daily · seat-map"]
+    Import["Import screen<br/>FileStatusCard × 4 (drop or file dialog)<br/>days × slots inputs, Generate"]
+    Store["useAppStore (Zustand)<br/>import status, last schedule,<br/>classrooms, studentIds, progress"]
+    Views["Result views<br/>Student · Course · Classroom · Daily slots<br/>(shared EmptyState before a run)"]
+    Demo["Demo Mode<br/>DemoProvider + fixtures.json<br/>development only (NODE_ENV)"]
+    Pages --> Import
+    Import --> Store
+    Store --> Views
+    Demo -. "sample timetable,<br/>never a real result (SR-08)" .-> Views
+  end
+
+  subgraph P["Preload script (isolated context) · src/main/preload.ts"]
+    Api["contextBridge.exposeInMainWorld('api', api)<br/>window.api : ElectronApi<br/>getPathForFile(file) via webUtils"]
+  end
+
+  subgraph M["Main process · src/main + src/core"]
+    direction TB
+    Handlers["IPC handlers (ipc/*.ts)<br/>sender check + argument validators<br/>results as IpcResult&lt;T&gt;"]
+    DS["DataStore<br/>in-memory input + file status"]
+    Parser["CsvParserService + validation<br/>ParseError, ImportIssueDto"]
+    WM["SchedulerWorkerManager<br/>one run at a time, cancel,<br/>60 s timeout (D-05)"]
+    Map["toSchedulerRunResponse<br/>adds classrooms + studentIds (D-07)"]
+    Export["ExportService<br/>CSV · Excel · printable HTML<br/>(stub, D2-5 / D2-6)"]
+    Menu["main.ts · menu.ts<br/>window, native menu"]
+    Handlers --> DS
+    DS --> Parser
+    Handlers -- "isReady, toWorkerPayload" --> DS
+    Handlers --> WM
+    WM -- "WorkerRunResult" --> Map
+    Handlers --> Export
+  end
+
+  subgraph W["Worker thread (worker_threads) · schedulerWorker.ts + src/core"]
+    direction TB
+    Worker["schedulerWorker<br/>buildModels(payload), isCancelRequested"]
+    Engine["ExamSchedulerEngine<br/>ConflictGraph ordering, MRV backtracking,<br/>relaxation (D-03: slots to 6, then days to 10)"]
+    subgraph HC["Hard-constraint checker · ScheduleConstraintValidator + candidateSlots"]
+      R1["Rule 1: no consecutive slots,<br/>SR-02 + SR-04 (done, D3-1)"]
+      R2["Rule 2: max 2 exams per<br/>student per day, SR-01 (done, D3-2)"]
+      R3["Rule 3: room capacity + no double<br/>booking, SR-03 + SR-05 (stub, D3-3)"]
+      Cand["candidate slots (stub, D3-4)<br/>full-schedule audit (stub, D3-5)"]
+    end
+    subgraph SH["Soft heuristics · scoring.ts"]
+      S1["Day load balancing"]
+      S2["Classroom usage minimisation"]
+    end
+    Result{"validateFullSchedule<br/>returns no violations?"}
+    Ok["Validated schedule<br/>ScheduleResult (success)"]
+    Fail["SR-08: no valid schedule<br/>ConflictReport (stub, D3-6)"]
+    Worker --> Engine
+    Engine --> HC
+    Engine --> SH
+    Engine --> Result
+    Result -- yes --> Ok
+    Result -- no / D-03 limit --> Fail
+  end
+
+  Import -- "dropped File" --> Api
+  Store -- "importFile, removeFile, getImportStatus,<br/>runScheduler, cancelScheduler, exportSchedule" --> Api
+  Api -- "ipcRenderer.invoke<br/>data:import-file · data:remove-file · data:get-status<br/>scheduler:run · scheduler:cancel · export:schedule" --> Handlers
+  Handlers -- "webContents.send<br/>scheduler:progress (throttled)" --> Api
+  Menu -- "webContents.send<br/>menu:command" --> Api
+  Api -- "onSchedulerProgress, onMenuCommand,<br/>Promise&lt;IpcResult&gt;" --> Store
+  WM -- "postMessage: run (WorkerRunPayload), cancel" --> Worker
+  Ok -- "postMessage: progress, result, error" --> WM
+  Fail --> WM
+  Map -- "SchedulerRunResponse<br/>(schedule or conflict report)" --> Handlers

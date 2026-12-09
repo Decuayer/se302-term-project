@@ -1,0 +1,65 @@
+%% Classes that run the engine in a worker thread (src/main/ipc, src/main/workers; D1-3, D1-4, D-05, D-07).
+%% Render: npx -y @mermaid-js/mermaid-cli -i uml-worker.mmd -o uml-worker.png -b white
+classDiagram
+  direction TB
+
+  class schedulerHandlers {
+    <<module>>
+    +registerSchedulerHandlers(dataStore, workerManager, onScheduleGenerated) void
+    -handleRunScheduler(dataStore, workerManager, state, event, request) Promise~IpcResult~
+    -handleCancelScheduler(workerManager) Promise~IpcResult~
+    +toFinalProgress(result) SchedulerProgress
+  }
+
+  class scheduleMapping {
+    <<module>>
+    +toSchedulerRunResponse(result: WorkerRunResult, payload: WorkerRunPayload) SchedulerRunResponse
+    +scheduleFromDto(dto: ScheduleDto) Schedule
+  }
+
+  class SchedulerWorkerManager {
+    #activeWorker: Worker | null
+    -defaultTimeoutMs = SCHEDULER_TIMEOUT_MS (60 s, D-05)
+    +run(payload: WorkerRunPayload, options) Promise~IpcResult~WorkerRunResult~~
+    +cancel() Promise~void~
+    +isRunning() boolean
+  }
+  note for SchedulerWorkerManager "One run at a time (BUSY). Ends a run with<br>CANCELLED, TIMEOUT or WORKER_CRASHED."
+
+  class schedulerWorker {
+    <<worker entry>>
+    -cancelRequested: boolean
+    +isCancelRequested() boolean
+    +buildModels(payload) students, courses, classrooms
+    +handleRunRequest(payload, post) void
+    +toRunResponse(result: ScheduleResult) WorkerRunResult
+    +toWorkerError(error) IpcError
+  }
+
+  class SchedulerRunResponse {
+    <<DTO>>
+    +success: boolean
+    +schedule: ScheduleDto | null
+    +relaxationsApplied: RelaxationStepDto[]
+    +conflictReport: ConflictReportDto | null
+    +stats: ScheduleStatsDto | null
+    +errorMessage: string | null
+    +classrooms: ClassroomDto[]
+    +studentIds: string[]
+  }
+  note for SchedulerRunResponse "D-07: classrooms and studentIds are added in the main process<br>from the worker payload by toSchedulerRunResponse, on every<br>completed run. WorkerRunResult = SchedulerRunResponse<br>without classrooms and studentIds."
+
+  class ExamSchedulerEngine {
+    see uml-engine
+  }
+
+  class DataStore {
+    see uml-parser
+  }
+
+  schedulerHandlers ..> DataStore : isReady, toWorkerPayload
+  schedulerHandlers --> SchedulerWorkerManager : run / cancel
+  schedulerHandlers ..> scheduleMapping : toSchedulerRunResponse
+  scheduleMapping ..> SchedulerRunResponse : «creates»
+  SchedulerWorkerManager "1" --> "0..1" schedulerWorker : spawns Worker thread
+  schedulerWorker ..> ExamSchedulerEngine : onProgress, isCancelled

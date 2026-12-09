@@ -1,0 +1,84 @@
+%% Scheduling engine (src/core/engine; D4-1 to D4-4) and the worker that runs it (src/main; D1-3, D1-4).
+%% Render: npx -y @mermaid-js/mermaid-cli -i uml-engine.mmd -o uml-engine.png -b white
+classDiagram
+  direction TB
+
+  class ExamSchedulerEngine {
+    #students: Student[]
+    #courses: Course[]
+    #classrooms: Classroom[]
+    #daysCount: number
+    #slotsPerDay: number
+    #validator: ScheduleConstraintValidator
+    #config: SchedulerConfig «readonly»
+    #onProgress?: SchedulerProgress callback «readonly»
+    #isCancelled: cancel check returning boolean «readonly»
+    #relaxationsApplied: RelaxationStep[]
+    #orderedCourses: Course[]
+    #studentsById: Map~string, Student~
+    #conflictClique: Course[]
+    #backtrackCount: number
+    #bestDepth: number
+    #bestAssignments: ExamAssignment[]
+    +generateSchedule() ScheduleResult
+    #backtrackSolver(courseIndex, schedule) boolean
+    #relaxConstraints() void
+    #periodCanFit() boolean
+    #reportProgress(phase, percent, message, force) void
+  }
+  note for ExamSchedulerEngine "Options: students, courses, classrooms, daysCount, slotsPerDay,<br>config?, validator?, onProgress?, isCancelled?.<br>MRV course choice + least-constraining value (scoreCandidate).<br>SR-08: validateFullSchedule must return [] before success."
+
+  class ConflictGraph {
+    #adjacency: Map~string, Map~
+    #courses: Course[] «readonly»
+    +build() void
+    +getNeighbors(courseId) string[]
+    +getSharedStudentCount(courseIdA, courseIdB) number
+    +getDegree(courseId) number
+    +getOrderedCourses() Course[]
+  }
+
+  class scoring {
+    <<module>>
+    +scoreCandidate(candidate, schedule, config) number
+    +scoreSchedule(schedule, config) number
+  }
+
+  class relaxation {
+    <<module>>
+    +nextRelaxationStep(current: PeriodSize, config) RelaxationStep | null
+  }
+
+  class SchedulerConfig {
+    <<interface defaults.ts>>
+    +daysCount = 5
+    +slotsPerDay = 4
+    +slotLabels: string[]
+    +maxExamsPerStudentPerDay = 2
+    +minSlotGapPerStudent = 2
+    +relaxation: maxSlotsPerDay 6, maxDaysCount 10
+    +allowMultiRoomCourses = true
+    +scoringWeights: dayBalance, classroomUsage
+  }
+
+  class ScheduleConstraintValidator {
+    see uml-constraints
+  }
+
+  class candidateSlots {
+    <<module>>
+    see uml-constraints
+  }
+
+  class ScheduleResult {
+    <<interface>>
+    see uml-domain
+  }
+
+  ExamSchedulerEngine ..> ConflictGraph : builds, orders courses
+  ExamSchedulerEngine "1" --> "1" ScheduleConstraintValidator : validator
+  ExamSchedulerEngine ..> candidateSlots : generateCandidateSlots
+  ExamSchedulerEngine ..> scoring : value ordering
+  ExamSchedulerEngine ..> relaxation : period growth (D-03)
+  ExamSchedulerEngine --> SchedulerConfig : config
+  ExamSchedulerEngine ..> ScheduleResult : «creates»

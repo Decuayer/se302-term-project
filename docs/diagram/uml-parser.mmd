@@ -1,0 +1,95 @@
+%% Parser, validation and DataStore (src/core/parser, src/core/store; D2-1 to D2-4).
+%% Render: npx -y @mermaid-js/mermaid-cli -i uml-parser.mmd -o uml-parser.png -b white
+classDiagram
+  direction TB
+
+  class DataStore {
+    -students: Student[]
+    -courses: Course[]
+    -classrooms: Classroom[]
+    -attendance: AttendanceMap
+    -fileStates: Map~InputCategory, ImportFileState~
+    -parser: CsvParserService
+    +importFile(category, filePath) ImportFileState
+    +removeFile(category) void
+    +getStatus() ImportStatusMap
+    +isReady() boolean
+    +linkEnrollments() void
+    +toWorkerPayload(daysCount, slotsPerDay) WorkerRunPayload
+    +getStudents() Student[]
+    +getCourses() Course[]
+    +getClassrooms() Classroom[]
+    +getAttendance() AttendanceMap
+    -parseInto(category, filePath) number
+    -clearData(category) void
+  }
+
+  class CsvParserService {
+    -warnings: ImportIssueDto[]
+    +parseStudents(filePath: string) Student[]
+    +parseCourses(filePath: string) Course[]
+    +parseClassrooms(filePath: string) Classroom[]
+    +parseAttendance(filePath: string) AttendanceMap
+    +consumeWarnings() ImportIssueDto[]
+    #readLines(filePath: string) string[]
+  }
+
+  class validation {
+    <<module>>
+    +ACCEPTED_EXTENSIONS: [".csv", ".txt"]
+    +validateFileBasics(filePath, category) ImportIssueDto[]
+    +detectCategoryMismatch(lines, expected) ImportIssueDto | null
+    +validateCrossReferences(students, courses, att) ImportIssueDto[]
+    +validateCapacityFeasibility(courses, classrooms) ImportIssueDto[]
+  }
+
+  class ParseError {
+    <<extends Error>>
+    +category: InputCategory «readonly»
+    +fileName: string «readonly»
+    +lineNumber: number | null «readonly»
+    +reason: string «readonly»
+    +toIssue() ImportIssueDto
+  }
+
+  class ImportFileState {
+    <<DTO>>
+    +category: InputCategory
+    +status: FileStatus
+    +filePath: string | null
+    +recordCount: number
+    +issues: ImportIssueDto[]
+  }
+
+  class ImportIssueDto {
+    <<DTO>>
+    +severity: "error" | "warning"
+    +fileName: string
+    +lineNumber: number | null
+    +message: string
+  }
+
+  class WorkerRunPayload {
+    <<DTO>>
+    +studentIds: string[]
+    +courses: courseId and enrolledStudentIds[]
+    +classrooms: ClassroomDto[]
+    +daysCount: number
+    +slotsPerDay: number
+  }
+
+  class AttendanceMap {
+    <<type>>
+    Map~string, string[]~
+  }
+
+  DataStore "1" *-- "1" CsvParserService : parser
+  DataStore ..> validation : uses
+  DataStore "1" *-- "4" ImportFileState : fileStates
+  DataStore ..> WorkerRunPayload : toWorkerPayload
+  DataStore ..> AttendanceMap
+  CsvParserService ..> ParseError : «throws»
+  CsvParserService ..> ImportIssueDto : warnings
+  ParseError ..> ImportIssueDto : «creates»
+  validation ..> ImportIssueDto : «creates»
+  ImportFileState "1" *-- "0..*" ImportIssueDto : issues
