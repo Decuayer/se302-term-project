@@ -350,6 +350,18 @@ describe('Rule 3 - classroom capacity and overlap (SR-03, SR-05) [D3-3]', () => 
       expect(validator.checkRoomCapacity([room40, room40], 41)).toBe(false)
     })
 
+    it('accepts an exam with no students in any room, and rejects students with no rooms', () => {
+      expect(validator.checkRoomCapacity(room30, 0)).toBe(true)
+      expect(validator.checkRoomCapacity([], 0)).toBe(true)
+      expect(validator.checkRoomCapacity([], 1)).toBe(false)
+    })
+
+    it('uses the capacity read from the input, not a fixed limit', () => {
+      const hall = new Classroom('Hall_A', 250)
+      expect(validator.checkRoomCapacity(hall, 250)).toBe(true)
+      expect(validator.checkRoomCapacity(hall, 251)).toBe(false)
+    })
+
     it('treats a one-room list like the single-room check', () => {
       expect(validator.checkRoomCapacity([room40], 40)).toBe(true)
       expect(validator.checkRoomCapacity([room40], 41)).toBe(false)
