@@ -5,7 +5,7 @@
  * Responsibility: The full set of exam assignments and the query methods that feed
  * the four result views (student, course, classroom, daily slot).
  *
- * Owner: Alp Salın (CSP Engine) - D4-2
+ * Owner: Alp Salın (CSP Engine) - D4-2; Çağrı Taşöz (isRoomFree, D3-3)
  * Consumers: Kutluay Aydın (D5-3, D5-4), Utku Durmaz (D6-1, D6-2)
  * References: uml.png (Schedule), SRS FR-10..FR-13
  */
@@ -51,6 +51,15 @@ export class Schedule {
     return this.assignments.filter(
       (exam) => exam.timeSlot.dayIndex === day && exam.timeSlot.slotIndex === slot,
     )
+  }
+
+  /**
+   * SR-05: whether a classroom is free in a given day and slot. Each part of a course split
+   * across classrooms (T-0 decision D-04) occupies only its own classroom.
+   * @returns true when no assignment uses classroomId at (day, slot)
+   */
+  isRoomFree(classroomId: string, day: number, slot: number): boolean {
+    return !this.getExamsByDayAndSlot(day, slot).some((exam) => exam.classroomId === classroomId)
   }
 
   /** Converts the schedule to a plain object that can cross the IPC boundary. */

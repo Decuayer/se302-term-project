@@ -125,3 +125,38 @@ describe('Schedule queries [D4-2]', () => {
     expect(schedule.assignments[0].studentIds).toEqual(['s1', 's2'])
   })
 })
+
+describe('Schedule.isRoomFree [D3-3]', () => {
+  it('returns false for a room that already hosts an exam in that slot', () => {
+    expect(sampleSchedule().isRoomFree('R2', 0, 2)).toBe(false)
+  })
+
+  it('returns true for the same room in another slot or on another day', () => {
+    expect(sampleSchedule().isRoomFree('R2', 0, 3)).toBe(true)
+    expect(sampleSchedule().isRoomFree('R2', 1, 2)).toBe(true)
+  })
+
+  it('returns true for another room in the same slot', () => {
+    expect(sampleSchedule().isRoomFree('R1', 0, 2)).toBe(true)
+  })
+
+  it('treats each part of a split course as occupying only its own room (D-04)', () => {
+    const schedule = sampleSchedule()
+    expect(schedule.isRoomFree('R1', 0, 0)).toBe(false)
+    expect(schedule.isRoomFree('R3', 0, 0)).toBe(false)
+    expect(schedule.isRoomFree('R2', 0, 0)).toBe(true)
+  })
+
+  it('returns true for every room in an empty schedule', () => {
+    expect(new Schedule(3, 4).isRoomFree('R1', 0, 0)).toBe(true)
+  })
+
+  it('follows assignments that are added and undone', () => {
+    const schedule = new Schedule(3, 4)
+    schedule.assignments.push(exam('C1', 'R1', 0, 1, ['s1']))
+    expect(schedule.isRoomFree('R1', 0, 1)).toBe(false)
+
+    schedule.assignments.pop()
+    expect(schedule.isRoomFree('R1', 0, 1)).toBe(true)
+  })
+})

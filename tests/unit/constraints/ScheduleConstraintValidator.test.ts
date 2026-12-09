@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SCHEDULER_CONFIG, getSlotLabel } from '../../../src/core/config/defaults'
 import { ScheduleConstraintValidator } from '../../../src/core/constraints/ScheduleConstraintValidator'
+import { Classroom } from '../../../src/core/models/Classroom'
 import { ExamAssignment } from '../../../src/core/models/ExamAssignment'
 import { Schedule } from '../../../src/core/models/Schedule'
 import { Student } from '../../../src/core/models/Student'
@@ -319,9 +320,96 @@ describe('Rule 2 - at most two exams per day (SR-01) [D3-2]', () => {
 })
 
 describe('Rule 3 - classroom capacity and overlap (SR-03, SR-05) [D3-3]', () => {
-  it.todo('accepts a course whose student count equals the room capacity')
-  it.todo('rejects a course larger than the room capacity')
-  it.todo('rejects a second exam in the same room and slot')
+  const validator = new ScheduleConstraintValidator()
+  const room40 = new Classroom('Classroom_01', 40)
+  const room30 = new Classroom('Classroom_02', 30)
+
+  function examIn(classroomId: string, courseId: string, at: TimeSlot): ExamAssignment {
+    return new ExamAssignment(courseId, classroomId, at, ['Std_ID_001'])
+  }
+
+  describe('capacity (SR-03)', () => {
+    it('accepts a course whose student count equals the room capacity', () => {
+      expect(validator.checkRoomCapacity(room40, 40)).toBe(true)
+    })
+
+    it('rejects a course larger than the room capacity', () => {
+      expect(validator.checkRoomCapacity(room40, 41)).toBe(false)
+    })
+
+    it('accepts a split course that fits the combined capacity of its rooms (D-04)', () => {
+      expect(validator.checkRoomCapacity([room40, room30], 60)).toBe(true)
+      expect(validator.checkRoomCapacity([room40, room30], 70)).toBe(true)
+    })
+
+    it('rejects a split course larger than the combined capacity of its rooms', () => {
+      expect(validator.checkRoomCapacity([room40, room30], 71)).toBe(false)
+    })
+
+    it('counts a room listed twice only once', () => {
+      expect(validator.checkRoomCapacity([room40, room40], 41)).toBe(false)
+    })
+
+    it('accepts an exam with no students in any room, and rejects students with no rooms', () => {
+      expect(validator.checkRoomCapacity(room30, 0)).toBe(true)
+      expect(validator.checkRoomCapacity([], 0)).toBe(true)
+      expect(validator.checkRoomCapacity([], 1)).toBe(false)
+    })
+
+    it('uses the capacity read from the input, not a fixed limit', () => {
+      const hall = new Classroom('Hall_A', 250)
+      expect(validator.checkRoomCapacity(hall, 250)).toBe(true)
+      expect(validator.checkRoomCapacity(hall, 251)).toBe(false)
+    })
+
+    it('treats a one-room list like the single-room check', () => {
+      expect(validator.checkRoomCapacity([room40], 40)).toBe(true)
+      expect(validator.checkRoomCapacity([room40], 41)).toBe(false)
+    })
+  })
+
+  describe('overlap (SR-05)', () => {
+    it('rejects a second exam in the same room and slot', () => {
+      const schedule = scheduleWith(examIn('Classroom_01', 'CourseCode_01', slot(0, 1)))
+      expect(validator.checkRoomAvailable(room40, slot(0, 1), schedule)).toBe(false)
+    })
+
+    it('accepts the same room in another slot or on another day', () => {
+      const schedule = scheduleWith(examIn('Classroom_01', 'CourseCode_01', slot(0, 1)))
+      expect(validator.checkRoomAvailable(room40, slot(0, 2), schedule)).toBe(true)
+      expect(validator.checkRoomAvailable(room40, slot(1, 1), schedule)).toBe(true)
+    })
+
+    it('accepts another room in the same slot', () => {
+      const schedule = scheduleWith(examIn('Classroom_01', 'CourseCode_01', slot(0, 1)))
+      expect(validator.checkRoomAvailable(room30, slot(0, 1), schedule)).toBe(true)
+    })
+
+    it('accepts any room when the schedule is empty', () => {
+      expect(validator.checkRoomAvailable(room40, slot(0, 0), scheduleWith())).toBe(true)
+    })
+
+    it('follows assignments that are added and undone while backtracking', () => {
+      const schedule = scheduleWith()
+      schedule.assignments.push(examIn('Classroom_01', 'CourseCode_01', slot(0, 1)))
+      expect(validator.checkRoomAvailable(room40, slot(0, 1), schedule)).toBe(false)
+
+      schedule.assignments.pop()
+      expect(validator.checkRoomAvailable(room40, slot(0, 1), schedule)).toBe(true)
+    })
+
+    it('blocks only the rooms used by the parts of a split course (D-04)', () => {
+      const schedule = scheduleWith(
+        examIn('Classroom_01', 'CourseCode_01', slot(0, 1)),
+        examIn('Classroom_02', 'CourseCode_01', slot(0, 1)),
+      )
+      expect(validator.checkRoomAvailable(room40, slot(0, 1), schedule)).toBe(false)
+      expect(validator.checkRoomAvailable(room30, slot(0, 1), schedule)).toBe(false)
+      expect(
+        validator.checkRoomAvailable(new Classroom('Classroom_03', 40), slot(0, 1), schedule),
+      ).toBe(true)
+    })
+  })
 })
 
 describe('generateCandidateSlots [D3-4]', () => {
