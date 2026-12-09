@@ -67,13 +67,24 @@ export class ScheduleConstraintValidator {
 
   /**
    * Rule 2 (SR-01): `student` may have at most config.maxExamsPerStudentPerDay exams on `day`.
+   * The limit is never relaxed (T-0 decision D-03). Only the day matters, so slots added by
+   * relaxation count like any other slot.
+   *
+   * The student's exams are counted as distinct courses: a course split across rooms (T-0
+   * decision D-04) is several assignments but still one exam.
+   *
+   * The check is stateless: it scans `currentSchedule.assignments` on each call, so the count
+   * stays correct when the engine adds and removes assignments while backtracking.
    * @returns true when one more exam on `day` is allowed
    */
   checkMaxExamsPerDay(student: Student, day: number, currentSchedule: Schedule): boolean {
-    // TODO [D3-2 | Çağrı Taşöz]: Count the student's exams on `day`; allow only if the count is
-    // below config.maxExamsPerStudentPerDay. Counters must stay correct after backtracking.
-    // Acceptance: a third exam on the same day is rejected.
-    throw new NotImplementedError('D3-2')
+    const coursesThatDay = new Set<string>()
+    for (const exam of currentSchedule.assignments) {
+      if (exam.timeSlot.dayIndex !== day) continue
+      if (!exam.studentIds.includes(student.studentId)) continue
+      coursesThatDay.add(exam.courseId)
+    }
+    return coursesThatDay.size < this.config.maxExamsPerStudentPerDay
   }
 
   /**
