@@ -14,7 +14,10 @@ import type {
   CandidateAssignment,
   CandidateContext,
 } from '../../src/core/constraints/candidateSlots'
-import type { ConstraintViolation } from '../../src/core/constraints/ScheduleConstraintValidator'
+import {
+  ScheduleConstraintValidator,
+  type ConstraintViolation,
+} from '../../src/core/constraints/ScheduleConstraintValidator'
 import { Classroom } from '../../src/core/models/Classroom'
 import { Course } from '../../src/core/models/Course'
 import type { Schedule } from '../../src/core/models/Schedule'
@@ -36,7 +39,7 @@ export function fakeGenerateCandidateSlots(
 
   for (let day = 0; day < schedule.daysCount; day++) {
     for (let slot = 0; slot < schedule.slotsPerDay; slot++) {
-      if (!studentRulesAllow(course, day, slot, studentExams, config)) continue
+      if (!studentRulesAllow(course, day, slot, studentExams, schedule, config)) continue
       for (const room of classrooms) {
         if (room.capacity < students.size) continue
         const roomTaken = schedule.assignments.some(
@@ -52,19 +55,24 @@ export function fakeGenerateCandidateSlots(
   return candidates
 }
 
-/** SR-01, SR-02 and SR-04 for every student of `course` placed at (day, slot). */
+/**
+ * SR-01, SR-02 and SR-04 for every student of `course` placed at (day, slot). SR-01 uses the
+ * real check (D3-2); SR-02 and SR-04 are still written inline here.
+ */
 function studentRulesAllow(
   course: Course,
   day: number,
   slot: number,
   studentExams: Schedule['assignments'],
+  schedule: Schedule,
   config: SchedulerConfig,
 ): boolean {
+  const validator = new ScheduleConstraintValidator(config)
   for (const studentId of new Set(course.enrolledStudentIds)) {
+    if (!validator.checkMaxExamsPerDay(new Student(studentId), day, schedule)) return false
     const sameDay = studentExams.filter(
       (exam) => exam.timeSlot.dayIndex === day && exam.studentIds.includes(studentId),
     )
-    if (sameDay.length >= config.maxExamsPerStudentPerDay) return false
     if (
       sameDay.some((exam) => Math.abs(exam.timeSlot.slotIndex - slot) < config.minSlotGapPerStudent)
     )
