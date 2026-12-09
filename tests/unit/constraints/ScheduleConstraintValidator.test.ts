@@ -287,6 +287,35 @@ describe('Rule 2 - at most two exams per day (SR-01) [D3-2]', () => {
     schedule.assignments.push(exam('CourseCode_03', slot(0, 4), ['Std_ID_001']))
     expect(lenient.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
   })
+
+  it('rejects one more exam when the day already holds three', () => {
+    const schedule = relaxedScheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_001']),
+      exam('CourseCode_02', slot(0, 2), ['Std_ID_001']),
+      exam('CourseCode_03', slot(0, 4), ['Std_ID_001']),
+    )
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
+  })
+
+  it('counts an exam that is already in the schedule when re-checked', () => {
+    // As with Rule 1, callers re-checking a placed exam (e.g. validateFullSchedule, D3-5) must
+    // leave it out of the schedule first; otherwise it counts towards its own limit.
+    const first = exam('CourseCode_01', slot(0, 0), ['Std_ID_001'])
+    const second = exam('CourseCode_02', slot(0, 2), ['Std_ID_001'])
+    expect(validator.checkMaxExamsPerDay(student, 0, scheduleWith(first, second))).toBe(false)
+    expect(validator.checkMaxExamsPerDay(student, 0, scheduleWith(first))).toBe(true)
+  })
+
+  it('counts only the part of a split course that the student sits in (D-04)', () => {
+    // Under D-04 each part holds only the students seated in its room.
+    const schedule = scheduleWith(
+      exam('CourseCode_01', slot(0, 0), ['Std_ID_001']),
+      new ExamAssignment('CourseCode_02', 'Classroom_01', slot(0, 2), ['Std_ID_001']),
+      new ExamAssignment('CourseCode_02', 'Classroom_02', slot(0, 2), ['Std_ID_002']),
+    )
+    expect(validator.checkMaxExamsPerDay(student, 0, schedule)).toBe(false)
+    expect(validator.checkMaxExamsPerDay(new Student('Std_ID_002'), 0, schedule)).toBe(true)
+  })
 })
 
 describe('Rule 3 - classroom capacity and overlap (SR-03, SR-05) [D3-3]', () => {
