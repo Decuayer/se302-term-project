@@ -12,11 +12,11 @@ A Windows desktop application for Student Affairs. It imports students, courses,
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                                                                 |
 | Merged, partly complete | D4-2 Engine (needs D3-4 – D3-6 and room splitting, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
-| Not started / on hold   | D1-6 (in progress) · D2-5, D2-6 · D3-4 – D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                                                                                                      |
+| Not started / on hold   | D1-6 (release pipeline ready; the clean-machine test waits for D3-4 and D3-5) · D2-5, D2-6 · D3-4 – D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                                           |
 
 "Done" follows the TPS spreadsheet and the reviews in #32. Some done tasks have follow-up issues: the Windows check of the menu (#27) and responsiveness with the real engine (#26), both deferred to D1-6; `;`- and space-separated attendance lists (#51); and the D-02 labels of unused slots (#52).
 
-**Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions (T-0)](docs/md/decisions.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
+**Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions](docs/md/decisions.md) · [release test plan](docs/release-test-plan.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
 
 ---
 
@@ -95,12 +95,13 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 
 ```
 .
-├── .github/                  workflows/ci.yml (lint, format, typecheck, test, build) · workflows/windows-package.yml (installer, portable .exe, smoke test) · workflows/release.yml (Windows installer on v* tags) · PR template · CODEOWNERS
+├── .github/                  workflows/ci.yml (lint, format, typecheck, test, build) · workflows/windows-package.yml (installer, portable .exe, smoke test) · workflows/release.yml (GitHub Release on v* tags) · PR template · CODEOWNERS
 ├── data/                     Instructor sample input files (also used as test fixtures)
 ├── docs/                     SRS (PDF) · diagram/ (architecture.png, uml.png) · md/ (description.md, decisions.md, links.md)
 ├── resources/                App icon: icon.svg (source), icon.ico and icon.icns (rendered from it)
+├── CHANGELOG.md              Changes per version; the source of the release notes
 ├── wiki/                     Source of the GitHub Wiki / Pages content (D6-5)
-├── scripts/                  generateDataset.ts, benchmark.ts (D4-6)
+├── scripts/                  generateDataset.ts, benchmark.ts (D4-6), releaseNotes.mjs (D1-6)
 ├── src/
 │   ├── shared/               ipcTypes.ts (IPC contract), errors.ts
 │   ├── main/                 Electron main process
@@ -181,7 +182,7 @@ npm run dev          # Next.js dev server + Electron with hot reload
 
 ### Building the Windows package
 
-`npm run build:win64` writes both files to `dist/`; run it on Windows. The **Windows package** workflow does the same on every pull request and every push to `main`. It also installs the app silently, checks the installed app (window title, menu, About version, secure bridge, import of the four sample files, a scheduling run) and uninstalls it. The packaging settings are in `electron-builder.yml`; the version comes from `package.json`.
+`npm run build:win64` writes both files to `dist/`; run it on Windows. The **Windows package** workflow does the same on every pull request and every push to `main`. It also installs the app silently, checks the installed app (window title, menu, About version, secure bridge, import of the four sample files, a scheduling run) and uninstalls it. The packaging settings are in `electron-builder.yml`; the version comes from `package.json`, and in a release from the tag.
 
 Before opening a pull request, run: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build:nopack`.
 
@@ -222,7 +223,7 @@ Samples are in `data/` (250 students, 20 courses, 10 classrooms of 40 seats).
    Never push to `main`, and never use `--force`, `git reset --hard` or `git rebase`.
 5. Open a pull request from your branch into `main` with the task ID in the title, e.g. `[D2-1] Students and courses parser`. Fill in every section of the [pull request template](.github/pull_request_template.md) (task ID and Trello link, summary, changes, how to test, screenshots for UI tasks, checklist). CI must pass.
 6. The project manager (Demir Cücü) is requested as reviewer automatically ([CODEOWNERS](.github/CODEOWNERS)), reviews the pull request and merges it with **Create a merge commit**. Squash and rebase merges are not used, so the original commit hashes, and the commit links in the TPS spreadsheet, stay valid. Move the Trello card to **Done** and copy the commit URL into the TPS spreadsheet.
-7. For a release, the project manager tags `vX.Y.Z` on `main` to trigger the Windows release build.
+7. For a release, the project manager adds a section for the version to [CHANGELOG.md](CHANGELOG.md), merges it and tags `vX.Y.Z` on `main`. The Release workflow builds and smoke-tests the Windows package with that version and publishes it with the changelog section as release notes. A tag with a hyphen, such as `v1.0.0-rc.1`, becomes a pre-release.
 
 To bring the latest `main` into your branch while working, run `git pull origin main` on your branch. If a merge conflict appears, ask the project manager before resolving it.
 

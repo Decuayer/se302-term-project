@@ -11,6 +11,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, without the leading "v". Empty keeps package.json's version.
+        type: string
+        default: ''
   workflow_call:
     inputs:
       version:

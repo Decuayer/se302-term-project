@@ -29,5 +29,5 @@ nsis:
   shortcutName: Exam Scheduler
 portable:
   artifactName: Exam-Scheduler-${version}-portable.${ext}
-# TODO [D1-6 | Demir Cücü]: Configure GitHub Releases publishing once the release workflow is validated.
+# electron-builder doesn't publish: release.yml creates the GitHub Release after the smoke test.
 publish: null

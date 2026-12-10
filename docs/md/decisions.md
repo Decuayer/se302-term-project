@@ -11,6 +11,7 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 | D-05 | Scheduler timeout         | 07.12.2026 | Demir Cücü (project manager)   |
 | D-06 | Confirmation of SR-04, SR-05 and SR-08 | 07.12.2026 | Demir Cücü (project manager) |
 | D-07 | Schedule result carries classrooms and student IDs | 07.12.2026 | Demir Cücü (project manager, IPC contract owner) |
+| D-08 | Product name and app icon | 11.12.2026 | Demir Cücü (project manager) |
 
 ---
 
@@ -130,3 +131,17 @@ The fields are also present when a run ends without a schedule (SR-08 report). T
 **Implementation.** Issue #13, PR #36. The fields are documented in `src/shared/ipcTypes.ts` and filled by `toSchedulerRunResponse` in `src/main/ipc/scheduleMapping.ts`.
 
 **Date and decider.** 07.12.2026, Demir Cücü (project manager and IPC contract owner).
+
+---
+
+## D-08: Product name and app icon
+
+**Decision.** The product is called **Exam Scheduler** everywhere: installer, shortcuts, window titles, About dialog and interface. The app icon is the **calendar symbol of the sidebar** on the app's navy. The university logo is not used as the app icon.
+
+**Rationale.** The package and the documents said "Exam Scheduler", but the interface said "Exam Studio", so users saw two names. The university logo is the only logo in the sidebar and belongs to the university.
+
+**Affected tasks.** D1-5 (installer), D5-1 and D6-2 (interface texts), D6-5 (project page).
+
+**Implementation.** PR #61: `electron-builder.yml`, `resources/icon.svg` and the page titles in `src/renderer`.
+
+**Date and decider.** 11.12.2026, Demir Cücü (project manager).
