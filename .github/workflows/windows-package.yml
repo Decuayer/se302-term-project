@@ -1,0 +1,99 @@
+# Builds the Windows installer and the portable executable, installs the app silently, runs
+# the packaging smoke test against the installed app and uninstalls it again (NFR-01, NFR-06).
+# Not a required check. release.yml calls this workflow, so a release is built and tested the
+# same way.
+# Owner: Demir Cücü - D1-5
+name: Windows package
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build, without the leading "v". Empty keeps package.json's version.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Set the release version
+        if: inputs.version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$env:VERSION" --no-git-tag-version --allow-same-version
+      - run: npm run build:win64
+
+      - name: List the artifacts
+        run: |
+          $files = @(Get-ChildItem dist/*.exe)
+          if ($files.Count -ne 2) { throw "Expected the installer and the portable executable, found: $($files.Name)" }
+          '| File | Size (MB) | SHA-256 |', '| --- | --- | --- |' >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in $files) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            $line = "| $($file.Name) | $([math]::Round($file.Length / 1MB, 1)) | ``$hash`` |"
+            $line >> $env:GITHUB_STEP_SUMMARY
+            Write-Output $line
+          }
+
+      - name: Install silently
+        run: |
+          $setup = Get-Item dist/Exam-Scheduler-Setup-*.exe
+          $process = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "The installer exited with $($process.ExitCode)" }
+
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+            Where-Object DisplayName -like 'Exam Scheduler*'
+          if (-not $entry) { throw 'The app is not in the list of installed apps' }
+          $entry | Format-List DisplayName, DisplayVersion, Publisher, QuietUninstallString
+
+          $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Exam Scheduler.lnk"
+          if (-not (Test-Path $shortcut)) { throw 'The Start menu shortcut is missing' }
+          $exe = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+          if (-not (Test-Path $exe)) { throw "The shortcut points to a missing file: $exe" }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, ProductVersion, FileDescription, LegalCopyright
+          "PACKAGED_APP_EXE=$exe" >> $env:GITHUB_ENV
+
+      - name: Smoke test of the installed app
+        run: npm run test:packaging
+
+      - name: Uninstall silently
+        run: |
+          $uninstaller = Join-Path (Split-Path $env:PACKAGED_APP_EXE) 'Uninstall Exam Scheduler.exe'
+          Start-Process $uninstaller -ArgumentList '/S' -Wait
+          # The uninstaller continues in a copy of itself, so wait until the files are gone.
+          $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Exam Scheduler.lnk"
+          foreach ($attempt in 1..30) {
+            if (-not (Test-Path $env:PACKAGED_APP_EXE) -and -not (Test-Path $shortcut)) { exit 0 }
+            Start-Sleep -Seconds 1
+          }
+          throw 'The app is still installed 30 seconds after uninstalling'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-package
+          path: dist/*.exe
+          if-no-files-found: error
+      - name: Keep the smoke test results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-results
+          path: test-results/packaging
+          if-no-files-found: ignore
