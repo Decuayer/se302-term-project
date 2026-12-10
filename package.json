@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:packaging": "playwright test --config playwright.packaging.config.ts",
     "dataset:generate": "node scripts/generateDataset.ts",
     "benchmark": "node scripts/benchmark.ts",
     "postinstall": "electron-builder install-app-deps"

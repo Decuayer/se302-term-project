@@ -19,7 +19,7 @@ export default function HelpPage() {
   return (
     <>
       <Head>
-        <title>{`${text.help} - Exam Studio`}</title>
+        <title>{`${text.help} - Exam Scheduler`}</title>
       </Head>
       <PageHeader title={text.help} subtitle={text.helpSubtitle} />
       <div className="exam-guide exam-glass">

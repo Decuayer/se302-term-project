@@ -17,7 +17,7 @@ export default function ImportPage() {
   return (
     <>
       <Head>
-        <title>{`${text.importData} - Exam Studio`}</title>
+        <title>{`${text.importData} - Exam Scheduler`}</title>
       </Head>
       <PageHeader title={text.importData} subtitle={text.importSubtitle} />
       <DemoModeControl />
