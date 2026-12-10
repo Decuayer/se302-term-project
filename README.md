@@ -4,15 +4,15 @@ Automated University Examination Scheduling System — **SE302 Software Engineer
 
 A Windows desktop application for Student Affairs. It imports students, courses, classrooms and attendance lists from files, generates an exam timetable that satisfies the mandatory rules, and presents it per student, per course, per classroom and per day/slot.
 
-> **Status (09.12.2026, after PR #54):** the desktop shell, the secure IPC layer, the worker thread, the four input parsers with validation and the import store (D2-1 to D2-4), the D4 scheduling engine (conflict graph, backtracking search, relaxation and soft scoring) and the result views are merged. Importing the four files works in the app. **A real scheduling run does not finish yet:** it stops with a clear "not available yet (task D3-4)" message because the constraint checks D3-2 to D3-6 are still missing. It never shows an unvalidated timetable (SR-08). Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
+> **Status (11.12.2026):** the desktop shell, the secure IPC layer, the worker thread, the four input parsers with validation and the import store (D2-1 to D2-4), the D4 scheduling engine (conflict graph, backtracking search, relaxation and soft scoring) and the result views are merged. Importing the four files works in the app. **A real scheduling run does not finish yet:** it stops with a clear "not available yet (task D3-4)" message because candidate generation (D3-4), the full-schedule validation (D3-5) and the conflict report (D3-6) are still missing. It never shows an unvalidated timetable (SR-08). Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
 
 ### Task status
 
 | State                   | Tasks                                                                                                                                                                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Done                    | D1-1, D1-2, D1-3, D1-4 · D2-1, D2-2, D2-3, D2-4 · D3-1 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                                                                                   |
-| Merged, partly complete | D4-2 Engine (needs D3-2 – D3-6 and room splitting, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
-| Not started / on hold   | D1-5, D1-6 (on hold) · D2-5, D2-6 · D3-2 – D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                                                                                                    |
+| Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                                                                 |
+| Merged, partly complete | D4-2 Engine (needs D3-4 – D3-6 and room splitting, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
+| Not started / on hold   | D1-6 (in progress) · D2-5, D2-6 · D3-4 – D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                                                                                                      |
 
 "Done" follows the TPS spreadsheet and the reviews in #32. Some done tasks have follow-up issues: the Windows check of the menu (#27) and responsiveness with the real engine (#26), both deferred to D1-6; `;`- and space-separated attendance lists (#51); and the D-02 labels of unused slots (#52).
 
@@ -95,10 +95,10 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 
 ```
 .
-├── .github/                  workflows/ci.yml (lint, format, typecheck, test, build) · workflows/release.yml (Windows installer on v* tags) · PR template · CODEOWNERS
+├── .github/                  workflows/ci.yml (lint, format, typecheck, test, build) · workflows/windows-package.yml (installer, portable .exe, smoke test) · workflows/release.yml (Windows installer on v* tags) · PR template · CODEOWNERS
 ├── data/                     Instructor sample input files (also used as test fixtures)
 ├── docs/                     SRS (PDF) · diagram/ (architecture.png, uml.png) · md/ (description.md, decisions.md, links.md)
-├── resources/                App icons for electron-builder (placeholders, replace in D1-5)
+├── resources/                App icon: icon.svg (source), icon.ico and icon.icns (rendered from it)
 ├── wiki/                     Source of the GitHub Wiki / Pages content (D6-5)
 ├── scripts/                  generateDataset.ts, benchmark.ts (D4-6)
 ├── src/
@@ -130,11 +130,27 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 ├── tests/
 │   ├── unit/                 Vitest suites per module (it.todo for unfinished tasks)
 │   ├── e2e/                  Playwright: Electron smoke test, demo navigation; import/run scenarios skipped until D2-4/D4-2
+│   ├── packaging/            Smoke test of the installed Windows app (D1-5), not part of the E2E suite
 │   ├── fixtures/             Worker fixtures for the worker-manager tests
 │   └── helpers/              Sample-data helpers
-├── electron-builder.yml  nextron.config.ts  vitest.config.ts  playwright.config.ts
+├── electron-builder.yml  nextron.config.ts  vitest.config.ts  playwright.config.ts  playwright.packaging.config.ts
 └── package.json  tsconfig.json  eslint.config.mjs
 ```
+
+---
+
+## Install on Windows
+
+Two files are built for 64-bit Windows 10 and 11. Neither needs Node.js, a database or administrator rights.
+
+| File                                    | Use                                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| `Exam-Scheduler-Setup-<version>.exe`    | One-click installer for the current user, with Start menu and desktop shortcuts |
+| `Exam-Scheduler-<version>-portable.exe` | Runs without installing                                                         |
+
+- **Where to get them:** the [Releases](https://github.com/Decuayer/se302-term-project/releases) page once a release is published. Until then, open the latest run of the [Windows package](https://github.com/Decuayer/se302-term-project/actions/workflows/windows-package.yml) workflow and download the `windows-package` artifact (GitHub sign-in required).
+- **SmartScreen:** the files are not code-signed, so Windows may show "Windows protected your PC". Choose **More info** > **Run anyway**.
+- **Uninstall:** Windows Settings > Apps > Exam Scheduler.
 
 ---
 
@@ -160,7 +176,12 @@ npm run dev          # Next.js dev server + Electron with hot reload
 | `npm run format` / `npm run format:check`        | Prettier (write / check only)                                                                  |
 | `npm test` / `npm run test:watch`                | Vitest unit tests (once / watch mode)                                                          |
 | `npm run test:e2e`                               | Playwright E2E tests (run `npm run build:nopack` first; set `DEMO_BASE_URL` for the demo test) |
+| `npm run test:packaging`                         | Smoke test of the installed app (set `PACKAGED_APP_EXE` to its executable)                     |
 | `npm run dataset:generate` / `npm run benchmark` | Stress-test tooling (D4-6)                                                                     |
+
+### Building the Windows package
+
+`npm run build:win64` writes both files to `dist/`; run it on Windows. The **Windows package** workflow does the same on every pull request and every push to `main`. It also installs the app silently, checks the installed app (window title, menu, About version, secure bridge, import of the four sample files, a scheduling run) and uninstalls it. The packaging settings are in `electron-builder.yml`; the version comes from `package.json`.
 
 Before opening a pull request, run: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build:nopack`.
 
