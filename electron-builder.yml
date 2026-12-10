@@ -17,16 +17,17 @@ win:
       arch: [x64]
     - target: portable
       arch: [x64]
+  # Rendered from resources/icon.svg (16-256 px).
   icon: resources/icon.ico
 nsis:
+  # No spaces in the file names: GitHub Releases would replace them with dots.
+  artifactName: Exam-Scheduler-Setup-${version}.${ext}
   oneClick: true
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Exam Scheduler
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
-# TODO [D1-5 | Demir Cücü]: Replace the placeholder icons in resources/ with the project icon and
-# verify `npm run build:win64` produces both the installer and the portable executable.
+  artifactName: Exam-Scheduler-${version}-portable.${ext}
 # TODO [D1-6 | Demir Cücü]: Configure GitHub Releases publishing once the release workflow is validated.
 publish: null
