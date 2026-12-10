@@ -52,10 +52,10 @@ export function Sidebar() {
 
   return (
     <aside className="exam-sidebar">
-      <Link href="/home" className="exam-brand" aria-label={`Exam Studio · ${text.home}`}>
+      <Link href="/home" className="exam-brand" aria-label={`Exam Scheduler · ${text.home}`}>
         <Image src="/brand/ieu-logo-tr-2.png" alt={text.university} width={68} height={48} />
         <span>
-          Exam <strong>Studio</strong>
+          Exam <strong>Scheduler</strong>
         </span>
       </Link>
       <nav className="exam-navigation" aria-label={text.navigation}>

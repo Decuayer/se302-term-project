@@ -18,7 +18,7 @@ export default function DailyPage() {
   return (
     <>
       <Head>
-        <title>{`${text.dailySchedule} - Exam Studio`}</title>
+        <title>{`${text.dailySchedule} - Exam Scheduler`}</title>
       </Head>
       <PageHeader title={text.dailySchedule} subtitle={text.dailySubtitle} />
       <DailyScheduleView />

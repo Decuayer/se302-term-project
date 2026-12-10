@@ -92,7 +92,7 @@ export default function CoursesPage() {
   return (
     <>
       <Head>
-        <title>{`${text.courseSchedule} - Exam Studio`}</title>
+        <title>{`${text.courseSchedule} - Exam Scheduler`}</title>
       </Head>
       <PageHeader title={text.courseSchedule} subtitle={text.courseSubtitle} />
       {!schedule ? (

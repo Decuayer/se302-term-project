@@ -12,7 +12,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 test.describe('Exam Scheduler', () => {
-  test('opens Exam Studio and retains access to the dashboard during setup', async () => {
+  test('opens Exam Scheduler and retains access to the dashboard during setup', async () => {
     const app = await electron.launch({
       args: [PROJECT_ROOT, `--user-data-dir=${test.info().outputPath('electron-profile')}`],
       env: { ...process.env, NODE_ENV: 'production' },
@@ -22,7 +22,7 @@ test.describe('Exam Scheduler', () => {
       const pageErrors: string[] = []
       window.on('pageerror', (error) => pageErrors.push(error.message))
       const sidebar = window.locator('.exam-sidebar')
-      await expect(window.getByRole('heading', { name: 'Exam Studio' })).toBeVisible()
+      await expect(window.getByRole('heading', { name: 'Exam Scheduler' })).toBeVisible()
       await expect(sidebar).toHaveCSS('width', '260px')
       await sidebar.locator('label').filter({ hasText: /^EN$/ }).click()
       await expect(window.locator('html')).toHaveAttribute('lang', 'en')

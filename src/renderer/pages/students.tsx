@@ -17,7 +17,7 @@ export default function StudentsPage() {
   return (
     <>
       <Head>
-        <title>{`${text.studentSchedule} - Exam Studio`}</title>
+        <title>{`${text.studentSchedule} - Exam Scheduler`}</title>
       </Head>
       <StudentScheduleView />
     </>

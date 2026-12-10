@@ -36,7 +36,7 @@ export default function ClassroomsPage() {
   return (
     <>
       <Head>
-        <title>{`${copy.title} - Exam Studio`}</title>
+        <title>{`${copy.title} - Exam Scheduler`}</title>
       </Head>
       <PageHeader title={copy.title} subtitle={copy.subtitle} />
       {!schedule ? (

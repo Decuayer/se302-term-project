@@ -67,7 +67,7 @@ export default function SeatMapPage() {
   return (
     <div className={styles.page}>
       <Head>
-        <title>{`${text.title} - Exam Studio`}</title>
+        <title>{`${text.title} - Exam Scheduler`}</title>
       </Head>
       <div className={styles.header}>
         <PageHeader title={text.title} subtitle={text.subtitle} />

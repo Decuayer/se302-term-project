@@ -2,7 +2,7 @@
  * @file home.tsx
  * @module renderer/pages
  *
- * Responsibility: Exam Studio welcome screen and guided import setup.
+ * Responsibility: Exam Scheduler welcome screen and guided import setup.
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
  */
 import Head from 'next/head'
@@ -31,14 +31,14 @@ export default function HomePage() {
   return (
     <div className="exam-home">
       <Head>
-        <title>{`${step === null ? text.home : text.setup} - Exam Studio`}</title>
+        <title>{`${step === null ? text.home : text.setup} - Exam Scheduler`}</title>
       </Head>
       {step === null ? (
         <section className="exam-welcome exam-glass" aria-labelledby="exam-welcome-title">
           <div className="exam-welcome-copy">
             <p className="exam-muted">{text.university}</p>
             <h1 id="exam-welcome-title" tabIndex={-1}>
-              Exam <span>Studio</span>
+              Exam <span>Scheduler</span>
             </h1>
             <p className="exam-welcome-description">{text.welcome}</p>
             <div className="exam-welcome-actions">

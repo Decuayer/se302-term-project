@@ -36,7 +36,7 @@ export default function DashboardPage() {
   return (
     <div className="exam-dashboard">
       <Head>
-        <title>{`${text.dashboard} - Exam Studio`}</title>
+        <title>{`${text.dashboard} - Exam Scheduler`}</title>
       </Head>
       <PageHeader title={text.dashboard} subtitle={text.dashboardSubtitle} />
 
