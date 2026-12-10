@@ -289,3 +289,9 @@ Unimplemented functions throw `NotImplementedError('<task-id>')`. Unit tests are
 | M1        | Requirements document                                    | 15.11.2026 |
 | M2        | Design document                                          | 06.12.2026 |
 | M3        | Setup file, source ZIP, GitHub Wiki/Release, in-app help | 20.12.2026 |
+
+---
+
+## Image credits
+
+The Izmir University of Economics logo is the property of the university and is used only for this course project.
