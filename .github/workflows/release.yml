@@ -1,5 +1,7 @@
-# Windows release: builds the NSIS installer and portable executable when a v* tag is pushed
-# and attaches them to the GitHub Release.
+# Windows release, started by pushing a v* tag on main: takes the release notes from
+# CHANGELOG.md, builds and smoke-tests the Windows package (windows-package.yml) and publishes
+# a GitHub Release with both .exe files. Nothing is published if any step fails.
+# A tag with a hyphen, such as v1.0.0-rc.1, becomes a pre-release.
 # Owner: Demir Cücü - D1-5, D1-6
 name: Release
 
@@ -8,23 +10,52 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  notes:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.notes.outputs.version }}
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - id: notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node scripts/releaseNotes.mjs "$version" > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build:win64
-      - uses: softprops/action-gh-release@v3
+          name: release-notes
+          path: release-notes.md
+
+  # The tag sets the version of the app, so the file names, the About dialog and the release
+  # always match. package.json is not changed in the repository.
+  package:
+    needs: notes
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      version: ${{ needs.notes.outputs.version }}
+
+  publish:
+    needs: [notes, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
         with:
-          files: |
-            dist/*.exe
-      # TODO [D1-6 | Demir Cücü]: Add release notes and verify the installer on a clean Windows VM
-      # (NFR-06) before publishing the final v1.0.0 release.
+          name: release-notes
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-package
+          path: package
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.notes.outputs.version }}
+        run: |
+          flags=(--verify-tag --title "Exam Scheduler $VERSION" --notes-file release-notes.md)
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" package/*.exe "${flags[@]}"
