@@ -16,11 +16,11 @@
  * References: uml.png (ScheduleConstraintValidator), architecture.png (Hard Constraint Checker),
  *             docs/md/description.md, SRS SR-01..SR-05, Sec. 7
  */
-import { NotImplementedError } from '../../shared/errors'
 import { DEFAULT_SCHEDULER_CONFIG, type SchedulerConfig } from '../config/defaults'
-import type { Classroom } from '../models/Classroom'
-import type { Schedule } from '../models/Schedule'
-import type { Student } from '../models/Student'
+import { Classroom } from '../models/Classroom'
+import type { ExamAssignment } from '../models/ExamAssignment'
+import { Schedule } from '../models/Schedule'
+import { Student } from '../models/Student'
 import type { TimeSlot } from '../models/TimeSlot'
 
 export type HardRule = 'SR-01' | 'SR-02' | 'SR-03' | 'SR-04' | 'SR-05'
@@ -126,9 +126,20 @@ export class ScheduleConstraintValidator {
   }
 
   /**
-   * Audits a complete schedule against every hard rule.
-   * @param students all students, used to look up each student's exams
-   * @param classrooms all rooms, used for capacity checks
+   * Audits a complete schedule against every hard rule (SR-01..SR-05). The engine calls it before
+   * it returns a schedule as a success (SR-08).
+   *
+   * Every exam is re-checked with the same checks the candidate generator uses, so the audit and
+   * the generator can never disagree. A course is re-checked against the schedule without **all**
+   * of its parts: otherwise an exam would clash with itself, and the parts of a course split across
+   * rooms (T-0 decision D-04) would count against each other. For SR-05 only the part itself is
+   * left out, so two parts of one course in the same room are still a double booking.
+   *
+   * Violations are reported per course: a clash between two courses gives one violation for
+   * each of them. The order follows the schedule, and the schedule is not changed.
+   * @param students all students; a student who is not listed is still checked by ID
+   * @param classrooms all rooms, used for capacity checks; a room that is not listed has no
+   *                   known capacity and is reported under SR-03
    * @returns every violation found; an empty array means the schedule is valid
    */
   validateFullSchedule(
@@ -136,8 +147,134 @@ export class ScheduleConstraintValidator {
     students: Student[],
     classrooms: Classroom[],
   ): ConstraintViolation[] {
-    // TODO [D3-5 | Çağrı Taşöz]: Scan every student and room and report each SR-01..SR-05
-    // violation. Used by unit tests and by the engine before returning success (SR-08).
-    throw new NotImplementedError('D3-5')
+    const violations: ConstraintViolation[] = []
+    const reported = new Set<string>()
+    const report = (violation: ConstraintViolation) => {
+      const key = [violation.rule, violation.courseId, violation.studentId, violation.classroomId]
+      if (reported.has(key.join('|'))) return
+      reported.add(key.join('|'))
+      violations.push(violation)
+    }
+    const studentsById = new Map(students.map((student) => [student.studentId, student]))
+    const roomsById = new Map(classrooms.map((room) => [room.classroomId, room]))
+    const { assignments } = schedule
+    const scheduleOf = (exams: ExamAssignment[]) =>
+      new Schedule(schedule.daysCount, schedule.slotsPerDay, exams)
+
+    for (const courseId of new Set(assignments.map((exam) => exam.courseId))) {
+      const others = scheduleOf(assignments.filter((exam) => exam.courseId !== courseId))
+      for (const part of assignments.filter((exam) => exam.courseId === courseId)) {
+        this.auditRoom(
+          part,
+          roomsById,
+          scheduleOf(assignments.filter((exam) => exam !== part)),
+          report,
+        )
+        for (const studentId of new Set(part.studentIds)) {
+          const student = studentsById.get(studentId) ?? new Student(studentId)
+          this.auditStudent(student, part, others, report)
+        }
+      }
+    }
+    return violations
   }
+
+  /** SR-03 and SR-05 for one part of a course; `others` holds every other assignment. */
+  private auditRoom(
+    part: ExamAssignment,
+    roomsById: Map<string, Classroom>,
+    others: Schedule,
+    report: (violation: ConstraintViolation) => void,
+  ): void {
+    const { courseId, classroomId, timeSlot } = part
+    const room = roomsById.get(classroomId)
+    const seated = part.studentIds.length
+    const violation = (rule: HardRule, message: string) =>
+      report({ rule, courseId, studentId: null, classroomId, message })
+
+    // SR-03: each part must fit its own room (D-04).
+    if (!room) {
+      violation('SR-03', `${courseId} uses ${classroomId}, which is not in the classroom list.`)
+    } else if (!this.checkRoomCapacity(room, seated)) {
+      violation(
+        'SR-03',
+        `${courseId} seats ${seated} students in ${classroomId}, which holds ${room.capacity}.`,
+      )
+    }
+
+    // SR-05: only the room ID matters here.
+    if (!this.checkRoomAvailable(room ?? new Classroom(classroomId, 0), timeSlot, others)) {
+      const sharing = others
+        .getExamsByDayAndSlot(timeSlot.dayIndex, timeSlot.slotIndex)
+        .filter((exam) => exam.classroomId === classroomId)
+        .map((exam) => exam.courseId)
+      violation(
+        'SR-05',
+        `${classroomId} hosts ${courseId} and ${list(sharing)} at ${placeOf(timeSlot)}.`,
+      )
+    }
+  }
+
+  /** SR-01, SR-02 and SR-04 for one student of one part; `others` holds the other courses. */
+  private auditStudent(
+    student: Student,
+    part: ExamAssignment,
+    others: Schedule,
+    report: (violation: ConstraintViolation) => void,
+  ): void {
+    const { courseId, timeSlot } = part
+    const { studentId } = student
+    const violation = (rule: HardRule, message: string) =>
+      report({ rule, courseId, studentId, classroomId: null, message })
+    const sameDay = others.assignments.filter(
+      (exam) => exam.timeSlot.dayIndex === timeSlot.dayIndex && exam.studentIds.includes(studentId),
+    )
+
+    // SR-01
+    if (!this.checkMaxExamsPerDay(student, timeSlot.dayIndex, others)) {
+      const courses = [courseId, ...new Set(sameDay.map((exam) => exam.courseId))]
+      violation(
+        'SR-01',
+        `${studentId} has ${courses.length} exams on day ${timeSlot.dayIndex + 1} ` +
+          `(${list(courses)}); at most ${this.config.maxExamsPerStudentPerDay} are allowed.`,
+      )
+    }
+
+    // SR-04 (same slot) and SR-02 (too close on the same day)
+    if (!this.checkNoConsecutiveSlots(student, timeSlot, others)) {
+      const gapTo = (exam: ExamAssignment) => Math.abs(exam.timeSlot.slotIndex - timeSlot.slotIndex)
+      const clashing = (inSameSlot: boolean) => [
+        ...new Set(
+          sameDay
+            .filter((exam) => gapTo(exam) < this.config.minSlotGapPerStudent)
+            .filter((exam) => (gapTo(exam) === 0) === inSameSlot)
+            .map((exam) => exam.courseId),
+        ),
+      ]
+      const sameSlot = clashing(true)
+      const nextTo = clashing(false)
+      if (sameSlot.length > 0) {
+        violation(
+          'SR-04',
+          `${studentId} has ${courseId} and ${list(sameSlot)} in the same slot ` +
+            `(${placeOf(timeSlot)}).`,
+        )
+      }
+      if (nextTo.length > 0) {
+        violation(
+          'SR-02',
+          `${studentId} has ${courseId} at ${placeOf(timeSlot)} too close to ${list(nextTo)}.`,
+        )
+      }
+    }
+  }
+}
+
+/** "day 2, slot 3": 1-based, for messages. */
+function placeOf(slot: TimeSlot): string {
+  return `day ${slot.dayIndex + 1}, slot ${slot.slotIndex + 1}`
+}
+
+function list(items: string[]): string {
+  return items.join(', ')
 }
