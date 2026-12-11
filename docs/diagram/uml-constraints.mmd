@@ -10,9 +10,9 @@ classDiagram
     +checkRoomCapacity(room, studentCount) boolean
     +checkRoomCapacity(rooms: Classroom[], studentCount) boolean
     +checkRoomAvailable(room, slot, currentSchedule) boolean
-    +validateFullSchedule(schedule, students, classrooms) ConstraintViolation[] «stub D3-5»
+    +validateFullSchedule(schedule, students, classrooms) ConstraintViolation[]
   }
-  note for ScheduleConstraintValidator "Rule 1 / SR-02 + SR-04 (D3-1), Rule 2 / SR-01 (D3-2) and Rule 3 / SR-03 + SR-05 (D3-3) are done.<br>All are stateless: they rescan Schedule.assignments on every call,<br>so they stay correct when the engine undoes an assignment.<br>checkRoomCapacity(rooms[], n) checks the combined capacity of a split course (D-04);<br>checkRoomAvailable delegates to Schedule.isRoomFree."
+  note for ScheduleConstraintValidator "Rule 1 / SR-02 + SR-04 (D3-1), Rule 2 / SR-01 (D3-2) and Rule 3 / SR-03 + SR-05 (D3-3) are done.<br>All are stateless: they rescan Schedule.assignments on every call,<br>so they stay correct when the engine undoes an assignment.<br>checkRoomCapacity(rooms[], n) checks the combined capacity of a split course (D-04);<br>checkRoomAvailable delegates to Schedule.isRoomFree.<br>validateFullSchedule (D3-5) re-checks each course with all of its parts left out,<br>so an exam never clashes with itself or with the other parts of a split course."
 
   class candidateSlots {
     <<module>>
