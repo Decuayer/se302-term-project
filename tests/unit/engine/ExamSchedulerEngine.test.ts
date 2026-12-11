@@ -24,12 +24,12 @@ import { Student } from '../../../src/core/models/Student'
 import { toSchedulerRunResponse } from '../../../src/main/ipc/scheduleMapping'
 import { handleRunRequest, toRunResponse } from '../../../src/main/workers/schedulerWorker'
 import type { SchedulerProgress, WorkerResponse } from '../../../src/shared/ipcTypes'
-import { fakeValidateFullSchedule, readSampleData } from '../../helpers/fakeConstraints'
+import { readSampleData } from '../../helpers/fakeConstraints'
 import { SAMPLE_COUNTS, SAMPLE_FILES } from '../../helpers/sampleData'
 
-// The engine uses the real candidate generator (D3-4). validateFullSchedule (D3-5) and
-// buildConflictReport (D3-6) are not merged yet: the engine tests use the stand-ins from
-// tests/helpers/fakeConstraints.ts. Remove these mocks once D3-5 and D3-6 are merged.
+// The engine uses the real candidate generator (D3-4) and full-schedule audit (D3-5).
+// buildConflictReport (D3-6) is not merged yet: the engine tests use the stand-in from
+// tests/helpers/fakeConstraints.ts. Remove this mock once D3-6 is merged.
 vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
   const fake = await import('../../helpers/fakeConstraints')
   return {
@@ -40,10 +40,12 @@ vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) =
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
-    (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
-  )
 })
+
+/** The real full-schedule audit (D3-5) with the default rules. */
+function audit(schedule: Schedule, classrooms: Classroom[]) {
+  return new ScheduleConstraintValidator().validateFullSchedule(schedule, [], classrooms)
+}
 
 /** Runs the engine on the sample data with the default 5 days × 4 slots. */
 function runOnSample(
@@ -215,7 +217,7 @@ describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
 
     expect(result.success).toBe(true)
     const schedule = result.schedule!
-    expect(fakeValidateFullSchedule(schedule, data.classrooms)).toEqual([])
+    expect(audit(schedule, data.classrooms)).toEqual([])
     // every course is placed exactly once (no course of the sample needs a split)
     expect(schedule.assignments.map((e) => e.courseId).sort()).toEqual(
       data.courses.map((c) => c.courseId).sort(),
@@ -250,7 +252,7 @@ describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
   })
 
   it('never returns an invalid timetable as a success (SR-08)', () => {
-    vi.mocked(ScheduleConstraintValidator.prototype.validateFullSchedule).mockReturnValue([
+    vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockReturnValue([
       {
         rule: 'SR-01',
         courseId: 'CourseCode_01',
@@ -317,7 +319,7 @@ describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
     expect(result.schedule!.assignments.map((e) => e.courseId).sort()).toEqual(
       enrolment.map(([id]) => id),
     )
-    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
+    expect(audit(result.schedule!, classrooms)).toEqual([])
   })
 
   it('undoes every assignment when the search fails', () => {
