@@ -2,83 +2,21 @@
  * @file fakeConstraints.ts
  * @module tests/helpers
  *
- * Responsibility: Simple stand-ins for the hard-constraint layer (D3-2..D3-6), so the engine
- * (D4-2) can be tested before those tasks are merged. They follow the same rules as the SRS
- * (SR-01..SR-05) but are written for clarity, not speed, and support one room per exam only.
- * Replace them with the real functions once D3-* is merged.
+ * Responsibility: Simple stand-ins for the parts of the hard-constraint layer that are not merged
+ * yet (D3-5, D3-6), so the engine (D4-2) can be tested before those tasks are merged. They follow
+ * the same rules as the SRS (SR-01..SR-05) but are written for clarity, not speed. A course split
+ * across rooms (D-04) is checked part by part, each against its own room.
+ * Replace them with the real functions once D3-5 and D3-6 are merged.
  */
 import { readFileSync } from 'node:fs'
 import { DEFAULT_SCHEDULER_CONFIG, type SchedulerConfig } from '../../src/core/config/defaults'
 import type { ConflictReport } from '../../src/core/constraints/ConflictReport'
-import type {
-  CandidateAssignment,
-  CandidateContext,
-} from '../../src/core/constraints/candidateSlots'
-import {
-  ScheduleConstraintValidator,
-  type ConstraintViolation,
-} from '../../src/core/constraints/ScheduleConstraintValidator'
+import type { ConstraintViolation } from '../../src/core/constraints/ScheduleConstraintValidator'
 import { Classroom } from '../../src/core/models/Classroom'
 import { Course } from '../../src/core/models/Course'
 import type { Schedule } from '../../src/core/models/Schedule'
 import { Student } from '../../src/core/models/Student'
-import { TimeSlot } from '../../src/core/models/TimeSlot'
 import { SAMPLE_FILES } from './sampleData'
-
-/** Stand-in for generateCandidateSlots (D3-4): every (day, slot, room) allowed by SR-01..SR-05. */
-export function fakeGenerateCandidateSlots(
-  course: Course,
-  context: CandidateContext,
-): CandidateAssignment[] {
-  const { schedule, classrooms, config } = context
-  const validator = new ScheduleConstraintValidator(config)
-  const students = new Set(course.enrolledStudentIds)
-  const studentExams = schedule.assignments.filter((exam) =>
-    exam.studentIds.some((id) => students.has(id)),
-  )
-  const candidates: CandidateAssignment[] = []
-
-  for (let day = 0; day < schedule.daysCount; day++) {
-    for (let slot = 0; slot < schedule.slotsPerDay; slot++) {
-      if (!studentRulesAllow(course, day, slot, studentExams, schedule, config)) continue
-      const timeSlot = new TimeSlot(day, slot, '')
-      for (const room of classrooms) {
-        // Rule 3 uses the real checks (D3-3): SR-03 capacity and SR-05 room overlap.
-        if (!validator.checkRoomCapacity(room, students.size)) continue
-        if (validator.checkRoomAvailable(room, timeSlot, schedule)) {
-          candidates.push({ timeSlot, classrooms: [room] })
-        }
-      }
-    }
-  }
-  return candidates
-}
-
-/**
- * SR-01, SR-02 and SR-04 for every student of `course` placed at (day, slot). SR-01 uses the
- * real check (D3-2); SR-02 and SR-04 are still written inline here.
- */
-function studentRulesAllow(
-  course: Course,
-  day: number,
-  slot: number,
-  studentExams: Schedule['assignments'],
-  schedule: Schedule,
-  config: SchedulerConfig,
-): boolean {
-  const validator = new ScheduleConstraintValidator(config)
-  for (const studentId of new Set(course.enrolledStudentIds)) {
-    if (!validator.checkMaxExamsPerDay(new Student(studentId), day, schedule)) return false
-    const sameDay = studentExams.filter(
-      (exam) => exam.timeSlot.dayIndex === day && exam.studentIds.includes(studentId),
-    )
-    if (
-      sameDay.some((exam) => Math.abs(exam.timeSlot.slotIndex - slot) < config.minSlotGapPerStudent)
-    )
-      return false
-  }
-  return true
-}
 
 /** Stand-in for validateFullSchedule (D3-5): reports every SR-01..SR-05 violation. */
 export function fakeValidateFullSchedule(

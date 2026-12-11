@@ -27,16 +27,9 @@ import type { SchedulerProgress, WorkerResponse } from '../../../src/shared/ipcT
 import { fakeValidateFullSchedule, readSampleData } from '../../helpers/fakeConstraints'
 import { SAMPLE_COUNTS, SAMPLE_FILES } from '../../helpers/sampleData'
 
-// The hard-constraint layer (D3-2..D3-6) is not merged yet: the engine tests use the stand-ins
-// from tests/helpers/fakeConstraints.ts. Remove these mocks once D3-* is merged.
-vi.mock('../../../src/core/constraints/candidateSlots', async () => {
-  const fake = await import('../../helpers/fakeConstraints')
-  return {
-    generateCandidateSlots: fake.fakeGenerateCandidateSlots,
-    countCandidateSlots: (...args: Parameters<typeof fake.fakeGenerateCandidateSlots>) =>
-      fake.fakeGenerateCandidateSlots(...args).length,
-  }
-})
+// The engine uses the real candidate generator (D3-4). validateFullSchedule (D3-5) and
+// buildConflictReport (D3-6) are not merged yet: the engine tests use the stand-ins from
+// tests/helpers/fakeConstraints.ts. Remove these mocks once D3-5 and D3-6 are merged.
 vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
   const fake = await import('../../helpers/fakeConstraints')
   return {
