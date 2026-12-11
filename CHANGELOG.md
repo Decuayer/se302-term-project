@@ -2,6 +2,42 @@
 
 All notable changes to Exam Scheduler, grouped by feature. Numbers refer to pull requests. The [Release workflow](.github/workflows/release.yml) publishes the section of the tagged version as the release notes.
 
+## [0.2.0-rc.2] - 2026-12-11
+
+> **Release candidate for testing. Exam Scheduler now generates real exam timetables.** Import the four files and choose **Generate Schedule**: the app places every exam, checks the timetable against every mandatory rule, and shows it only if no rule is broken. With the sample files you get 20 exams in 7 days with 6 slots per day. The app is not finished yet; see "Known limitations".
+
+### Download
+
+| File                                     | Use                                                 |
+| ---------------------------------------- | --------------------------------------------------- |
+| `Exam-Scheduler-Setup-0.2.0-rc.2.exe`    | One-click installer, no administrator rights needed |
+| `Exam-Scheduler-0.2.0-rc.2-portable.exe` | Runs without installing                             |
+
+For 64-bit Windows 10 and 11. No other software is needed. The files are not code-signed: if Windows shows "Windows protected your PC", choose **More info** > **Run anyway**.
+
+### New since 0.2.0-rc.1
+
+- **Schedule generation works:** the app finds a day, a time slot and a classroom for every exam, extends the exam period if needed and says so (#64, #65, #66).
+- **Every timetable is checked before it is shown:** at most two exams per student per day, no exams in the same or consecutive slots, no classroom over capacity or used twice in a slot (#65).
+- **Large courses are split:** a course that no single classroom can hold is spread over as few classrooms as possible in the same slot (#64).
+- **Room choice:** the smallest classroom that fits is used first. A classroom already in use is preferred only between classrooms of the same size (#67, #68).
+- **The result views work with real timetables:** student calendar, course list, classroom timetable and daily slot matrix.
+
+### Known limitations
+
+- **No explanation when no timetable exists yet (D3-6):** the app stops with "not available yet (task D3-6)" instead of naming the courses and students that block it. It never shows an invalid timetable.
+- **Classroom view:** it shows "Capacity unavailable" instead of the room's capacity (#17).
+- **Student search:** students without exams can't be found (#19).
+- **Seat-map prototype:** a page with fictional data is still in this build, but no menu or link leads to it (#23).
+- **Export to CSV, Excel and PDF:** planned for version 1.1 (D2-5, D2-6). The student timetable and the daily matrix can be printed.
+- **Error messages:** some are in English in the Turkish interface (#22).
+- **Testing:** the app was tested automatically on a Windows build machine, including generating a timetable. The manual test on a clean Windows machine is still to be done.
+
+### Under the hood
+
+- Coverage of the scheduling rules is over 90%, and the installed app's smoke test checks the generated timetable against every rule (#65).
+- Team decisions on the room preference and the release scope (D-04 amendment, D-09, #67).
+
 ## [0.2.0-rc.1] - 2026-12-11
 
 > **Release candidate for testing. Schedule generation is not available yet.** You can install the app and import your files, but **Generate Schedule** stops with "The scheduling engine is not available yet (task D3-4)". Candidate generation (D3-4) and the final validation of a schedule (D3-5) are still in development. The app never shows an unvalidated timetable.
