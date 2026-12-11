@@ -27,16 +27,9 @@ import type { SchedulerProgress, WorkerResponse } from '../../../src/shared/ipcT
 import { fakeValidateFullSchedule, readSampleData } from '../../helpers/fakeConstraints'
 import { SAMPLE_COUNTS, SAMPLE_FILES } from '../../helpers/sampleData'
 
-// The hard-constraint layer (D3-2..D3-6) is not merged yet: the engine tests use the stand-ins
-// from tests/helpers/fakeConstraints.ts. Remove these mocks once D3-* is merged.
-vi.mock('../../../src/core/constraints/candidateSlots', async () => {
-  const fake = await import('../../helpers/fakeConstraints')
-  return {
-    generateCandidateSlots: fake.fakeGenerateCandidateSlots,
-    countCandidateSlots: (...args: Parameters<typeof fake.fakeGenerateCandidateSlots>) =>
-      fake.fakeGenerateCandidateSlots(...args).length,
-  }
-})
+// The engine uses the real candidate generator (D3-4). validateFullSchedule (D3-5) and
+// buildConflictReport (D3-6) are not merged yet: the engine tests use the stand-ins from
+// tests/helpers/fakeConstraints.ts. Remove these mocks once D3-5 and D3-6 are merged.
 vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
   const fake = await import('../../helpers/fakeConstraints')
   return {
@@ -626,12 +619,12 @@ describe('scoring [D4-4]', () => {
     const room = new Classroom('R1', 40)
 
     const sameDay = scoreCandidate(
-      { timeSlot: new TimeSlot(0, 2, ''), classroom: room },
+      { timeSlot: new TimeSlot(0, 2, ''), classrooms: [room] },
       schedule,
       config,
     )
     const otherDay = scoreCandidate(
-      { timeSlot: new TimeSlot(1, 0, ''), classroom: room },
+      { timeSlot: new TimeSlot(1, 0, ''), classrooms: [room] },
       schedule,
       config,
     )
@@ -644,12 +637,12 @@ describe('scoring [D4-4]', () => {
     const slot = new TimeSlot(1, 0, '')
 
     const reused = scoreCandidate(
-      { timeSlot: slot, classroom: new Classroom('R1', 40) },
+      { timeSlot: slot, classrooms: [new Classroom('R1', 40)] },
       schedule,
       config,
     )
     const fresh = scoreCandidate(
-      { timeSlot: slot, classroom: new Classroom('R2', 40) },
+      { timeSlot: slot, classrooms: [new Classroom('R2', 40)] },
       schedule,
       config,
     )
@@ -659,15 +652,27 @@ describe('scoring [D4-4]', () => {
 
   it('applies the configured weights', () => {
     const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const candidate = { timeSlot: new TimeSlot(1, 0, ''), classroom: new Classroom('R2', 40) }
+    const candidate = { timeSlot: new TimeSlot(1, 0, ''), classrooms: [new Classroom('R2', 40)] }
     const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 3 } }
 
     expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
   })
 
+  it('charges a split candidate once for each room not used yet (D-04)', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const slot = new TimeSlot(1, 0, '')
+    const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 1 } }
+    const r1 = new Classroom('R1', 40)
+    const r2 = new Classroom('R2', 40)
+    const r3 = new Classroom('R3', 40)
+
+    expect(scoreCandidate({ timeSlot: slot, classrooms: [r2, r3] }, schedule, roomsOnly)).toBe(2)
+    expect(scoreCandidate({ timeSlot: slot, classrooms: [r1, r2] }, schedule, roomsOnly)).toBe(1)
+  })
+
   it('applies the day-balance weight to the variance of exams per day', () => {
     const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classroom: new Classroom('R1', 40) }
+    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classrooms: [new Classroom('R1', 40)] }
     const balanceOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
 
     // exams per day [1, 0] -> [2, 0]: variance 0.25 -> 1, so the cost is 2 × 0.75

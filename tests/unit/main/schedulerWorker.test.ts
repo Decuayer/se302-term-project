@@ -68,7 +68,7 @@ beforeEach(() => {
 })
 
 describe('schedulerWorker.handleRunRequest', () => {
-  it('reports an unimplemented engine dependency (D3-4) as ENGINE_ERROR without throwing', () => {
+  it('reports an unimplemented engine dependency (D3-5) as ENGINE_ERROR without throwing', () => {
     const messages = run()
 
     // worker "preparing" and "searching", then the engine's own first "searching" event
@@ -82,7 +82,7 @@ describe('schedulerWorker.handleRunRequest', () => {
       type: 'error',
       payload: {
         code: 'ENGINE_ERROR',
-        message: 'The scheduling engine is not available yet (task D3-4).',
+        message: 'The scheduling engine is not available yet (task D3-5).',
       },
     })
   })
