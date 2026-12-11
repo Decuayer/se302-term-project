@@ -16,6 +16,8 @@ import type { Schedule } from '../models/Schedule'
 
 /**
  * Cost of adding `candidate` to `schedule`; used to order values (least-constraining first).
+ * The course counts once for its day, and each of its rooms that is not used yet adds to the
+ * room cost (a split course, D-04, may use several).
  */
 export function scoreCandidate(
   candidate: CandidateAssignment,
@@ -29,10 +31,8 @@ export function scoreCandidate(
   after[day] += 1
   const balanceCost = variance(after) - variance(before)
 
-  const roomAlreadyUsed = schedule.assignments.some(
-    (assignment) => assignment.classroomId === candidate.classroom.classroomId,
-  )
-  const roomCost = roomAlreadyUsed ? 0 : 1
+  const usedRooms = new Set(schedule.assignments.map((assignment) => assignment.classroomId))
+  const roomCost = candidate.classrooms.filter((room) => !usedRooms.has(room.classroomId)).length
 
   return (
     config.scoringWeights.dayBalance * balanceCost + config.scoringWeights.classroomUsage * roomCost

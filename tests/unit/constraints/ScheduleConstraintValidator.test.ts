@@ -461,7 +461,7 @@ describe('generateCandidateSlots [D3-4]', () => {
 
   function placeOf(candidate: CandidateAssignment): string {
     const { dayIndex, slotIndex } = candidate.timeSlot
-    return `${dayIndex}/${slotIndex}/${candidate.classroom.classroomId}`
+    return `${dayIndex}/${slotIndex}/${candidate.classrooms.map((room) => room.classroomId).join('+')}`
   }
 
   /** Slot indexes offered on `day`, without duplicates. */
@@ -573,7 +573,7 @@ describe('generateCandidateSlots [D3-4]', () => {
 
     for (const course of data.courses.slice(0, 6)) {
       const [first] = generateCandidateSlots(course, context)
-      schedule.assignments.push(place(course, first.timeSlot, first.classroom.classroomId))
+      schedule.assignments.push(place(course, first.timeSlot, first.classrooms[0].classroomId))
     }
     expect(fakeValidateFullSchedule(schedule, data.classrooms)).toEqual([])
 

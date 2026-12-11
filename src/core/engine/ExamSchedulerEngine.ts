@@ -189,16 +189,16 @@ export class ExamSchedulerEngine {
 
     for (const { candidate } of ordered) {
       const { dayIndex, slotIndex } = candidate.timeSlot
-      schedule.assignments.push(
-        new ExamAssignment(
-          course.courseId,
-          candidate.classroom.classroomId,
-          new TimeSlot(dayIndex, slotIndex, getSlotLabel(slotIndex, this.config.slotLabels)),
-          [...course.enrolledStudentIds],
-        ),
+      const timeSlot = new TimeSlot(
+        dayIndex,
+        slotIndex,
+        getSlotLabel(slotIndex, this.config.slotLabels),
       )
+      const placedBefore = schedule.assignments.length
+      schedule.assignments.push(...seatStudents(course, candidate.classrooms, timeSlot))
       if (this.backtrackSolver(courseIndex + 1, schedule)) return true
-      schedule.assignments.pop()
+      // Undo every part of the course, not only the last one (D-04).
+      schedule.assignments.length = placedBefore
       this.backtrackCount++
       if (this.cancelled) return false
     }
@@ -287,6 +287,30 @@ export class ExamSchedulerEngine {
       },
     }
   }
+}
+
+/**
+ * Places `course` in `classrooms` as one ExamAssignment per room, all in `timeSlot` (D-04).
+ * The rooms are filled in candidate order, so each student sits in exactly one part: every room
+ * takes up to its capacity and the last room takes the rest. With one room, that room gets every
+ * student. The candidate generator guarantees that the rooms seat everyone.
+ */
+function seatStudents(
+  course: Course,
+  classrooms: readonly Classroom[],
+  timeSlot: TimeSlot,
+): ExamAssignment[] {
+  const studentIds = [...new Set(course.enrolledStudentIds)]
+  let next = 0
+  return classrooms.map((room, index) => {
+    const isLast = index === classrooms.length - 1
+    const seats = isLast
+      ? studentIds.length - next
+      : Math.min(room.capacity, studentIds.length - next)
+    const part = studentIds.slice(next, next + seats)
+    next += seats
+    return new ExamAssignment(course.courseId, room.classroomId, timeSlot, part)
+  })
 }
 
 /**

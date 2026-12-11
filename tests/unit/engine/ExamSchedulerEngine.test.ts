@@ -626,12 +626,12 @@ describe('scoring [D4-4]', () => {
     const room = new Classroom('R1', 40)
 
     const sameDay = scoreCandidate(
-      { timeSlot: new TimeSlot(0, 2, ''), classroom: room },
+      { timeSlot: new TimeSlot(0, 2, ''), classrooms: [room] },
       schedule,
       config,
     )
     const otherDay = scoreCandidate(
-      { timeSlot: new TimeSlot(1, 0, ''), classroom: room },
+      { timeSlot: new TimeSlot(1, 0, ''), classrooms: [room] },
       schedule,
       config,
     )
@@ -644,12 +644,12 @@ describe('scoring [D4-4]', () => {
     const slot = new TimeSlot(1, 0, '')
 
     const reused = scoreCandidate(
-      { timeSlot: slot, classroom: new Classroom('R1', 40) },
+      { timeSlot: slot, classrooms: [new Classroom('R1', 40)] },
       schedule,
       config,
     )
     const fresh = scoreCandidate(
-      { timeSlot: slot, classroom: new Classroom('R2', 40) },
+      { timeSlot: slot, classrooms: [new Classroom('R2', 40)] },
       schedule,
       config,
     )
@@ -659,15 +659,27 @@ describe('scoring [D4-4]', () => {
 
   it('applies the configured weights', () => {
     const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const candidate = { timeSlot: new TimeSlot(1, 0, ''), classroom: new Classroom('R2', 40) }
+    const candidate = { timeSlot: new TimeSlot(1, 0, ''), classrooms: [new Classroom('R2', 40)] }
     const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 3 } }
 
     expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
   })
 
+  it('charges a split candidate once for each room not used yet (D-04)', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    const slot = new TimeSlot(1, 0, '')
+    const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 1 } }
+    const r1 = new Classroom('R1', 40)
+    const r2 = new Classroom('R2', 40)
+    const r3 = new Classroom('R3', 40)
+
+    expect(scoreCandidate({ timeSlot: slot, classrooms: [r2, r3] }, schedule, roomsOnly)).toBe(2)
+    expect(scoreCandidate({ timeSlot: slot, classrooms: [r1, r2] }, schedule, roomsOnly)).toBe(1)
+  })
+
   it('applies the day-balance weight to the variance of exams per day', () => {
     const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classroom: new Classroom('R1', 40) }
+    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classrooms: [new Classroom('R1', 40)] }
     const balanceOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
 
     // exams per day [1, 0] -> [2, 0]: variance 0.25 -> 1, so the cost is 2 × 0.75

@@ -46,7 +46,7 @@ export function fakeGenerateCandidateSlots(
         // Rule 3 uses the real checks (D3-3): SR-03 capacity and SR-05 room overlap.
         if (!validator.checkRoomCapacity(room, students.size)) continue
         if (validator.checkRoomAvailable(room, timeSlot, schedule)) {
-          candidates.push({ timeSlot, classroom: room })
+          candidates.push({ timeSlot, classrooms: [room] })
         }
       }
     }

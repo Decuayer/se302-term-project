@@ -21,7 +21,8 @@ import type { ScheduleConstraintValidator } from './ScheduleConstraintValidator'
 /** One valid placement option for a course. */
 export interface CandidateAssignment {
   timeSlot: TimeSlot
-  classroom: Classroom
+  /** One room, or several in the same slot when no single room can hold the course (D-04). */
+  classrooms: readonly Classroom[]
 }
 
 export interface CandidateContext {
@@ -100,7 +101,7 @@ function* validPlacements(
       for (const room of fittingRooms) {
         // SR-05.
         if (validator.checkRoomAvailable(room, timeSlot, schedule)) {
-          yield { timeSlot, classroom: room }
+          yield { timeSlot, classrooms: [room] }
         }
       }
     }
