@@ -1,0 +1,256 @@
+# Design document, Milestone 3: draft of the updated sections
+
+This file holds the corrected text for the final design document ("Design Document for Exam Scheduler", Milestone 2 version `docs/SE302_DesignDocument_1_11.pdf`). It follows the sections of the M2 document. For every section it says whether the M2 text stays, and gives the full new text where it changes, ready to paste.
+
+- **Sources:** the code on `main` after #68, the figures in `docs/diagram/`, the team decisions D-01 to D-09 in `docs/md/decisions.md`, and the differences listed in the PR #59 description.
+- **Open work:** text that depends on work not finished yet is marked **[to be completed: …]**. This concerns the conflict report (D3-6) and the exports (D2-5, D2-6), which follow in v1.1 (D-09).
+- **Figures:** the list at the end names the file in `docs/diagram/` to insert for each one.
+
+---
+
+## 1 Introduction
+
+**Change:** the first paragraph and the language sentence. The rest stays.
+
+> Exam Scheduler is a standalone desktop application that helps the Student Affairs office prepare the examination timetable of an exam period. The user imports four text files (students, courses, classrooms with their capacities and the attendance list of every course), the application assigns every course exam to a day, a time slot and one or more classrooms, and the result can be inspected per student, per course, per classroom and per day. A student may never have exams in two consecutive slots, and may never have more than two exams in a day. The application is targeted for Windows desktops, and its interface is available in English and Turkish.
+
+The second paragraph (TypeScript, Electron, Next.js, the worker thread, nothing else to install) and NFR-01 stay unchanged.
+
+---
+
+## 2 Software Architecture
+
+**Change:** the paragraph after Table 1, Figure 1, and the packaging paragraph. The first two paragraphs and Table 1 stay.
+
+Add after Table 1:
+
+> Every call through `window.api` returns an `IpcResult<T>`: either `{ ok: true, data }` or `{ ok: false, error }`, where the error has a code (for example `NOT_READY`, `BUSY`, `TIMEOUT` or `CANCELLED`) and a message. A call therefore never throws in the renderer, and the interface can show every failure as a message. The main process accepts calls only from the application's own window and checks the arguments of every call before it uses them. A file dropped on the Import screen is turned into a path in the preload script with `webUtils.getPathForFile`, because the renderer has no access to file paths; the path is then sent on `data:import-file`.
+
+Replace the description of Figure 1 with:
+
+> As can be seen in Figure 1, the input files are read and checked in the main process. `DataStore` keeps the imported data and builds a plain `WorkerRunPayload` with `toWorkerPayload`, which is posted to the worker thread. The worker rebuilds the model objects, runs `ExamSchedulerEngine` and posts progress messages and the result back. A schedule leaves the worker only after `validateFullSchedule` has found no violation (SR-08); otherwise the answer is a failure with a conflict report. The main process then adds the imported classrooms and student identifiers to the result (`toSchedulerRunResponse`, decision D-07) before it is returned to the renderer.
+
+Replace the packaging paragraph and keep NFR-06 below it:
+
+> The application is packaged with electron-builder for 64-bit Windows 10 and 11, as a one-click installer (`Exam-Scheduler-Setup-<version>.exe`, no administrator rights needed) and as a portable `.exe` that runs without installation. Both carry the product name "Exam Scheduler" everywhere (installer, shortcuts, window title, About dialog) and the calendar symbol of the sidebar as the app icon (decision D-08). The user guide is part of the application and works offline, so no separate PDF manual is installed.
+>
+> Every change to the main branch is built into the installer on a Windows machine in the continuous integration. The installer is installed silently, a smoke test drives the installed application (window title, version, menus, user guide, importing the four sample files and generating a schedule that is checked against all hard rules), and the application is uninstalled again (task D1-5). Pushing a version tag publishes the installer, the portable file and the release notes as a GitHub release (task D1-6). Before v1.0.0, the release is tested by hand on a clean Windows virtual machine following the release test plan (`docs/release-test-plan.md`).
+
+> **v1.0.0 scope (decision D-09).** v1.0.0 contains schedule generation, the conflict report and the four result views. The exports to CSV, Excel and PDF (D2-5, D2-6) follow in v1.1. **[to be completed: the release test result and the release link once v1.0.0 is published]**
+
+---
+
+## 2.1 Structural Design
+
+### Figure 2 and the domain model
+
+**Change:** Figure 2 and the two paragraphs about the result of scheduling. The paragraph about Student, Course and Classroom stays, with one correction: `registeredCount` is computed, so "is the number of seats its exam needs" becomes "is computed from the distinct enrolled students and is the number of seats its exam needs".
+
+Replace the paragraph "The result of scheduling is a Schedule …" and the paragraph "Besides the assignment list, Schedule keeps two indexes …" with:
+
+> The result of scheduling is a `Schedule`, which holds the size of the exam period (`daysCount`, `slotsPerDay`) and a list of `ExamAssignment` objects. An assignment places one course in one `TimeSlot`, identified by a day index and a slot index, in **one classroom**, and lists the students who sit the exam there. A course is normally held in a single classroom. Only if no classroom is large enough is it split over several classrooms in the same slot (decision D-04). A split course is then stored as **one `ExamAssignment` per classroom**, all with the same course and time slot, each holding the students seated in that room. There is no separate room-allocation class: `ExamAssignment` keeps a single `classroomId`, so the data sent to the renderer and the result views stay the same for split and unsplit courses. Slots are numbered from 0, and two slots are consecutive only when they are on the same day and their indices differ by one.
+>
+> `Schedule` keeps no indexes. The engine adds an assignment by appending it to `assignments` and removes it again when it backtracks. Every rule check reads the assignment list again on each call, so the checks stay correct after an assignment is undone. `isRoomFree(classroomId, day, slot)` answers whether a classroom is still free in a slot. The four `getExamsBy…` methods return the data needed by the four result views; `getExamsByCourse` returns a list, because a split course has several assignments. `toDto()` converts the schedule to plain objects for the IPC channels, and `scheduleFromDto()` in the main process converts it back.
+
+**Figure 2 changes compared with M2:**
+- `ExamAssignment` has `classroomId: string`.
+- `RoomAllocation`, `rooms`, `classroomIds` and `getRoomOf()` are removed.
+- `Schedule` loses `studentSlots`, `roomOccupancy`, `addAssignment`, `removeAssignment`, `getStudentSlotsOnDay` and `fromDto`.
+- `getExamsByCourse(courseId): ExamAssignment[]`.
+- `TimeSlot.key()` is removed.
+
+### Figure 3
+
+**No change.** Figure 3 and its text match the code (`DataStore`, `CsvParserService`, `validation`, `ParseError`, the DTOs). Insert the current figure.
+
+### Figure 4 and the constraint classes
+
+**Change:** the paragraph before Figure 4, plus one new paragraph after it.
+
+> The scheduling rules are checked by `ScheduleConstraintValidator` (Figure 4). Each check answers whether an exam may be placed in a given slot of the current partial schedule:
+>
+> - `checkNoConsecutiveSlots`: no two exams of a student in the same slot (SR-04) or in consecutive slots (SR-02)
+> - `checkMaxExamsPerDay`: at most two exams of a student per day (SR-01)
+> - `checkRoomCapacity`: the room seats the students (SR-03). It also accepts a list of rooms, for the combined capacity of a split course.
+> - `checkRoomAvailable`: the room is free in the slot (SR-05), using `Schedule.isRoomFree`
+>
+> The module `candidateSlots` uses these checks to list all valid placements of a course, and `ConflictReport` explains to the user why scheduling failed.
+>
+> A placement is a `CandidateAssignment` with a time slot and a list of `classrooms`. For each slot that every student of the course passes, the generator offers the free classrooms that can seat the whole course, the smallest first. Only if no classroom can hold the course on its own, and all classrooms together can, does it offer one split. It uses as few classrooms as possible: the largest free rooms until the course fits, with the last one replaced by the smallest free room that still seats the rest. If no combination fits, the course has no placement in that slot.
+>
+> `validateFullSchedule` checks a finished schedule again from the beginning and returns **every** violation. It reuses the four checks above, so the audit and the generator can never disagree. Each course is checked against the schedule **without all of its parts**. An exam therefore never clashes with itself, and the parts of a split course do not count against each other for a student. For the room rule only the part itself is left out, so two parts in the same room in the same slot are still reported. Each part must fit its own room. A violation names the rule, the course, the student or the classroom, and gives a message with the day and slot, for example "s1 has A and B in the same slot (day 1, slot 2)". When two courses clash, both are reported. An empty list means that the schedule is valid.
+
+**Figure 4 changes compared with M2:**
+- `CandidateAssignment` has `classrooms: Classroom[]`.
+- `allocateRooms()` is removed.
+- Add the second `checkRoomCapacity(rooms: Classroom[], studentCount)`.
+- `buildConflictReport` stays as designed. **[to be completed: D3-6, the content of the conflict report]**
+
+### Figure 5 and the engine
+
+**Change:** the paragraph before Figure 5, Figure 5 itself, and the paragraph about the configuration.
+
+> The search is performed by `ExamSchedulerEngine` (Figure 5). It builds a `ConflictGraph`, in which two courses are connected when they share at least one student, and orders the courses by the number of conflicts, then by size, then by code. From this order it also estimates the largest group of courses that all share students with each other (`findConflictClique`, a greedy search). `periodCanFit` uses that group to skip a period that cannot hold it. The module `scoring` decides which valid placement is tried first (`rankCandidates`, `scoreCandidate`) and how good a finished schedule is (`scoreSchedule`). The module `relaxation` decides how the exam period is enlarged when no schedule exists. The engine reports progress through the `onProgress` hook and stops when `isCancelled` returns true. It records the course at which the deepest branch of the search got stuck (`blockedCourse`) and the best partial schedule, which are used for the conflict report. Their behaviour is described in Section 2.2.
+
+Replace the configuration paragraph:
+
+> The configurable values of the engine are kept in `src/core/config/defaults.ts`. The default exam period is 5 days with 4 slots (decision D-01), labelled 09:00–11:00, 11:30–13:30, 14:00–16:00 and 16:30–18:30 (D-02); the user can change both numbers before generating. A student may have at most 2 exams a day, and two exams of a student on the same day must be at least 2 slot indices apart; the clock times are not used for this rule (D-02). When the period is enlarged, up to 6 slots per day and 10 days are allowed (D-03). Slots added this way have no clock time and are labelled "Extra slot 5" and "Extra slot 6". The weights of the two soft goals and whether a course may be split over several rooms (D-04) are also set here.
+
+**Figure 5 changes compared with M2:**
+- `getLargestClique()` and `passesFeasibilityBound()` are removed.
+- The engine has `#periodCanFit()` and `#reportProgress()`.
+- The fields are `#relaxationsApplied`, `#orderedCourses`, `#studentsById`, `#conflictClique`, `#backtrackCount`, `#bestDepth`, `#bestAssignments` and `#blockedCourse`; the graph is a local variable.
+- `scoring` adds `rankCandidates`.
+
+### Figure 6 and the worker
+
+**Change:** the paragraph before Figure 6, and Figure 6.
+
+> Finally, `SchedulerWorkerManager` in the main process starts the engine in a worker thread (Figure 6). It allows only one run at a time and forwards progress messages. It stops the worker after a cancel request or after a time limit of **60 seconds** (decision D-05; the engine needs well under 5 seconds for the sample data). `run` always resolves with an `IpcResult<WorkerRunResult>`: the worker's result, or one of the errors `BUSY`, `CANCELLED`, `TIMEOUT` or `WORKER_CRASHED`. It never rejects, and the worker is always terminated afterwards. The scheduler handlers turn the worker's result into a `SchedulerRunResponse`. Besides the schedule, the applied relaxation steps, the conflict report, the statistics and an error message, this response carries every imported classroom with its capacity and every imported student identifier (decision D-07). The classroom view needs the capacities, and the student search needs students without exams.
+
+**Figure 6 changes compared with M2:**
+- `run(payload, options): Promise<IpcResult<WorkerRunResult>>`.
+- `registerSchedulerHandlers(dataStore, workerManager, onScheduleGenerated)`.
+- `schedulerWorker` adds `buildModels`, `toRunResponse` and `toWorkerError`.
+- New module `scheduleMapping` with `toSchedulerRunResponse` and `scheduleFromDto`.
+- `SchedulerRunResponse` with `classrooms` and `studentIds`.
+
+---
+
+## 2.2 Behavioural Design
+
+### Importing the Input Files
+
+**Change:** one sentence at the end. The rest of the text and Figure 7 stay.
+
+> Replacing or removing a file deletes the current schedule, so the displayed result always belongs to the loaded files. After every import the status of all four files is read again, because a new file can change the status of another one (for example, a student missing from the students file makes the attendance list invalid).
+
+### Generating the Exam Schedule
+
+**Change:** the text from "The engine first builds the conflict graph" to Table 2, together with Figures 8 and 9. The first paragraph and the requirements list stay.
+
+> The engine first builds the conflict graph. Then it tries the requested period with a backtracking search (Figure 9). At each step it chooses the unplaced course with the fewest valid placements (minimum remaining values), because such a course is the most likely to fail later; if a course has no placement left, the branch ends at once. The valid placements are those of `generateCandidateSlots` (Section 2.1).
+>
+> The placements of the chosen course are tried in the following order (`rankCandidates`):
+>
+> 1. **Room size first:** the placement whose classrooms offer the fewest seats is tried first. Large rooms thus stay free for large courses (decision D-04, amendment of 11.12.2026).
+> 2. **Then the score:** placements with the same number of seats are ordered by a score, where a lower score is better:
+>
+> score = w₁ · (change in the variance of exams per day) + w₂ · (number of rooms not used before)
+>
+> The first term prefers the least loaded day and spreads the exams over the period (SR-06). The second term prefers rooms that are already in use (SR-07). Both weights are 1. A split course counts once for its day. When a placement leads to no solution, all of its assignments are removed again, including every part of a split course.
+>
+> If the period has no solution, it is enlarged: first one slot per day is added (up to 6), then one day (up to 10). The two mandatory rules are never relaxed. Before a period is searched, a quick check is made (`periodCanFit`). If ω courses all share students with each other, at most ⌊(S − 1)/2⌋ + 1 of them fit into a day with S slots, so a period of D days can only work if D · (⌊(S − 1)/2⌋ + 1) ≥ ω. Periods that fail this check are skipped without searching. When a schedule is found, `validateFullSchedule` checks it again; only a schedule without any violation is returned. If the limits are reached, the user sees "No valid schedule could be generated" together with the course that blocked the search and the courses that cannot fit. **[to be completed: D3-6, the students and rules listed in the conflict report]**
+>
+> With the sample data, every one of the 20 courses shares students with every other course, so no two exams can be in the same or in consecutive slots. A 4-slot day can therefore hold only two exams, and the default 5 × 4 period has no solution. The engine skips the periods 5 × 4, 5 × 5, 5 × 6 and 6 × 6 with the quick check and finds a schedule for 7 days and 6 slots without any backtracking, in well under a second (Table 2). All exams fit in Classroom_01, and the days have 3, 2, 3, 3, 3, 3 and 3 exams.
+
+Replace Table 2:
+
+| Slot | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 6 | Day 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 09:00–11:00 | C01 | C03 | C04 | C06 | C05 | C07 | C02 |
+| 14:00–16:00 | C11 | C13 | C14 | C10 | C08 | C09 | C20 |
+| Extra slot 5 | C15 | – | C12 | C16 | C17 | C18 | C19 |
+
+> Table 2: Schedule for the sample data (C01 is CourseCode_01; slots 11:30–13:30, 16:30–18:30 and Extra slot 6 are empty).
+
+**Notes for Figures 8 and 9:**
+- **Figure 8:** "build ConflictGraph; ω = clique size; L = max exams of one student" becomes "build ConflictGraph; ω = size of the conflict clique", and the "bound passes?" decision is `periodCanFit`. The rest stays.
+- **Figure 9:**
+  - remove "budget used?", "forward check ok?" and the 200 000-backtrack limit; none of them is implemented
+  - "sort by scoreCandidate() ascending" becomes "order by rankCandidates() (seats, then score)"
+  - `schedule.addAssignment(candidate)` becomes "append one assignment per classroom"
+  - `removeAssignment(courseId)` becomes "remove the course's assignments"
+  - "mark course blocked" stays and records `blockedCourse`
+
+### Running the Scheduler in the Background
+
+**Change:** the second paragraph and two details of Figures 10 and 11. The first paragraph stays.
+
+> The states of a run are shown in Figure 11. If the user presses Cancel, or the time limit of 60 seconds is reached, or the worker crashes, the main process terminates the worker at once and returns an unsuccessful result with the reason (`CANCELLED`, `TIMEOUT` or `WORKER_CRASHED`), so the application itself never stops. A second run cannot start while one is active (`BUSY`).
+
+**Changes to the figures:**
+- **Figure 10:** `run(payload, opts)` returns an `IpcResult<WorkerRunResult>`, and the handlers call `toSchedulerRunResponse` before `setLastSchedule()` (`onScheduleGenerated`).
+- **Figure 11:** the engine does not report a separate "optimizing" phase. A found schedule goes from searching directly to completed once the audit passes. The state stays in the type definitions for later use.
+
+### Viewing and Exporting the Schedule
+
+**Change:** the second paragraph.
+
+> The schedule can be printed from the Students and Daily Slots views. **[to be completed: D2-5 and D2-6 for v1.1 (decision D-09). The four tables are written as CSV files, as an Excel workbook with one sheet per table, or as a PDF file printed from an HTML page in a hidden window.]**
+
+Add to the first paragraph:
+
+> A course split across classrooms appears once per classroom in the Classrooms view, each part with its own number of students.
+
+---
+
+## 3 Graphical User Interface
+
+**Change:** the menu list, the sidebar paragraph, and a new paragraph on Demo Mode. The Import Data paragraph and Figures 12–14 stay. The figures may be replaced by screenshots of the real application.
+
+> The graphical user interface has one window with a native menu bar, a sidebar on the left and the current page on the right. The menu bar has the following actions:
+>
+> - File
+>   - Import Data (Ctrl+O)
+>   - Exit
+> - View
+>   - Actual Size, Zoom In, Zoom Out
+>   - Toggle Full Screen
+> - Help
+>   - User Guide (F1)
+>   - About Exam Scheduler
+>
+> The About dialog shows the version, the course, the term, the university and the six team members. In development builds, View also contains Reload and Toggle Developer Tools.
+>
+> The sidebar contains Home, Import Data, Students, Courses, Classrooms, Daily Slots and Help. The four result pages are disabled until a schedule exists. The Home page welcomes the user and leads through the import. The Dashboard, opened from Home, shows the status of the input files and the result of the last run, including any change made to the exam period. The interface can be switched between English and Turkish.
+
+Add after Figure 14:
+
+> All tables use the same component, and every status is written as text, not only shown with a colour. **[to be completed: D6-4, sorting, filtering and pages of 25 rows in that component]**
+>
+> For development and demonstrations there is a Demo Mode, available only in development builds (`NODE_ENV=development`). It fills the views with a sample timetable that is always labelled "DEMO DATA", so it can never be taken for a real result (SR-08). The page `/seat-map` is a prototype of a seating plan with fictional data. **[to be completed: #23. The seat map is moved behind Demo Mode and is not part of the production build.]**
+
+Replace the user-guide paragraph:
+
+> As the menu items show, there is a Help document for the project. It explains the input file formats, importing, generating, the scheduling rules, the result views and the common questions, such as why the number of days changed. It is part of the application, in English and Turkish, and does not need an internet connection. **[to be completed: D5-6 (#21), the FAQ and a table of contents]**
+
+---
+
+## Team decisions to mention
+
+A short paragraph or appendix in the final document can list the decisions that fix the open items of the SRS. Full text: `docs/md/decisions.md`.
+
+| ID | Decision |
+| --- | --- |
+| D-01 | Default period 5 days × 4 slots. The sample data needs 7 × 6, which the engine reaches by relaxation. |
+| D-02 | Slot labels 09:00–11:00, 11:30–13:30, 14:00–16:00, 16:30–18:30. Added slots are "Extra slot 5" and "Extra slot 6". Rule 1 uses slot indexes, not clock times. |
+| D-03 | Relaxation up to 6 slots per day, then up to 10 days. The mandatory rules are never relaxed. |
+| D-04 | A course is split over several classrooms in one slot only when no single classroom fits. One `ExamAssignment` per classroom. Room preference: smallest fitting room first, a room in use only as the tie-break. |
+| D-05 | A scheduling run stops after 60 seconds. |
+| D-06 | SR-04, SR-05 and SR-08 confirmed as written in the SRS. |
+| D-07 | The run result carries every imported classroom with its capacity and every imported student ID. |
+| D-08 | Product name "Exam Scheduler" everywhere; app icon is the sidebar's calendar symbol. |
+| D-09 | v1.0.0 without the exports, which follow in v1.1. |
+
+---
+
+## Figures
+
+| Figure | Content | File to insert | State |
+| --- | --- | --- | --- |
+| 1 | Component diagram | `docs/diagram/architecture.png` | Current (since #65) |
+| 2 | Domain model | `docs/diagram/uml-domain.png` | Current |
+| 3 | Parser, validation, DataStore | `docs/diagram/uml-parser.png` | Current |
+| 4 | Constraint classes | `docs/diagram/uml-constraints.png` | Current (`classrooms`, audit done). `buildConflictReport` is marked «stub D3-6». **[to be re-rendered after D3-6]** |
+| 5 | Scheduling engine | `docs/diagram/uml-engine.png` | Current (`blockedCourse`, `rankCandidates`, #68) |
+| 6 | Worker classes | `docs/diagram/uml-worker.png` | Current |
+| (optional) | Overview of all classes | `docs/diagram/uml.png` | Current |
+| 7 | Import sequence | Keep the M2 figure | Matches the code |
+| 8 | Activity diagram of `generateSchedule` | Keep the M2 figure with the changes above | No file in `docs/diagram/` |
+| 9 | Activity diagram of `backtrackSolver` | Redraw with the changes above | No file in `docs/diagram/` |
+| 10 | Run sequence | Keep the M2 figure with the changes above | No file in `docs/diagram/` |
+| 11 | Run state machine | Keep the M2 figure; "optimizing" is not reported | No file in `docs/diagram/` |
+| 12–14 | Import Data, Students, Daily Slots | Keep the M2 mock-ups, or screenshots of v1.0.0 | **[to be completed: screenshots after the VM run]** |
+
+**Rendering:** each `.mmd` file in `docs/diagram/` gives its render command in the first lines, for example `npx -y @mermaid-js/mermaid-cli -i uml-engine.mmd -o uml-engine.png -b white`.
