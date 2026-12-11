@@ -12,6 +12,8 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 | D-06 | Confirmation of SR-04, SR-05 and SR-08 | 07.12.2026 | Demir Cücü (project manager) |
 | D-07 | Schedule result carries classrooms and student IDs | 07.12.2026 | Demir Cücü (project manager, IPC contract owner) |
 | D-08 | Product name and app icon | 11.12.2026 | Demir Cücü (project manager) |
+| D-04 amendment | Room preference | 11.12.2026 | Demir Cücü (project manager) |
+| D-09 | Release scope of v1.0.0 | 11.12.2026 | Demir Cücü (project manager) |
 
 ---
 
@@ -87,6 +89,20 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 
 **Implementation.** `DEFAULT_SCHEDULER_CONFIG.allowMultiRoomCourses = true`. The documentation comment on `ExamAssignment.classroomId` describes the representation.
 
+### Amendment: room preference (11.12.2026)
+
+**Decision.** When rooms are chosen for a course, the rules apply in this order:
+
+1. The **smallest single classroom that fits** the course comes first.
+2. Among classrooms that fit equally well (the same capacity), a classroom **already in use** in the schedule is preferred (SR-07).
+3. A course is **split only when no single classroom fits**. The split rules above stay unchanged.
+
+**Rationale.** The generator (D3-4) offered the smallest room first, but the engine's scoring (D4-4) preferred any room already in use. A 25-student course could then take a used 40-seat room although a free 30-seat room fitted. Room size now decides first, so large rooms stay free for large courses, and reuse only breaks ties (#49).
+
+**Affected tasks.** D3-4 (candidate order), D4-4 (`scoreCandidate`).
+
+**Date and decider.** 11.12.2026, Demir Cücü (project manager).
+
 ---
 
 ## D-05: Scheduler timeout
@@ -143,5 +159,25 @@ The fields are also present when a run ends without a schedule (SR-08 report). T
 **Affected tasks.** D1-5 (installer), D5-1 and D6-2 (interface texts), D6-5 (project page).
 
 **Implementation.** PR #61: `electron-builder.yml`, `resources/icon.svg` and the page titles in `src/renderer`.
+
+**Date and decider.** 11.12.2026, Demir Cücü (project manager).
+
+---
+
+## D-09: Release scope of v1.0.0
+
+**Decision.** v1.0.0 ships **without the exports**: D2-5 (CSV and Excel) and D2-6 (PDF) follow in **v1.1**. Section 8 of the [release test plan](../release-test-plan.md) is optional for v1.0.0.
+
+v1.0.0 still requires:
+
+- D3-6, the conflict report when no valid schedule exists (SR-08, plan step 6.10)
+- #23, the seat-map prototype out of the production build
+- #17 (real classroom capacity) and #19 (every student can be found), checked in plan steps 6.4 and 6.6
+- the large data set of D4-6, needed for section 7 of the plan
+- the clean-VM run of the plan (sections 1 to 7 and 9)
+
+**Rationale.** Schedule generation works end to end since #65, but the exports have not started. Every view can already be printed, so a user can keep a copy of the timetable. Waiting for the exports would delay the release test.
+
+**Affected tasks.** D1-6 (release), D2-5 and D2-6 (moved to v1.1), D3-6, D4-6, D5-3 (#17), D6-1 (#19), #23.
 
 **Date and decider.** 11.12.2026, Demir Cücü (project manager).
