@@ -209,6 +209,15 @@ describe('ConflictGraph [D4-1]', () => {
     expect(first).toEqual(['A', 'B', 'C', 'D'])
     expect(reversedInput.getOrderedCourses().map((c) => c.courseId)).toEqual(first)
   })
+
+  it('puts the larger course first on a degree tie, even when its code sorts later', () => {
+    const courses = [new Course('A', 'A', ['s1']), new Course('Z', 'Z', ['s1', 's2', 's3'])]
+    const graph = new ConflictGraph(courses)
+    graph.build()
+
+    expect(graph.getDegree('A')).toBe(graph.getDegree('Z'))
+    expect(graph.getOrderedCourses().map((c) => c.courseId)).toEqual(['Z', 'A'])
+  })
 })
 
 describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
@@ -554,6 +563,33 @@ describe('relaxation [D4-3]', () => {
     expect(result.schedule).toBeNull()
     expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 10, slotsPerDay: 6 })
     expect(result.conflictReport?.blockedCourseIds).toEqual(['BIG'])
+  })
+
+  it('names the course that blocked the deepest branch, not one that was placed', () => {
+    // found by a small random search: later branches reorder the courses after the deepest one
+    // got stuck at E, so the course at that position is then C, which had been placed
+    const enrolment: [string, string[]][] = [
+      ['A', ['s2', 's3', 's5']],
+      ['B', ['s1', 's2']],
+      ['C', ['s5']],
+      ['D', ['s1']],
+      ['E', ['s3']],
+    ]
+    const { relaxation } = DEFAULT_SCHEDULER_CONFIG
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses: enrolment.map(([id, students]) => new Course(id, id, students)),
+      classrooms: [new Classroom('R1', 5)],
+      daysCount: 1,
+      slotsPerDay: 4,
+      config: {
+        ...DEFAULT_SCHEDULER_CONFIG,
+        relaxation: { ...relaxation, maxDaysCount: 1, maxSlotsPerDay: 4 },
+      },
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    expect(result.conflictReport?.blockedCourseIds).toEqual(['E'])
   })
 
   it('never relaxes Rule 1 (SR-02) or Rule 2 (SR-01)', () => {
