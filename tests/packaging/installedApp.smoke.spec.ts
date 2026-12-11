@@ -12,6 +12,9 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { ScheduleConstraintValidator } from '../../src/core/constraints/ScheduleConstraintValidator'
+import { Classroom } from '../../src/core/models/Classroom'
+import { Schedule } from '../../src/core/models/Schedule'
 
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..')
 const PRODUCT_NAME = 'Exam Scheduler'
@@ -204,6 +207,16 @@ test('generates a validated schedule for the sample data', async () => {
   const courseIds = result.data.schedule?.assignments.map((exam) => exam.courseId) ?? []
   expect(courseIds).toHaveLength(20)
   expect(new Set(courseIds).size).toBe(20)
+
+  // The schedule the packaged app returned breaks no hard rule (SR-01 to SR-05).
+  const { schedule, classrooms } = result.data
+  if (!schedule) throw new Error('A successful run must return a schedule')
+  const violations = new ScheduleConstraintValidator().validateFullSchedule(
+    new Schedule(schedule.daysCount, schedule.slotsPerDay, schedule.assignments),
+    [],
+    classrooms.map((room) => new Classroom(room.classroomId, room.capacity)),
+  )
+  expect(violations).toEqual([])
 
   expect(rendererCrashed).toBe(false)
   expect(pageErrors).toEqual([])
