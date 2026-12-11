@@ -995,8 +995,42 @@ describe('validateFullSchedule [D3-5]', () => {
         courseId: 'B',
         studentId: null,
         classroomId: 'Classroom_02',
-        message: 'B seats 41 students in Classroom_02, which holds 40.',
+        message: 'B seats 41 students in Classroom_02 at day 1, slot 2, which holds 40.',
       })
+    })
+
+    it('names the day and slot in every message', () => {
+      const schedule = relaxedScheduleWith(
+        exam('A', slot(1, 0), ['s1', ...ids('x', 40)]), // over capacity: SR-03
+        exam('B', slot(1, 0), ['s1']), // A's room and slot: SR-05, SR-04
+        inRoom('C', 'Classroom_99', slot(1, 1), ['s1']), // unknown room, next to A: SR-03, SR-02
+      )
+      const violations = audit(schedule, rooms)
+
+      expect(new Set(violations.map((v) => v.rule)).size).toBe(5)
+      for (const { rule, message } of violations) {
+        // SR-01 is a rule about the whole day, so it names no slot
+        expect(message).toMatch(rule === 'SR-01' ? /day 2/ : /day 2, slot [12]/)
+      }
+      expect(violations.find((v) => v.classroomId === 'Classroom_99')?.message).toBe(
+        'C uses Classroom_99 at day 2, slot 2, which is not in the classroom list.',
+      )
+    })
+
+    it('reports the same clash again when it happens in another slot', () => {
+      // not a valid split (D-04 keeps the parts in one slot), but nothing may be hidden
+      const schedule = scheduleWith(
+        exam('A', slot(0, 0), ['s1']),
+        exam('A', slot(1, 0), ['s2']),
+        exam('B', slot(0, 0), ['s3']),
+        exam('C', slot(1, 0), ['s4']),
+      )
+      expect(found(schedule)).toEqual([
+        'SR-05 A Classroom_01',
+        'SR-05 A Classroom_01',
+        'SR-05 B Classroom_01',
+        'SR-05 C Classroom_01',
+      ])
     })
 
     it('does not change the schedule it audits', () => {

@@ -149,10 +149,12 @@ export class ScheduleConstraintValidator {
   ): ConstraintViolation[] {
     const violations: ConstraintViolation[] = []
     const reported = new Set<string>()
-    const report = (violation: ConstraintViolation) => {
-      const key = [violation.rule, violation.courseId, violation.studentId, violation.classroomId]
-      if (reported.has(key.join('|'))) return
-      reported.add(key.join('|'))
+    // A student listed twice, or two parts in one room, give one violation per slot.
+    const report = (violation: ConstraintViolation, { dayIndex, slotIndex }: TimeSlot) => {
+      const { rule, courseId, studentId, classroomId } = violation
+      const key = [rule, courseId, studentId, classroomId, dayIndex, slotIndex].join('|')
+      if (reported.has(key)) return
+      reported.add(key)
       violations.push(violation)
     }
     const studentsById = new Map(students.map((student) => [student.studentId, student]))
@@ -184,21 +186,25 @@ export class ScheduleConstraintValidator {
     part: ExamAssignment,
     roomsById: Map<string, Classroom>,
     others: Schedule,
-    report: (violation: ConstraintViolation) => void,
+    report: (violation: ConstraintViolation, at: TimeSlot) => void,
   ): void {
     const { courseId, classroomId, timeSlot } = part
     const room = roomsById.get(classroomId)
     const seated = part.studentIds.length
     const violation = (rule: HardRule, message: string) =>
-      report({ rule, courseId, studentId: null, classroomId, message })
+      report({ rule, courseId, studentId: null, classroomId, message }, timeSlot)
 
     // SR-03: each part must fit its own room (D-04).
     if (!room) {
-      violation('SR-03', `${courseId} uses ${classroomId}, which is not in the classroom list.`)
+      violation(
+        'SR-03',
+        `${courseId} uses ${classroomId} at ${placeOf(timeSlot)}, which is not in the classroom list.`,
+      )
     } else if (!this.checkRoomCapacity(room, seated)) {
       violation(
         'SR-03',
-        `${courseId} seats ${seated} students in ${classroomId}, which holds ${room.capacity}.`,
+        `${courseId} seats ${seated} students in ${classroomId} at ${placeOf(timeSlot)}, ` +
+          `which holds ${room.capacity}.`,
       )
     }
 
@@ -220,12 +226,12 @@ export class ScheduleConstraintValidator {
     student: Student,
     part: ExamAssignment,
     others: Schedule,
-    report: (violation: ConstraintViolation) => void,
+    report: (violation: ConstraintViolation, at: TimeSlot) => void,
   ): void {
     const { courseId, timeSlot } = part
     const { studentId } = student
     const violation = (rule: HardRule, message: string) =>
-      report({ rule, courseId, studentId, classroomId: null, message })
+      report({ rule, courseId, studentId, classroomId: null, message }, timeSlot)
     const sameDay = others.assignments.filter(
       (exam) => exam.timeSlot.dayIndex === timeSlot.dayIndex && exam.studentIds.includes(studentId),
     )
