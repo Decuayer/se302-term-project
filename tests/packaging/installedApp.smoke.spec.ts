@@ -12,6 +12,9 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { ScheduleConstraintValidator } from '../../src/core/constraints/ScheduleConstraintValidator'
+import { Classroom } from '../../src/core/models/Classroom'
+import { Schedule } from '../../src/core/models/Schedule'
 
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..')
 const PRODUCT_NAME = 'Exam Scheduler'
@@ -176,23 +179,44 @@ test('accepts the four sample files', async () => {
   }
 })
 
-test('ends a scheduling run with a structured error, not a crash or an unvalidated schedule', async () => {
+test('generates a validated schedule for the sample data', async () => {
   const generate = page.getByRole('button', { name: 'Generate Schedule' })
   await generate.click()
-  await expect(page.getByRole('status').filter({ hasText: /task D3-5/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Scheduling · Complete' })).toBeVisible()
+  // 20 pairwise conflicting exams need 7 days × 6 slots, so the period is relaxed (D-01, D-03)
+  await expect(
+    page.getByText(/adjusting the exam period to 7 days with 6 slots per day/),
+  ).toBeVisible()
   await expect(generate).toBeEnabled()
 
-  // The message comes from the engine inside the worker thread. A worker that can't be
-  // loaded from app.asar would give WORKER_CRASHED instead.
-  // Once D3-5 is merged, this run must succeed: replace the expectation with a
-  // check of the schedule.
+  // The schedule comes from the engine inside the worker thread, which audits it before it
+  // returns success (SR-08). A worker that can't be loaded from app.asar would give
+  // WORKER_CRASHED instead.
   const result = await page.evaluate(() =>
     globalThis.window.api.runScheduler({ daysCount: 5, slotsPerDay: 4 }),
   )
-  expect(result).toMatchObject({
-    ok: false,
-    error: { code: 'ENGINE_ERROR', message: expect.stringMatching(/task D3-5/) },
+  if (!result.ok) throw new Error(`Scheduling failed: ${result.error.message}`)
+  expect(result.data).toMatchObject({
+    success: true,
+    conflictReport: null,
+    errorMessage: null,
+    schedule: { daysCount: 7, slotsPerDay: 6 },
   })
+  expect(result.data.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 7, slotsPerDay: 6 })
+  // every sample course is placed exactly once (none needs a split across rooms)
+  const courseIds = result.data.schedule?.assignments.map((exam) => exam.courseId) ?? []
+  expect(courseIds).toHaveLength(20)
+  expect(new Set(courseIds).size).toBe(20)
+
+  // The schedule the packaged app returned breaks no hard rule (SR-01 to SR-05).
+  const { schedule, classrooms } = result.data
+  if (!schedule) throw new Error('A successful run must return a schedule')
+  const violations = new ScheduleConstraintValidator().validateFullSchedule(
+    new Schedule(schedule.daysCount, schedule.slotsPerDay, schedule.assignments),
+    [],
+    classrooms.map((room) => new Classroom(room.classroomId, room.capacity)),
+  )
+  expect(violations).toEqual([])
 
   expect(rendererCrashed).toBe(false)
   expect(pageErrors).toEqual([])

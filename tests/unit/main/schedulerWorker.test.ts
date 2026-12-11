@@ -3,6 +3,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExamSchedulerEngineOptions } from '../../../src/core/engine/ExamSchedulerEngine'
 import type { ScheduleResult } from '../../../src/core/models/ScheduleResult'
+import { NotImplementedError } from '../../../src/shared/errors'
 import type { WorkerResponse, WorkerRunPayload } from '../../../src/shared/ipcTypes'
 
 /** Lets each test replace generateSchedule; null means "use the real engine". */
@@ -68,21 +69,36 @@ beforeEach(() => {
 })
 
 describe('schedulerWorker.handleRunRequest', () => {
-  it('reports an unimplemented engine dependency (D3-5) as ENGINE_ERROR without throwing', () => {
+  it('runs the real engine and posts its validated schedule as the result', () => {
     const messages = run()
 
-    // worker "preparing" and "searching", then the engine's own first "searching" event
-    expect(messages.map((message) => message.type)).toEqual([
-      'progress',
-      'progress',
-      'progress',
-      'error',
+    // worker "preparing" and "searching", the engine's own "searching" events, then "completed"
+    expect(messages.slice(0, 2).map((message) => message.type)).toEqual(['progress', 'progress'])
+    expect(messages.at(-2)).toMatchObject({ type: 'progress', payload: { phase: 'completed' } })
+    expect(messages.at(-1)).toMatchObject({
+      type: 'result',
+      payload: { success: true, relaxationsApplied: [], conflictReport: null, errorMessage: null },
+    })
+    const result = messages.at(-1)!.payload as { schedule: typeof scheduleDto }
+    expect(result.schedule.assignments.map((exam) => exam.courseId).sort()).toEqual([
+      'CourseCode_01',
+      'CourseCode_02',
     ])
+  })
+
+  it('reports an unimplemented engine dependency as ENGINE_ERROR without throwing', () => {
+    // The real engine reaches no stub on this payload any more (D3-5), so the engine throws one.
+    engine.generate = () => {
+      throw new NotImplementedError('D3-6')
+    }
+    const messages = run()
+
+    expect(messages.map((message) => message.type)).toEqual(['progress', 'progress', 'error'])
     expect(messages.at(-1)).toEqual({
       type: 'error',
       payload: {
         code: 'ENGINE_ERROR',
-        message: 'The scheduling engine is not available yet (task D3-5).',
+        message: 'The scheduling engine is not available yet (task D3-6).',
       },
     })
   })

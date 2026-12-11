@@ -6,7 +6,7 @@ Task D1-6 (NFR-01, NFR-05, NFR-06, SRS Section 7), including the manual checks o
 
 **Result column:** write `Pass`, `Fail` with an issue number, or `Blocked` with the reason. Never leave a step out silently.
 
-**What can be tested now:** sections 1 to 5 and 9. Sections 6 and 7 need a build that contains D3-4 and D3-5, and section 8 needs D2-5 and D2-6. D1-6 is complete only when sections 1 to 7 and 9 pass on the build that becomes v1.0.0.
+**What can be tested now:** sections 1 to 5 and 9. Section 6 needs a build made after #65 was merged (`v0.2.0-rc.1` is older), and step 6.10 also needs D3-6. Section 7 needs such a build and the large data set of D4-6. Section 8 needs D2-5 and D2-6. D1-6 is complete only when sections 1 to 7 and 9 pass on the build that becomes v1.0.0.
 
 ## Test run
 
@@ -84,7 +84,7 @@ Create the test files in Notepad and save them as UTF-8. Every case must show **
 
 ## 6. Generate a schedule and check the views
 
-**Blocked until D3-4 and D3-5 are in the build.** Before that, a run must stop with "The scheduling engine is not available yet (task D3-4)", and no timetable may appear.
+**Needs a build made after #65 was merged.** `v0.2.0-rc.1` is older: there a run must stop with "The scheduling engine is not available yet (task D3-4)", and no timetable may appear.
 
 Write down the number of days and slots, so the results can be compared.
 
@@ -103,7 +103,7 @@ Write down the number of days and slots, so the results can be compared.
 
 ## 7. Responsiveness, cancel and timeout (#26)
 
-**Blocked until D3-4 and D3-5 are in the build.** It also needs a large data set: `npm run dataset:generate` (D4-6) on a development machine, then copy the files to the VM. Choose a size that runs for at least 10 to 20 seconds. Write the size here: students ____, courses ____, classrooms ____.
+**Needs a build made after #65 was merged.** It also needs a large data set: `npm run dataset:generate` (D4-6) on a development machine, then copy the files to the VM. Choose a size that runs for at least 10 to 20 seconds. Write the size here: students ____, courses ____, classrooms ____.
 
 | # | Step | Expected result | Result |
 | --- | --- | --- | --- |

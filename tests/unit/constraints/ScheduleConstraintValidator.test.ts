@@ -3,7 +3,7 @@
  * Owner: Çağrı Taşöz - D3-1, D3-2, D3-3, D3-4, D3-5, D3-6
  * Replace each it.todo with a real test when the task is implemented.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SCHEDULER_CONFIG,
   getSlotLabel,
@@ -23,7 +23,7 @@ import { ExamAssignment } from '../../../src/core/models/ExamAssignment'
 import { Schedule } from '../../../src/core/models/Schedule'
 import { Student } from '../../../src/core/models/Student'
 import { TimeSlot } from '../../../src/core/models/TimeSlot'
-import { fakeValidateFullSchedule, readSampleData } from '../../helpers/fakeConstraints'
+import { readSampleData } from '../../helpers/fakeConstraints'
 
 const { daysCount, slotsPerDay, relaxation } = DEFAULT_SCHEDULER_CONFIG
 const LAST_SLOT = slotsPerDay - 1
@@ -45,6 +45,11 @@ function scheduleWith(...assignments: ExamAssignment[]): Schedule {
 /** A schedule after relaxation added slots per day, up to the D-03 limit (6). */
 function relaxedScheduleWith(...assignments: ExamAssignment[]): Schedule {
   return new Schedule(daysCount, relaxation.maxSlotsPerDay, assignments)
+}
+
+/** The full-schedule audit (D3-5) with the default rules. */
+function audit(schedule: Schedule, classrooms: Classroom[], students: Student[] = []) {
+  return new ScheduleConstraintValidator().validateFullSchedule(schedule, students, classrooms)
 }
 
 describe('Rule 1 - no consecutive slots (SR-02) [D3-1]', () => {
@@ -654,8 +659,8 @@ describe('generateCandidateSlots [D3-4]', () => {
   })
 
   it('returns only candidates that satisfy every hard rule, and misses none', () => {
-    // Independent check: on a valid partial schedule of the sample data, a (day, slot, room) is
-    // returned exactly when adding it gives zero violations in the stand-in audit of SR-01..SR-05.
+    // The generator and the full-schedule audit (D3-5) agree: on a valid partial schedule of the
+    // sample data, a (day, slot, room) is returned exactly when adding it gives zero violations.
     const data = readSampleData()
     const schedule = new Schedule(7, 6)
     const context: CandidateContext = {
@@ -669,7 +674,7 @@ describe('generateCandidateSlots [D3-4]', () => {
       const [first] = generateCandidateSlots(course, context)
       schedule.assignments.push(place(course, first.timeSlot, first.classrooms[0].classroomId))
     }
-    expect(fakeValidateFullSchedule(schedule, data.classrooms)).toEqual([])
+    expect(audit(schedule, data.classrooms)).toEqual([])
 
     const mismatches: string[] = []
     for (const course of data.courses.slice(6)) {
@@ -678,7 +683,7 @@ describe('generateCandidateSlots [D3-4]', () => {
         for (let slotIndex = 0; slotIndex < schedule.slotsPerDay; slotIndex++) {
           for (const room of data.classrooms) {
             schedule.assignments.push(place(course, slot(day, slotIndex), room.classroomId))
-            const valid = fakeValidateFullSchedule(schedule, data.classrooms).length === 0
+            const valid = audit(schedule, data.classrooms).length === 0
             schedule.assignments.pop()
             const key = `${day}/${slotIndex}/${room.classroomId}`
             if (returned.has(key) !== valid) mismatches.push(`${course.courseId} @ ${key}`)
@@ -691,15 +696,7 @@ describe('generateCandidateSlots [D3-4]', () => {
 })
 
 describe('generateCandidateSlots with the engine [D3-4]', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('lets the engine schedule the sample data with zero violations', () => {
-    // validateFullSchedule is still a stub (D3-5): use the stand-in audit, as the engine tests do.
-    vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
-      (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
-    )
     const data = readSampleData()
     const result = new ExamSchedulerEngine({
       ...data,
@@ -709,7 +706,7 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
 
     expect(result.success).toBe(true)
     const schedule = result.schedule!
-    expect(fakeValidateFullSchedule(schedule, data.classrooms)).toEqual([])
+    expect(audit(schedule, data.classrooms)).toEqual([])
     expect(schedule.assignments.map((e) => e.courseId).sort()).toEqual(
       data.courses.map((c) => c.courseId).sort(),
     )
@@ -727,9 +724,6 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
   const twoRooms = () => [new Classroom('R1', 40), new Classroom('R2', 40)]
 
   it('places a course split across two rooms, with every student seated once (D-04)', () => {
-    vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
-      (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
-    )
     const course = bigCourse()
     const classrooms = twoRooms()
     const result = new ExamSchedulerEngine({
@@ -749,16 +743,13 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
     expect(parts.flatMap((part) => part.studentIds).sort()).toEqual(
       [...course.enrolledStudentIds].sort(),
     )
-    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
+    expect(audit(result.schedule!, classrooms)).toEqual([])
   })
 
   it('undoes every part of a split course when the search of a period fails', () => {
     // In 1 day × 6 slots, MRV places BIG first (6 split candidates against 12 for each
     // one-student course), then three courses of s1 never fit one day (SR-01), so the search
     // has to undo BIG as well. Relaxation then adds a second day, where the run succeeds.
-    vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
-      (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
-    )
     const roots: Schedule[] = []
     let placedSplitInFirstPeriod = false
     class UndoProbe extends ExamSchedulerEngine {
@@ -791,13 +782,271 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
     expect(result.relaxationsApplied).toHaveLength(1)
     expect(result.schedule!.assignments.filter((part) => part.courseId === 'BIG')).toHaveLength(2)
     expect(result.schedule!.assignments).toHaveLength(5)
-    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
+    expect(audit(result.schedule!, classrooms)).toEqual([])
   })
 })
 
 describe('validateFullSchedule [D3-5]', () => {
-  it.todo('reports zero violations for a valid schedule')
-  it.todo('reports every violation in an invalid schedule')
+  const rooms = [new Classroom('Classroom_01', 40), new Classroom('Classroom_02', 40)]
+
+  function inRoom(courseId: string, classroomId: string, at: TimeSlot, studentIds: string[]) {
+    return new ExamAssignment(courseId, classroomId, at, studentIds)
+  }
+
+  /** `count` student IDs: <prefix>1, <prefix>2, … */
+  function ids(prefix: string, count: number): string[] {
+    return Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`)
+  }
+
+  /** Violations as "rule course student-or-room", in the order they are reported. */
+  function found(schedule: Schedule, classrooms: Classroom[] = rooms): string[] {
+    return audit(schedule, classrooms).map(
+      (v) => `${v.rule} ${v.courseId} ${v.studentId ?? v.classroomId}`,
+    )
+  }
+
+  describe('valid schedules', () => {
+    it('reports zero violations for an empty schedule', () => {
+      expect(found(scheduleWith())).toEqual([])
+    })
+
+    it('reports zero violations for a valid schedule', () => {
+      const schedule = scheduleWith(
+        exam('A', slot(0, 0), ['s1', 's2']),
+        exam('B', slot(0, 2), ['s1']), // two slots after A: allowed, and s1's second exam that day
+        inRoom('C', 'Classroom_02', slot(0, 0), ['s3']), // same slot as A, other room and students
+        exam('D', slot(1, 0), ['s1']),
+      )
+      expect(found(schedule)).toEqual([])
+    })
+
+    it('finds no violation in the schedule the engine generates for the sample data', () => {
+      const data = readSampleData()
+      const result = new ExamSchedulerEngine({ ...data, daysCount, slotsPerDay }).generateSchedule()
+
+      // The engine audits its own result too (SR-08), so success already means zero violations.
+      expect(result.success).toBe(true)
+      expect(audit(result.schedule!, data.classrooms, data.students)).toEqual([])
+    })
+  })
+
+  describe('student rules (SR-01, SR-02, SR-04)', () => {
+    it('reports two exams of a student in the same slot, once for each course (SR-04)', () => {
+      const schedule = scheduleWith(
+        exam('A', slot(0, 1), ['s1']),
+        inRoom('B', 'Classroom_02', slot(0, 1), ['s1']),
+      )
+      expect(found(schedule)).toEqual(['SR-04 A s1', 'SR-04 B s1'])
+    })
+
+    it('reports exams in consecutive slots, but not two slots apart (SR-02)', () => {
+      const consecutive = scheduleWith(exam('A', slot(0, 1), ['s1']), exam('B', slot(0, 2), ['s1']))
+      const twoApart = scheduleWith(exam('A', slot(0, 0), ['s1']), exam('B', slot(0, 2), ['s1']))
+
+      expect(found(consecutive)).toEqual(['SR-02 A s1', 'SR-02 B s1'])
+      expect(found(twoApart)).toEqual([])
+    })
+
+    it("does not treat a day's last slot and the next day's first slot as consecutive", () => {
+      const schedule = scheduleWith(
+        exam('A', slot(0, LAST_SLOT), ['s1']),
+        exam('B', slot(1, 0), ['s1']),
+      )
+      expect(found(schedule)).toEqual([])
+    })
+
+    it('applies Rule 1 to the slots added by relaxation (D-02)', () => {
+      const consecutive = relaxedScheduleWith(
+        exam('A', slot(0, 4), ['s1']),
+        exam('B', slot(0, LAST_RELAXED_SLOT), ['s1']),
+      )
+      const twoApart = relaxedScheduleWith(
+        exam('A', slot(0, 3), ['s1']),
+        exam('B', slot(0, LAST_RELAXED_SLOT), ['s1']),
+      )
+
+      expect(found(consecutive)).toEqual(['SR-02 A s1', 'SR-02 B s1'])
+      expect(found(twoApart)).toEqual([])
+    })
+
+    it('allows two exams per student per day and reports a third for each course (SR-01)', () => {
+      // slots 0, 2 and 4 of a relaxed day: Rule 1 holds, so only Rule 2 is broken
+      const two = relaxedScheduleWith(exam('A', slot(0, 0), ['s1']), exam('B', slot(0, 2), ['s1']))
+      const three = relaxedScheduleWith(
+        exam('A', slot(0, 0), ['s1']),
+        exam('B', slot(0, 2), ['s1']),
+        exam('C', slot(0, 4), ['s1']),
+      )
+
+      expect(found(two)).toEqual([])
+      expect(found(three)).toEqual(['SR-01 A s1', 'SR-01 B s1', 'SR-01 C s1'])
+    })
+
+    it('follows the configured limits', () => {
+      const config = { ...DEFAULT_SCHEDULER_CONFIG, minSlotGapPerStudent: 3 }
+      const schedule = scheduleWith(exam('A', slot(0, 0), ['s1']), exam('B', slot(0, 2), ['s1']))
+      const violations = new ScheduleConstraintValidator(config).validateFullSchedule(
+        schedule,
+        [],
+        rooms,
+      )
+
+      expect(violations.map((v) => `${v.rule} ${v.courseId}`)).toEqual(['SR-02 A', 'SR-02 B'])
+    })
+
+    it('reports a violation once even if a student is listed twice in a course', () => {
+      const schedule = scheduleWith(
+        exam('A', slot(0, 1), ['s1', 's1']),
+        inRoom('B', 'Classroom_02', slot(0, 1), ['s1']),
+      )
+      expect(found(schedule)).toEqual(['SR-04 A s1', 'SR-04 B s1'])
+    })
+  })
+
+  describe('room rules (SR-03, SR-05)', () => {
+    it('allows a full room and reports one student more than its capacity (SR-03)', () => {
+      expect(found(scheduleWith(exam('A', slot(0, 0), ids('s', 40))))).toEqual([])
+      expect(found(scheduleWith(exam('A', slot(0, 0), ids('s', 41))))).toEqual([
+        'SR-03 A Classroom_01',
+      ])
+    })
+
+    it('reports a room that is not in the classroom list (SR-03)', () => {
+      const schedule = scheduleWith(inRoom('A', 'Classroom_99', slot(0, 0), ['s1']))
+      expect(found(schedule)).toEqual(['SR-03 A Classroom_99'])
+    })
+
+    it('reports two courses in the same room and slot, once for each course (SR-05)', () => {
+      const schedule = scheduleWith(exam('A', slot(0, 0), ['s1']), exam('B', slot(0, 0), ['s2']))
+      expect(found(schedule)).toEqual(['SR-05 A Classroom_01', 'SR-05 B Classroom_01'])
+    })
+  })
+
+  describe('a course split across rooms (T-0 decision D-04)', () => {
+    it('gives no violation for the parts of a split course in the same slot', () => {
+      // 50 students in two 40-seat rooms, as the engine places them; x1 and y1 also sit a later
+      // exam that day, so each student's own part is checked, not the other part
+      const schedule = scheduleWith(
+        inRoom('S', 'Classroom_01', slot(0, 0), ids('x', 40)),
+        inRoom('S', 'Classroom_02', slot(0, 0), ids('y', 10)),
+        exam('T', slot(0, 2), ['x1', 'y1']),
+      )
+      expect(found(schedule)).toEqual([])
+    })
+
+    it('checks each part against its own room, even when the rooms together are big enough', () => {
+      const schedule = scheduleWith(
+        inRoom('S', 'Classroom_01', slot(0, 0), ids('x', 41)),
+        inRoom('S', 'Classroom_02', slot(0, 0), ids('y', 9)),
+      )
+      expect(found(schedule)).toEqual(['SR-03 S Classroom_01'])
+    })
+
+    it('still reports two parts of one course in the same room (SR-05)', () => {
+      // each part fits on its own, but together they hold 60 students in a 40-seat room
+      const schedule = scheduleWith(
+        inRoom('S', 'Classroom_01', slot(0, 0), ids('x', 30)),
+        inRoom('S', 'Classroom_01', slot(0, 0), ids('y', 30)),
+      )
+      expect(found(schedule)).toEqual(['SR-05 S Classroom_01'])
+    })
+  })
+
+  describe('the report', () => {
+    it('reports every violation in an invalid schedule, in schedule order', () => {
+      const schedule = relaxedScheduleWith(
+        exam('A', slot(0, 0), ['s1', 's2']),
+        exam('B', slot(0, 0), ['s1']), // A's room and slot: SR-05, SR-04
+        inRoom('C', 'Classroom_02', slot(0, 1), ['s1']), // next to A and B: SR-02
+        inRoom('D', 'Classroom_99', slot(0, 4), ['s1']), // unknown room; s1's 4th exam: SR-01
+      )
+      expect(found(schedule)).toEqual([
+        'SR-05 A Classroom_01',
+        'SR-01 A s1',
+        'SR-04 A s1',
+        'SR-02 A s1',
+        'SR-05 B Classroom_01',
+        'SR-01 B s1',
+        'SR-04 B s1',
+        'SR-02 B s1',
+        'SR-01 C s1',
+        'SR-02 C s1',
+        'SR-03 D Classroom_99',
+        'SR-01 D s1',
+      ])
+    })
+
+    it('fills the student for student rules, the room for room rules, and a readable message', () => {
+      const schedule = scheduleWith(
+        exam('A', slot(0, 1), ['s1']),
+        inRoom('B', 'Classroom_02', slot(0, 1), ['s1', ...ids('x', 40)]),
+      )
+      const violations = audit(schedule, rooms)
+
+      expect(violations[0]).toEqual({
+        rule: 'SR-04',
+        courseId: 'A',
+        studentId: 's1',
+        classroomId: null,
+        message: 's1 has A and B in the same slot (day 1, slot 2).',
+      })
+      expect(violations.find((v) => v.rule === 'SR-03')).toEqual({
+        rule: 'SR-03',
+        courseId: 'B',
+        studentId: null,
+        classroomId: 'Classroom_02',
+        message: 'B seats 41 students in Classroom_02 at day 1, slot 2, which holds 40.',
+      })
+    })
+
+    it('names the day and slot in every message', () => {
+      const schedule = relaxedScheduleWith(
+        exam('A', slot(1, 0), ['s1', ...ids('x', 40)]), // over capacity: SR-03
+        exam('B', slot(1, 0), ['s1']), // A's room and slot: SR-05, SR-04
+        inRoom('C', 'Classroom_99', slot(1, 1), ['s1']), // unknown room, next to A: SR-03, SR-02
+      )
+      const violations = audit(schedule, rooms)
+
+      expect(new Set(violations.map((v) => v.rule)).size).toBe(5)
+      for (const { rule, message } of violations) {
+        // SR-01 is a rule about the whole day, so it names no slot
+        expect(message).toMatch(rule === 'SR-01' ? /day 2/ : /day 2, slot [12]/)
+      }
+      expect(violations.find((v) => v.classroomId === 'Classroom_99')?.message).toBe(
+        'C uses Classroom_99 at day 2, slot 2, which is not in the classroom list.',
+      )
+    })
+
+    it('reports the same clash again when it happens in another slot', () => {
+      // not a valid split (D-04 keeps the parts in one slot), but nothing may be hidden
+      const schedule = scheduleWith(
+        exam('A', slot(0, 0), ['s1']),
+        exam('A', slot(1, 0), ['s2']),
+        exam('B', slot(0, 0), ['s3']),
+        exam('C', slot(1, 0), ['s4']),
+      )
+      expect(found(schedule)).toEqual([
+        'SR-05 A Classroom_01',
+        'SR-05 A Classroom_01',
+        'SR-05 B Classroom_01',
+        'SR-05 C Classroom_01',
+      ])
+    })
+
+    it('does not change the schedule it audits', () => {
+      const assignments = [
+        exam('A', slot(0, 0), ['s1']),
+        exam('B', slot(0, 0), ['s1']),
+        exam('C', slot(0, 1), ids('x', 50)),
+      ]
+      const schedule = scheduleWith(...assignments)
+
+      expect(audit(schedule, rooms).length).toBeGreaterThan(0)
+      expect(schedule.assignments).toHaveLength(assignments.length)
+      schedule.assignments.forEach((part, i) => expect(part).toBe(assignments[i]))
+      expect(schedule.assignments[2].studentIds).toHaveLength(50)
+    })
+  })
 })
 
 describe('buildConflictReport [D3-6]', () => {
