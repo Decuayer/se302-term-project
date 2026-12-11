@@ -4,15 +4,15 @@ Automated University Examination Scheduling System — **SE302 Software Engineer
 
 A Windows desktop application for Student Affairs. It imports students, courses, classrooms and attendance lists from files, generates an exam timetable that satisfies the mandatory rules, and presents it per student, per course, per classroom and per day/slot.
 
-> **Status (11.12.2026):** the desktop shell, the secure IPC layer, the worker thread, the four input parsers with validation and the import store (D2-1 to D2-4), the D4 scheduling engine (conflict graph, backtracking search, relaxation and soft scoring) and the result views are merged. Importing the four files works in the app. **A real scheduling run does not finish yet:** it stops with a clear "not available yet (task D3-5)" message because the full-schedule validation (D3-5) and the conflict report (D3-6) are still missing. It never shows an unvalidated timetable (SR-08). Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
+> **Status (11.12.2026):** the desktop shell, the secure IPC layer, the worker thread, the four input parsers with validation and the import store (D2-1 to D2-4), the D4 scheduling engine (conflict graph, backtracking search, relaxation and soft scoring) and the result views are merged. Importing the four files works in the app. **A real scheduling run works:** the sample data gives a schedule of 20 exams in 7 days × 6 slots, checked against every mandatory rule before it is shown (SR-08). **Still missing:** the conflict report (D3-6), so a run that finds no valid schedule stops with a "not available yet (task D3-6)" message, and the export (D2-5, D2-6). Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
 
 ### Task status
 
-| State                   | Tasks                                                                                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3, D3-4 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                                          |
-| Merged, partly complete | D4-2 Engine (needs D3-5 and D3-6, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
-| Not started / on hold   | D1-6 (release pipeline ready; the clean-machine test waits for D3-5) · D2-5, D2-6 · D3-5, D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                                    |
+| State                   | Tasks                                                                                                                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3, D3-4, D3-5 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                           |
+| Merged, partly complete | D4-2 Engine (needs D3-6, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
+| Not started / on hold   | D1-6 (release pipeline ready; the clean-machine test needs a new release candidate) · D2-5, D2-6 · D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                  |
 
 "Done" follows the TPS spreadsheet and the reviews in #32. Some done tasks have follow-up issues: the Windows check of the menu (#27) and responsiveness with the real engine (#26), both deferred to D1-6; `;`- and space-separated attendance lists (#51); and the D-02 labels of unused slots (#52).
 
@@ -176,6 +176,7 @@ npm run dev          # Next.js dev server + Electron with hot reload
 | `npm run lint`                                   | ESLint                                                                                         |
 | `npm run format` / `npm run format:check`        | Prettier (write / check only)                                                                  |
 | `npm test` / `npm run test:watch`                | Vitest unit tests (once / watch mode)                                                          |
+| `npm run test:coverage`                          | Unit tests with the coverage of `src/core` (D3-5: at least 90% for `src/core/constraints`)     |
 | `npm run test:e2e`                               | Playwright E2E tests (run `npm run build:nopack` first; set `DEMO_BASE_URL` for the demo test) |
 | `npm run test:packaging`                         | Smoke test of the installed app (set `PACKAGED_APP_EXE` to its executable)                     |
 | `npm run dataset:generate` / `npm run benchmark` | Stress-test tooling (D4-6)                                                                     |
