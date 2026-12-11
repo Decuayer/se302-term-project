@@ -8,11 +8,11 @@ A Windows desktop application for Student Affairs. It imports students, courses,
 
 ### Task status
 
-| State                   | Tasks                                                                                                                                                                                               |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3, D3-4, D3-5 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                           |
-| Merged, partly complete | D4-2 Engine (needs D3-6, #49, #50) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
-| Not started / on hold   | D1-6 (release pipeline ready; the clean-machine test needs a new release candidate) · D2-5, D2-6 · D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                  |
+| State                   | Tasks                                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3, D3-4, D3-5 · D4-1, D4-3, D4-4 · D5-1, D5-4, D5-5 · D6-2, D6-3 · T-0 (decisions)                                                     |
+| Merged, partly complete | D4-2 Engine (its conflict report needs D3-6) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21) · D6-1 Student view (students without exams, #19) |
+| Not started / on hold   | D1-6 (release pipeline ready; the clean-machine test needs a new release candidate) · D2-5, D2-6 · D3-6 · D4-5, D4-6 · D6-4 – D6-6                                                                            |
 
 "Done" follows the TPS spreadsheet and the reviews in #32. Some done tasks have follow-up issues: the Windows check of the menu (#27) and responsiveness with the real engine (#26), both deferred to D1-6; `;`- and space-separated attendance lists (#51); and the D-02 labels of unused slots (#52).
 
