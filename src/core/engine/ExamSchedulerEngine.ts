@@ -67,6 +67,8 @@ export class ExamSchedulerEngine {
   /** Deepest point the search reached in the current period, used for the conflict report. */
   protected bestDepth = 0
   protected bestAssignments: ExamAssignment[] = []
+  /** Course picked at that point: the one the search could not get past. */
+  protected blockedCourse: Course | null = null
   protected lastProgressAt = 0
   /** Largest group of pairwise conflicting courses found (see periodCanFit). */
   protected conflictClique: Course[] = []
@@ -102,6 +104,7 @@ export class ExamSchedulerEngine {
       const schedule = new Schedule(this.daysCount, this.slotsPerDay)
       this.bestDepth = 0
       this.bestAssignments = []
+      this.blockedCourse = null
       const fits = this.periodCanFit()
       if (fits) this.reportProgress('searching', 0, this.searchMessage(), true)
 
@@ -127,9 +130,8 @@ export class ExamSchedulerEngine {
         // D-03 limits reached: report the course the search could not get past, or the
         // conflicting courses that cannot fit even the largest period.
         const partial = new Schedule(this.daysCount, this.slotsPerDay, this.bestAssignments)
-        const blocked = fits
-          ? this.orderedCourses.slice(this.bestDepth, this.bestDepth + 1)
-          : this.conflictClique
+        const searched = this.blockedCourse ? [this.blockedCourse] : []
+        const blocked = fits ? searched : this.conflictClique
         return this.failure(buildConflictReport(blocked, partial, []), startedAt)
       }
       this.reportProgress(
@@ -155,6 +157,7 @@ export class ExamSchedulerEngine {
       this.cancelled = true
       return false
     }
+    const isDeepest = courseIndex > this.bestDepth || this.blockedCourse === null
     if (courseIndex > this.bestDepth) {
       this.bestDepth = courseIndex
       this.bestAssignments = [...schedule.assignments]
@@ -181,6 +184,8 @@ export class ExamSchedulerEngine {
     const course = this.orderedCourses[pick]
     this.orderedCourses[pick] = this.orderedCourses[courseIndex]
     this.orderedCourses[courseIndex] = course
+    // Later branches reorder the courses again, so remember the pick now for the conflict report.
+    if (isDeepest) this.blockedCourse = course
     // Least-constraining value first (D4-4); the sort is stable, so ties keep the
     // generator's (day, slot, classroom) order and the run stays deterministic.
     const ordered = candidates
