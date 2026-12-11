@@ -179,19 +179,19 @@ test('accepts the four sample files', async () => {
 test('ends a scheduling run with a structured error, not a crash or an unvalidated schedule', async () => {
   const generate = page.getByRole('button', { name: 'Generate Schedule' })
   await generate.click()
-  await expect(page.getByRole('status').filter({ hasText: /task D3-\d/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /task D3-5/ })).toBeVisible()
   await expect(generate).toBeEnabled()
 
   // The message comes from the engine inside the worker thread. A worker that can't be
   // loaded from app.asar would give WORKER_CRASHED instead.
-  // Once D3-4 and D3-5 are merged, this run must succeed: replace the expectation with a
+  // Once D3-5 is merged, this run must succeed: replace the expectation with a
   // check of the schedule.
   const result = await page.evaluate(() =>
     globalThis.window.api.runScheduler({ daysCount: 5, slotsPerDay: 4 }),
   )
   expect(result).toMatchObject({
     ok: false,
-    error: { code: 'ENGINE_ERROR', message: expect.stringMatching(/task D3-\d/) },
+    error: { code: 'ENGINE_ERROR', message: expect.stringMatching(/task D3-5/) },
   })
 
   expect(rendererCrashed).toBe(false)
