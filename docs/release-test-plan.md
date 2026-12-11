@@ -6,7 +6,7 @@ Task D1-6 (NFR-01, NFR-05, NFR-06, SRS Section 7), including the manual checks o
 
 **Result column:** write `Pass`, `Fail` with an issue number, or `Blocked` with the reason. Never leave a step out silently.
 
-**What can be tested now:** sections 1 to 5 and 9. Section 6 needs a build made after #65 was merged (`v0.2.0-rc.1` is older), and step 6.10 also needs D3-6. Section 7 needs such a build and the large data set of D4-6. Section 8 needs D2-5 and D2-6. D1-6 is complete only when sections 1 to 7 and 9 pass on the build that becomes v1.0.0.
+**What can be tested now:** sections 1 to 5 and 9. Section 6 needs a build made after #65 was merged (`v0.2.0-rc.1` is older), and step 6.10 also needs D3-6. Section 7 needs such a build and the large data set of D4-6. Section 8 needs D2-5 and D2-6 and is **optional for v1.0.0** (decision D-09: the exports follow in v1.1). D1-6 is complete only when sections 1 to 7 and 9 pass on the build that becomes v1.0.0.
 
 ## Test run
 
@@ -118,7 +118,7 @@ Write down the number of days and slots, so the results can be compared.
 
 ## 8. Exports
 
-**Blocked until D2-5 (CSV, Excel) and D2-6 (PDF) are in the build.** If they are not in this release, write `Blocked` and the task.
+**Optional for v1.0.0** (decision D-09): the exports D2-5 (CSV, Excel) and D2-6 (PDF) follow in v1.1. If they are not in the build, write `Blocked` and the task; this does not stop the release.
 
 | # | Step | Expected result | Result |
 | --- | --- | --- | --- |
