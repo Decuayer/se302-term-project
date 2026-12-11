@@ -16,8 +16,8 @@ classDiagram
 
   class candidateSlots {
     <<module>>
-    +generateCandidateSlots(course, context) CandidateAssignment[] «stub D3-4»
-    +countCandidateSlots(course, context) number «stub D3-4»
+    +generateCandidateSlots(course, context) CandidateAssignment[]
+    +countCandidateSlots(course, context) number
   }
 
   class CandidateContext {
@@ -32,7 +32,7 @@ classDiagram
   class CandidateAssignment {
     <<interface>>
     +timeSlot: TimeSlot
-    +classroom: Classroom
+    +classrooms: Classroom[]
   }
 
   class ConstraintViolation {
