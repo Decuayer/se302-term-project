@@ -544,8 +544,8 @@ describe('generateCandidateSlots [D3-4]', () => {
   })
 
   it('returns an empty list when no placement is possible', () => {
-    // No single room fits the course (a split across rooms, D-04, is not generated yet).
-    expect(placesFor(courseOf('C1', 41), contextFor(scheduleWith()))).toEqual([])
+    // The course is larger than all rooms together, so not even a split (D-04) can seat it.
+    expect(placesFor(courseOf('C1', 81), contextFor(scheduleWith()))).toEqual([])
 
     // Every room of a one-slot period is taken.
     const full = new Schedule(1, 1, [
@@ -557,6 +557,100 @@ describe('generateCandidateSlots [D3-4]', () => {
     // A shared student blocks the only slot.
     const blocked = new Schedule(1, 1, [new ExamAssignment('C0', 'Room_X', slot(0, 0), ['s1'])])
     expect(placesFor(courseOf('C1', 1), contextFor(blocked))).toEqual([])
+  })
+
+  describe('classrooms (T-0 decision D-04)', () => {
+    const room = (classroomId: string, capacity: number) => new Classroom(classroomId, capacity)
+
+    /** The candidates of one slot, as "day/slot/rooms". */
+    function placesAt(places: string[], day: number, slotIndex: number): string[] {
+      return places.filter((p) => p.startsWith(`${day}/${slotIndex}/`))
+    }
+
+    it('offers the smallest room that fits first within a slot', () => {
+      const context = contextFor(scheduleWith(), [room('Room_40', 40), room('Room_30', 30)])
+      const places = placesFor(courseOf('C1', 25), context)
+
+      expect(placesAt(places, 0, 0)).toEqual(['0/0/Room_30', '0/0/Room_40'])
+      expect(placesAt(places, 4, LAST_SLOT)).toEqual([
+        `4/${LAST_SLOT}/Room_30`,
+        `4/${LAST_SLOT}/Room_40`,
+      ])
+    })
+
+    it('keeps the input order between rooms of the same size', () => {
+      const context = contextFor(scheduleWith(), [room('Room_Y', 40), room('Room_X', 40)])
+
+      expect(placesAt(placesFor(courseOf('C1', 25), context), 0, 0)).toEqual([
+        '0/0/Room_Y',
+        '0/0/Room_X',
+      ])
+    })
+
+    it('splits a course that needs two rooms, using the fewest rooms and no wasted large one', () => {
+      // 40 + 40 would also seat 50, but 40 + 30 does it with a smaller second room.
+      const rooms = [room('R30a', 30), room('R30b', 30), room('R40a', 40), room('R40b', 40)]
+      const context = contextFor(scheduleWith(), rooms)
+      const candidates = generateCandidateSlots(courseOf('C1', 50), context)
+
+      expect(candidates).toHaveLength(daysCount * slotsPerDay)
+      expect(new Set(placesFor(courseOf('C1', 50), context).map((p) => p.split('/')[2]))).toEqual(
+        new Set(['R40a+R30a']),
+      )
+      expect(candidates[0].classrooms.map((r) => r.capacity)).toEqual([40, 30])
+    })
+
+    it('splits a course that needs three rooms', () => {
+      const rooms = [room('R40a', 40), room('R40b', 40), room('R30', 30), room('R20', 20)]
+      const places = placesFor(courseOf('C1', 90), contextFor(scheduleWith(), rooms))
+
+      expect(places).toHaveLength(daysCount * slotsPerDay)
+      expect(placesAt(places, 0, 0)).toEqual(['0/0/R40a+R40b+R20'])
+    })
+
+    it('does not split when a room that fits is only taken in that slot', () => {
+      const rooms = [room('Room_Big', 60), roomA, roomB]
+      const schedule = scheduleWith(new ExamAssignment('C0', 'Room_Big', slot(0, 0), ['x']))
+      const places = placesFor(courseOf('C1', 50), contextFor(schedule, rooms))
+
+      expect(placesAt(places, 0, 0)).toEqual([])
+      expect(placesAt(places, 0, 1)).toEqual(['0/1/Room_Big'])
+    })
+
+    it('splits only across rooms that are free in that slot', () => {
+      const roomC = room('Room_C', 40)
+      const schedule = scheduleWith(
+        new ExamAssignment('C0', 'Room_A', slot(0, 0), ['x']),
+        new ExamAssignment('C8', 'Room_A', slot(0, 2), ['x']),
+        new ExamAssignment('C9', 'Room_B', slot(0, 2), ['y']),
+      )
+      const places = placesFor(courseOf('C1', 50), contextFor(schedule, [roomA, roomB, roomC]))
+
+      expect(placesAt(places, 0, 0)).toEqual(['0/0/Room_B+Room_C'])
+      expect(placesAt(places, 0, 1)).toEqual(['0/1/Room_A+Room_B'])
+      // Only Room_C is free, and 40 seats cannot hold 50 students.
+      expect(placesAt(places, 0, 2)).toEqual([])
+    })
+
+    it('does not split when multi-room courses are turned off', () => {
+      const config = { ...DEFAULT_SCHEDULER_CONFIG, allowMultiRoomCourses: false }
+
+      expect(
+        placesFor(courseOf('C1', 50), contextFor(scheduleWith(), [roomA, roomB], config)),
+      ).toEqual([])
+    })
+
+    it('offers every slot of the largest relaxed period, 10 days × 6 slots', () => {
+      const period = new Schedule(relaxation.maxDaysCount, relaxation.maxSlotsPerDay)
+      const lastDay = relaxation.maxDaysCount - 1
+      const single = placesFor(courseOf('C1', 1), contextFor(period, [roomA]))
+      const split = placesFor(courseOf('C2', 50), contextFor(period))
+
+      expect(single).toHaveLength(60)
+      expect(single.at(-1)).toBe(`${lastDay}/${LAST_RELAXED_SLOT}/Room_A`)
+      expect(split).toHaveLength(60)
+      expect(split.at(-1)).toBe(`${lastDay}/${LAST_RELAXED_SLOT}/Room_A+Room_B`)
+    })
   })
 
   it('returns only candidates that satisfy every hard rule, and misses none', () => {
@@ -621,6 +715,83 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
     )
     // 20 pairwise conflicting exams fit only after relaxation to 7 days × 6 slots (D-01 note).
     expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 7, slotsPerDay: 6 })
+  })
+
+  /** 50 students: no 40-seat room holds them alone, two together do (D-04). */
+  const bigCourse = () =>
+    new Course(
+      'BIG',
+      'BIG',
+      Array.from({ length: 50 }, (_, i) => `b${i}`),
+    )
+  const twoRooms = () => [new Classroom('R1', 40), new Classroom('R2', 40)]
+
+  it('places a course split across two rooms, with every student seated once (D-04)', () => {
+    vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
+      (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
+    )
+    const course = bigCourse()
+    const classrooms = twoRooms()
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses: [course],
+      classrooms,
+      daysCount: DEFAULT_SCHEDULER_CONFIG.daysCount,
+      slotsPerDay: DEFAULT_SCHEDULER_CONFIG.slotsPerDay,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied).toEqual([])
+    const parts = result.schedule!.assignments
+    expect(parts.map((part) => part.classroomId)).toEqual(['R1', 'R2'])
+    expect(new Set(parts.map((part) => part.timeSlot))).toHaveLength(1)
+    expect(parts.map((part) => part.studentIds.length)).toEqual([40, 10])
+    expect(parts.flatMap((part) => part.studentIds).sort()).toEqual(
+      [...course.enrolledStudentIds].sort(),
+    )
+    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('undoes every part of a split course when the search of a period fails', () => {
+    // In 1 day × 6 slots, MRV places BIG first (6 split candidates against 12 for each
+    // one-student course), then three courses of s1 never fit one day (SR-01), so the search
+    // has to undo BIG as well. Relaxation then adds a second day, where the run succeeds.
+    vi.spyOn(ScheduleConstraintValidator.prototype, 'validateFullSchedule').mockImplementation(
+      (schedule, _students, classrooms) => fakeValidateFullSchedule(schedule, classrooms),
+    )
+    const roots: Schedule[] = []
+    let placedSplitInFirstPeriod = false
+    class UndoProbe extends ExamSchedulerEngine {
+      protected override backtrackSolver(courseIndex: number, schedule: Schedule): boolean {
+        if (courseIndex === 0) roots.push(schedule)
+        const bigParts = schedule.assignments.filter((part) => part.courseId === 'BIG').length
+        if (roots.length === 1 && bigParts === 2) placedSplitInFirstPeriod = true
+        return super.backtrackSolver(courseIndex, schedule)
+      }
+    }
+    const twoDays: SchedulerConfig = {
+      ...DEFAULT_SCHEDULER_CONFIG,
+      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 6, maxDaysCount: 2 },
+    }
+    const classrooms = twoRooms()
+    const result = new UndoProbe({
+      students: [],
+      courses: [bigCourse(), ...['A', 'B', 'C'].map((id) => new Course(id, id, ['s1']))],
+      classrooms,
+      daysCount: 1,
+      slotsPerDay: 6,
+      config: twoDays,
+    }).generateSchedule()
+
+    expect(placedSplitInFirstPeriod).toBe(true)
+    expect(roots).toHaveLength(2)
+    expect(roots[0].assignments).toEqual([])
+    // The run that succeeds holds BIG exactly twice, once per room, and nothing left over.
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied).toHaveLength(1)
+    expect(result.schedule!.assignments.filter((part) => part.courseId === 'BIG')).toHaveLength(2)
+    expect(result.schedule!.assignments).toHaveLength(5)
+    expect(fakeValidateFullSchedule(result.schedule!, classrooms)).toEqual([])
   })
 })
 
