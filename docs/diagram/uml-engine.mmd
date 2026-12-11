@@ -20,13 +20,14 @@ classDiagram
     #backtrackCount: number
     #bestDepth: number
     #bestAssignments: ExamAssignment[]
+    #blockedCourse: Course | null
     +generateSchedule() ScheduleResult
     #backtrackSolver(courseIndex, schedule) boolean
     #relaxConstraints() void
     #periodCanFit() boolean
     #reportProgress(phase, percent, message, force) void
   }
-  note for ExamSchedulerEngine "Options: students, courses, classrooms, daysCount, slotsPerDay,<br>config?, validator?, onProgress?, isCancelled?.<br>MRV course choice + least-constraining value (scoreCandidate).<br>SR-08: validateFullSchedule must return [] before success."
+  note for ExamSchedulerEngine "Options: students, courses, classrooms, daysCount, slotsPerDay,<br>config?, validator?, onProgress?, isCancelled?.<br>MRV course choice; rankCandidates: smallest rooms first, then scoreCandidate (D-04 amendment).<br>blockedCourse: the course that stopped the deepest branch, for the conflict report.<br>SR-08: validateFullSchedule must return [] before success."
 
   class ConflictGraph {
     #adjacency: Map~string, Map~
@@ -40,6 +41,7 @@ classDiagram
 
   class scoring {
     <<module>>
+    +rankCandidates(candidates, schedule, config) CandidateAssignment[]
     +scoreCandidate(candidate, schedule, config) number
     +scoreSchedule(schedule, config) number
   }

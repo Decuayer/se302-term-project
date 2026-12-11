@@ -40,6 +40,29 @@ export function scoreCandidate(
 }
 
 /**
+ * Orders the candidates of one course for the search (least-constraining value first).
+ * Room size decides first (T-0 decision D-04, amendment of 11.12.2026): the candidate whose
+ * classrooms offer the fewest seats comes first, so large rooms stay free for large courses.
+ * Only candidates with the same number of seats are ordered by scoreCandidate, which prefers a
+ * room already in use (SR-07) and the lighter day (SR-06). The sort is stable, so full ties keep
+ * the generator's (day, slot, classroom) order and the run stays deterministic.
+ */
+export function rankCandidates(
+  candidates: readonly CandidateAssignment[],
+  schedule: Schedule,
+  config: SchedulerConfig,
+): CandidateAssignment[] {
+  return candidates
+    .map((candidate) => ({
+      candidate,
+      seats: candidate.classrooms.reduce((sum, room) => sum + room.capacity, 0),
+      cost: scoreCandidate(candidate, schedule, config),
+    }))
+    .sort((a, b) => a.seats - b.seats || a.cost - b.cost)
+    .map(({ candidate }) => candidate)
+}
+
+/**
  * Overall quality of a complete schedule.
  * Acceptance: an optimized run scores better than an unoptimized baseline on the sample data.
  */

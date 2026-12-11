@@ -26,7 +26,7 @@ import type { Student } from '../models/Student'
 import { TimeSlot } from '../models/TimeSlot'
 import { ConflictGraph } from './ConflictGraph'
 import { nextRelaxationStep, type RelaxationStep } from './relaxation'
-import { scoreCandidate, scoreSchedule } from './scoring'
+import { rankCandidates, scoreSchedule } from './scoring'
 
 /** Minimum time between two `searching` progress events, so the IPC channel is not flooded. */
 const PROGRESS_INTERVAL_MS = 100
@@ -186,13 +186,8 @@ export class ExamSchedulerEngine {
     this.orderedCourses[courseIndex] = course
     // Later branches reorder the courses again, so remember the pick now for the conflict report.
     if (isDeepest) this.blockedCourse = course
-    // Least-constraining value first (D4-4); the sort is stable, so ties keep the
-    // generator's (day, slot, classroom) order and the run stays deterministic.
-    const ordered = candidates
-      .map((candidate) => ({ candidate, cost: scoreCandidate(candidate, schedule, this.config) }))
-      .sort((a, b) => a.cost - b.cost)
-
-    for (const { candidate } of ordered) {
+    // Smallest rooms first, then least-constraining value (D-04 amendment, D4-4).
+    for (const candidate of rankCandidates(candidates, schedule, this.config)) {
       const { dayIndex, slotIndex } = candidate.timeSlot
       const timeSlot = new TimeSlot(
         dayIndex,

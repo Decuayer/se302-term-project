@@ -13,7 +13,7 @@ import {
 import { ConflictGraph } from '../../../src/core/engine/ConflictGraph'
 import { ExamSchedulerEngine } from '../../../src/core/engine/ExamSchedulerEngine'
 import { nextRelaxationStep, type RelaxationStep } from '../../../src/core/engine/relaxation'
-import { scoreCandidate, scoreSchedule } from '../../../src/core/engine/scoring'
+import { rankCandidates, scoreCandidate, scoreSchedule } from '../../../src/core/engine/scoring'
 import { Classroom } from '../../../src/core/models/Classroom'
 import { Course } from '../../../src/core/models/Course'
 import { ExamAssignment } from '../../../src/core/models/ExamAssignment'
@@ -694,6 +694,84 @@ describe('scoring [D4-4]', () => {
     const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 3 } }
 
     expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
+  })
+
+  describe('room preference (D-04 amendment)', () => {
+    /** Runs the engine on courses with disjoint students and returns course → rooms. */
+    function roomsOf(courses: [string, number][], classrooms: Classroom[]) {
+      const result = new ExamSchedulerEngine({
+        students: [],
+        courses: courses.map(
+          ([id, size]) =>
+            new Course(
+              id,
+              id,
+              Array.from({ length: size }, (_, i) => `${id}${i}`),
+            ),
+        ),
+        classrooms,
+        daysCount: 5,
+        slotsPerDay: 4,
+      }).generateSchedule()
+      expect(result.success).toBe(true)
+      expect(audit(result.schedule!, classrooms)).toEqual([])
+      const rooms: Record<string, string[]> = {}
+      for (const exam of result.schedule!.assignments) {
+        ;(rooms[exam.courseId] ??= []).push(exam.classroomId)
+      }
+      return rooms
+    }
+
+    it('puts a 30-student course in the free 40-seat room, not the 60-seat room', () => {
+      const rooms = [new Classroom('R60', 60), new Classroom('R40', 40)]
+      expect(roomsOf([['C', 30]], rooms)).toEqual({ C: ['R40'] })
+    })
+
+    it('prefers the smallest fitting room over a larger room already in use', () => {
+      // BIG only fits R60; SMALL then takes the free R40, not the used R60
+      const rooms = [new Classroom('R60', 60), new Classroom('R40', 40)]
+      expect(
+        roomsOf(
+          [
+            ['BIG', 50],
+            ['SMALL', 30],
+          ],
+          rooms,
+        ),
+      ).toEqual({ BIG: ['R60'], SMALL: ['R40'] })
+    })
+
+    it('prefers a room already in use between two equally small rooms', () => {
+      const schedule = new Schedule(2, 4, [exam('A', 'R2', 0, 0)])
+      const slot = new TimeSlot(1, 0, '')
+      const r1 = new Classroom('R1', 40)
+      const r2 = new Classroom('R2', 40)
+
+      const ranked = rankCandidates(
+        [
+          { timeSlot: slot, classrooms: [r1] },
+          { timeSlot: slot, classrooms: [r2] },
+        ],
+        schedule,
+        config,
+      )
+      expect(ranked.map((candidate) => candidate.classrooms[0].classroomId)).toEqual(['R2', 'R1'])
+      expect(
+        roomsOf(
+          [
+            ['A', 30],
+            ['B', 30],
+          ],
+          [r1, r2],
+        ),
+      ).toEqual({ A: ['R1'], B: ['R1'] })
+    })
+
+    it('splits a course only when no single room fits, over the fewest rooms', () => {
+      const rooms = [new Classroom('R40a', 40), new Classroom('R40b', 40), new Classroom('R60', 60)]
+      expect(roomsOf([['FITS', 50]], rooms)).toEqual({ FITS: ['R60'] })
+      expect(roomsOf([['SPLIT', 70]], rooms)).toEqual({ SPLIT: ['R60', 'R40a'] })
+    })
   })
 
   it('charges a split candidate once for each room not used yet (D-04)', () => {
