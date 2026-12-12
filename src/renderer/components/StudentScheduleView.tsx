@@ -2,9 +2,15 @@ import { useMemo, useState } from 'react'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
+import { useAppStore } from '../store/useAppStore'
 import { EmptyState } from './EmptyState'
 import { indexDailySchedule } from '../lib/dailySchedule'
-import { indexStudentExams, summarizeStudentExams, type StudentExam } from '../lib/studentSchedule'
+import {
+  indexStudentExams,
+  listStudentIds,
+  summarizeStudentExams,
+  type StudentExam,
+} from '../lib/studentSchedule'
 import styles from '../styles/studentSchedule.module.css'
 import { DataTable, type DataTableColumn } from './DataTable'
 import { useLanguage } from './LanguageProvider'
@@ -24,6 +30,7 @@ const messages = {
     demoEmpty: 'Load the shared sample timetable to explore student schedules in Demo Mode.',
     loadDemo: 'Load sample timetable',
     noStudents: 'The current timetable contains no scheduled student IDs.',
+    noExams: 'No exams scheduled for this student.',
     summary: 'Student summary',
     exams: 'Total exams',
     days: 'Exam days',
@@ -56,6 +63,7 @@ const messages = {
     demoEmpty: 'Demo Modunda öğrenci sınavlarını incelemek için ortak örnek çizelgeyi yükleyin.',
     loadDemo: 'Örnek çizelgeyi yükle',
     noStudents: 'Mevcut çizelgede öğrenci numarası bulunmuyor.',
+    noExams: 'Bu öğrenci için planlanmış sınav yok.',
     summary: 'Öğrenci özeti',
     exams: 'Toplam sınav',
     days: 'Sınav günü sayısı',
@@ -83,6 +91,8 @@ export function StudentScheduleView() {
   const { language, text } = useLanguage()
   const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
+  const realStudentIds = useAppStore((state) => state.lastResult?.studentIds)
+  const studentIds = (demo ? demo.lastResult?.studentIds : realStudentIds) ?? []
   const copy = messages[language]
 
   return (
@@ -97,7 +107,11 @@ export function StudentScheduleView() {
         </p>
       )}
       {schedule ? (
-        <StudentTimetable schedule={schedule} key={demo ? 'demo' : 'real'} />
+        <StudentTimetable
+          schedule={schedule}
+          studentIds={studentIds}
+          key={demo ? 'demo' : 'real'}
+        />
       ) : (
         <EmptyState
           title={copy.noSchedule}
@@ -119,22 +133,29 @@ export function StudentScheduleView() {
   )
 }
 
-function StudentTimetable({ schedule }: { schedule: ScheduleDto }) {
+function StudentTimetable({
+  schedule,
+  studentIds,
+}: {
+  schedule: ScheduleDto
+  studentIds: readonly string[]
+}) {
   const { language, numbers, text } = useLanguage()
   const copy = messages[language]
   const { courseView } = text
   const byStudent = useMemo(() => indexStudentExams(schedule), [schedule])
   const slots = useMemo(() => indexDailySchedule(schedule).rows, [schedule])
   const ids = useMemo(
-    () => [...byStudent.keys()].sort(new Intl.Collator(language, { numeric: true }).compare),
-    [byStudent, language],
+    () =>
+      listStudentIds(studentIds, byStudent, new Intl.Collator(language, { numeric: true }).compare),
+    [studentIds, byStudent, language],
   )
   const [query, setQuery] = useState('')
   const [requestedId, setRequestedId] = useState<string | null>(null)
 
   if (ids.length === 0) return <p className="exam-panel exam-glass">{copy.noStudents}</p>
 
-  const selectedId = requestedId !== null && byStudent.has(requestedId) ? requestedId : ids[0]
+  const selectedId = requestedId !== null && ids.includes(requestedId) ? requestedId : ids[0]
   const normalizedQuery = query.trim().toLowerCase()
   const matches = ids.filter((id) => id.toLowerCase().includes(normalizedQuery))
   const { rows, dayCount, incompleteDays, incompleteTiming, issues } = summarizeStudentExams(
@@ -261,6 +282,7 @@ function StudentTimetable({ schedule }: { schedule: ScheduleDto }) {
               ))}
             </ul>
           )}
+          {rows.length === 0 && <p className="mt-2 font-medium">{copy.noExams}</p>}
           {incompleteTiming && <p className="exam-muted mt-2">{copy.incomplete}</p>}
         </div>
         <p className="exam-muted">{copy.checksHint}</p>
@@ -275,7 +297,12 @@ function StudentTimetable({ schedule }: { schedule: ScheduleDto }) {
           aria-labelledby="student-timetable-title"
           tabIndex={0}
         >
-          <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} />
+          <DataTable
+            columns={columns}
+            rows={rows}
+            getRowKey={(row) => row.key}
+            emptyMessage={copy.noExams}
+          />
         </div>
       </section>
       <section className="exam-panel exam-glass print:hidden">

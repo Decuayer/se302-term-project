@@ -114,3 +114,16 @@ export function summarizeDay(exams: StudentExam[]) {
     gapSlots,
   }
 }
+
+export function listStudentIds(
+  importedIds: readonly string[],
+  byStudent: Map<string, StudentExam[]>,
+  compare: (a: string, b: string) => number,
+) {
+  const ids = new Set(byStudent.keys())
+  for (const id of importedIds) {
+    const trimmed = id.trim()
+    if (trimmed) ids.add(trimmed)
+  }
+  return [...ids].sort(compare)
+}

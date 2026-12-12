@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fixtures from '../../src/renderer/demo/fixtures.json'
 import {
   indexStudentExams,
+  listStudentIds,
   summarizeDay,
   summarizeStudentExams,
   type StudentExam,
@@ -158,5 +159,47 @@ describe('Student calendar day summary on a relaxed period (D6-3, D-02)', () => 
       '09:00–11:00',
       'Extra slot 5',
     ])
+  })
+})
+
+describe('Student search list (FR-10)', () => {
+  const compare = new Intl.Collator('en', { numeric: true }).compare
+  const schedule: ScheduleDto = {
+    daysCount: 1,
+    slotsPerDay: 2,
+    assignments: [
+      {
+        courseId: 'C1',
+        classroomId: 'R1',
+        timeSlot: { dayIndex: 0, slotIndex: 0, timeLabel: '09:00' },
+        studentIds: ['Std_ID_002', 'Std_ID_010'],
+      },
+    ],
+  }
+  const byStudent = indexStudentExams(schedule)
+
+  it('offers a student who has no exams', () => {
+    const ids = listStudentIds(['Std_ID_002', 'Std_ID_003', 'Std_ID_010'], byStudent, compare)
+    expect(ids).toEqual(['Std_ID_002', 'Std_ID_003', 'Std_ID_010'])
+    expect(byStudent.get('Std_ID_003')).toBeUndefined()
+  })
+
+  it('keeps scheduled students, merges duplicates and drops blank IDs', () => {
+    expect(listStudentIds([' Std_ID_002 ', '', 'Std_ID_001'], byStudent, compare)).toEqual([
+      'Std_ID_001',
+      'Std_ID_002',
+      'Std_ID_010',
+    ])
+  })
+
+  it('offers all 250 sample students, although only 239 have exams', () => {
+    const allIds = Array.from(
+      { length: 250 },
+      (_, index) => `Std_ID_${String(index + 1).padStart(3, '0')}`,
+    )
+    const demoSchedule = fixtures.schedule as ScheduleDto
+    const scheduled = indexStudentExams(demoSchedule)
+    expect(scheduled.size).toBe(239)
+    expect(listStudentIds(allIds, scheduled, compare)).toHaveLength(250)
   })
 })
