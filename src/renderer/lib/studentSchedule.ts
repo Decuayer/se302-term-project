@@ -114,3 +114,28 @@ export function summarizeDay(exams: StudentExam[]) {
     gapSlots,
   }
 }
+
+/**
+ * Every student ID the search offers (FR-10, #19): the imported IDs from the run result
+ * (`studentIds`, D-07), which include students without exams, plus any ID in the schedule.
+ * An older result without `studentIds` therefore still lists the scheduled students.
+ * IDs are trimmed, blanks and duplicates dropped, and the list is sorted with `compare`.
+ */
+export function listStudentIds(
+  importedIds: readonly string[],
+  byStudent: Map<string, StudentExam[]>,
+  compare: (a: string, b: string) => number,
+) {
+  const ids = new Set(byStudent.keys())
+  for (const id of importedIds) {
+    const trimmed = id.trim()
+    if (trimmed) ids.add(trimmed)
+  }
+  return [...ids].sort(compare)
+}
+
+/** The IDs that contain `query`, ignoring case and surrounding spaces; all IDs for an empty query. */
+export function filterStudentIds(ids: readonly string[], query: string): string[] {
+  const needle = query.trim().toLowerCase()
+  return ids.filter((id) => id.toLowerCase().includes(needle))
+}
