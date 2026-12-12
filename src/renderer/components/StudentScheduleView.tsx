@@ -6,6 +6,7 @@ import { useAppStore } from '../store/useAppStore'
 import { EmptyState } from './EmptyState'
 import { indexDailySchedule } from '../lib/dailySchedule'
 import {
+  filterStudentIds,
   indexStudentExams,
   listStudentIds,
   summarizeStudentExams,
@@ -156,8 +157,7 @@ function StudentTimetable({
   if (ids.length === 0) return <p className="exam-panel exam-glass">{copy.noStudents}</p>
 
   const selectedId = requestedId !== null && ids.includes(requestedId) ? requestedId : ids[0]
-  const normalizedQuery = query.trim().toLowerCase()
-  const matches = ids.filter((id) => id.toLowerCase().includes(normalizedQuery))
+  const matches = filterStudentIds(ids, query)
   const { rows, dayCount, incompleteDays, incompleteTiming, issues } = summarizeStudentExams(
     byStudent.get(selectedId) ?? [],
   )
