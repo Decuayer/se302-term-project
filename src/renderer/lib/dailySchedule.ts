@@ -1,8 +1,10 @@
+import { getSlotLabel } from '../../core/config/defaults'
 import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
 
 export interface DailySlotRow {
   slotIndex: number
-  timeLabel: string | null
+  /** The label the exams carry, or the D-02 default for a slot that no exam uses (#52). */
+  timeLabel: string
 }
 
 export interface DailyScheduleIndex {
@@ -35,7 +37,7 @@ export function indexDailySchedule(schedule: ScheduleDto): DailyScheduleIndex {
   return {
     rows: Array.from({ length: schedule.slotsPerDay }, (_, slotIndex) => ({
       slotIndex,
-      timeLabel: timeLabels.get(slotIndex) ?? null,
+      timeLabel: timeLabels.get(slotIndex) ?? getSlotLabel(slotIndex),
     })),
     assignmentsByCell,
   }

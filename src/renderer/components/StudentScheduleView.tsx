@@ -5,6 +5,7 @@ import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { useAppStore } from '../store/useAppStore'
 import { EmptyState } from './EmptyState'
 import { indexDailySchedule } from '../lib/dailySchedule'
+import { slotLabel } from '../lib/slotLabels'
 import {
   filterStudentIds,
   indexStudentExams,
@@ -177,10 +178,9 @@ function StudentTimetable({
       key: 'time',
       header: courseView.time,
       render: (row) =>
-        row.timeLabel ||
-        (row.slotIndex === null
-          ? text.unavailable
-          : courseView.slotNumber(numbers.format(row.slotIndex + 1))),
+        row.slotIndex === null
+          ? row.timeLabel || text.unavailable
+          : slotLabel(row.slotIndex, row.timeLabel, language),
     },
     { key: 'room', header: courseView.room, render: (row) => row.classroomId || text.unavailable },
   ]
@@ -312,9 +312,8 @@ function StudentTimetable({
             <StudentCalendarCard
               key={dayIndex}
               dayIndex={dayIndex}
-              slotLabels={slots.map(
-                ({ slotIndex, timeLabel }) =>
-                  timeLabel || courseView.slotNumber(numbers.format(slotIndex + 1)),
+              slotLabels={slots.map(({ slotIndex, timeLabel }) =>
+                slotLabel(slotIndex, timeLabel, language),
               )}
               exams={rows.filter((exam) => exam.dayIndex === dayIndex)}
             />

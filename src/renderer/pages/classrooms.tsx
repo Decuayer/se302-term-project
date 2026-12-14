@@ -17,6 +17,7 @@ import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
+import { slotLabel } from '../lib/slotLabels'
 
 export default function ClassroomsPage() {
   const { text, numbers } = useLanguage()
@@ -86,7 +87,7 @@ function ClassroomMatrix({
   classroomId: string
   capacity: number | undefined
 }) {
-  const { text, numbers } = useLanguage()
+  const { language, text, numbers } = useLanguage()
   const copy = text.classroomView
   const { rows, assignmentsByCell } = useMemo(() => indexDailySchedule(schedule), [schedule])
   const columns: DataTableColumn<DailySlotRow>[] = [
@@ -95,7 +96,7 @@ function ClassroomMatrix({
       header: text.courseView.time,
       render: ({ timeLabel, slotIndex }) => (
         <span className="font-medium whitespace-nowrap">
-          {timeLabel ?? text.courseView.slotNumber(numbers.format(slotIndex + 1))}
+          {slotLabel(slotIndex, timeLabel, language)}
         </span>
       ),
     },

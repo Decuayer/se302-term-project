@@ -4,6 +4,7 @@ import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { EmptyState } from './EmptyState'
 import { demoMessages } from '../demo/messages'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
+import { slotLabel } from '../lib/slotLabels'
 import styles from '../styles/dailySchedule.module.css'
 import { useLanguage } from './LanguageProvider'
 import { SlotCard } from './SlotCard'
@@ -18,7 +19,6 @@ const messages = {
     filter: 'Exam day',
     allDays: 'All days',
     day: (number: string) => `Day ${number}`,
-    slot: (number: string) => `Slot ${number}`,
     timeSlot: 'Time slot',
     occupied: 'Occupied',
     available: 'Available',
@@ -47,7 +47,6 @@ const messages = {
     filter: 'Sınav günü',
     allDays: 'Tüm günler',
     day: (number: string) => `${number}. gün`,
-    slot: (number: string) => `${number}. oturum`,
     timeSlot: 'Oturum',
     occupied: 'Dolu',
     available: 'Uygun',
@@ -318,17 +317,17 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                     <circle cx="8" cy="8" r="5.5" />
                     <path d="M8 4.5V8l2.25 1.5" />
                   </svg>
-                  <span>{timeLabel || copy.slot(numbers.format(slotIndex + 1))}</span>
+                  <span>{slotLabel(slotIndex, timeLabel, language)}</span>
                 </th>
                 {visibleDays.map((dayIndex) => {
                   const assignments = assignmentsByCell.get(dailyCellKey(dayIndex, slotIndex)) ?? []
-                  const slotLabel = timeLabel || copy.slot(numbers.format(slotIndex + 1))
+                  const label = slotLabel(slotIndex, timeLabel, language)
                   return (
                     <td key={dayIndex} className={styles.dayCell}>
                       {assignments.length > 0 ? (
                         <div
                           className={styles.assignments}
-                          aria-label={`${copy.day(numbers.format(dayIndex + 1))}, ${slotLabel}: ${copy.exams(numbers.format(assignments.length))}`}
+                          aria-label={`${copy.day(numbers.format(dayIndex + 1))}, ${label}: ${copy.exams(numbers.format(assignments.length))}`}
                         >
                           {assignments.map((assignment, index) => (
                             <SlotCard
@@ -369,8 +368,8 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
             {selectedExams.map(({ classroomId, timeSlot, studentIds }, index) => (
               <li key={index}>
                 {copy.day(numbers.format(timeSlot.dayIndex + 1))} ·{' '}
-                {timeSlot.timeLabel || copy.slot(numbers.format(timeSlot.slotIndex + 1))} ·{' '}
-                {classroomId} · {copy.students(numbers.format(studentIds.length))}
+                {slotLabel(timeSlot.slotIndex, timeSlot.timeLabel, language)} · {classroomId} ·{' '}
+                {copy.students(numbers.format(studentIds.length))}
               </li>
             ))}
           </ul>
@@ -417,7 +416,7 @@ function PrintDocument({
       ? copy.allDays
       : visibleDays.map((day) => copy.day(numbers.format(day + 1))).join(', ')
   const timeLabel = ({ slotIndex, timeLabel: label }: DailySlotRow) =>
-    label || copy.slot(numbers.format(slotIndex + 1))
+    slotLabel(slotIndex, label, language)
 
   return (
     <div className={styles.printDocument} data-print-mode={mode}>
