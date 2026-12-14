@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-// Runs on Playwright's bundled Chromium, so it works on any OS and in a Linux CI job.
-const demoBaseUrl = process.env.DEMO_BASE_URL
-
+// Runs on Playwright's bundled Chromium, so it works on any OS and in a Linux CI job. The
+// renderer's development server is started by playwright.config.ts (project "demo"); set
+// DEMO_BASE_URL to use a server that is already running.
 test.describe('Demo navigation', () => {
-  test.skip(!demoBaseUrl, 'Set DEMO_BASE_URL to a running development renderer.')
-
   test('keeps Demo Mode active and opens demo-compatible result pages', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('exam-studio.language', 'en')
@@ -18,7 +16,7 @@ test.describe('Demo navigation', () => {
         printWindow.__printCalls += 1
       }
     })
-    await page.goto(`${demoBaseUrl}/import/`)
+    await page.goto('/import/')
     await expect(
       page.getByText('Open the desktop app to import files and check their status.'),
     ).toBeVisible()
