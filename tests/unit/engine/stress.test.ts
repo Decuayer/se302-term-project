@@ -1,7 +1,7 @@
 /**
  * Engine stress tests on generated data (D4-6). Only sizes that finish in about a second run
  * here; the slow sizes are in the benchmark (npm run benchmark, docs/benchmark.md).
- * Owner: Alp Salín - D4-6
+ * Owner: Alp Salın - D4-6
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'

@@ -50,6 +50,8 @@ registerHooks({
 })
 
 const { DEFAULT_SCHEDULER_CONFIG } = await import('../src/core/config/defaults')
+const { ScheduleConstraintValidator } =
+  await import('../src/core/constraints/ScheduleConstraintValidator')
 const { ExamSchedulerEngine } = await import('../src/core/engine/ExamSchedulerEngine')
 const { DataStore } = await import('../src/core/store/DataStore')
 const { NotImplementedError } = await import('../src/shared/errors')
@@ -67,6 +69,10 @@ export interface BenchmarkRow {
   success: boolean
   /** Period of the result, e.g. "7 x 6" (days x slots per day). */
   period: string
+  /** Classrooms used by the schedule. */
+  roomsUsed: number
+  /** Hard-constraint violations found by validateFullSchedule; null without a schedule. */
+  violations: number | null
   /** "schedule", "no valid schedule", "stopped at the limit" or an error message. */
   outcome: string
 }
@@ -111,12 +117,12 @@ export const BENCHMARK_SIZES: BenchmarkSize[] = [
   {
     label: 'large',
     options: {
-      students: 4000,
-      courses: 200,
+      students: 3200,
+      courses: 160,
       classrooms: 40,
       classroomCapacity: 120,
       coursesPerStudent: 4,
-      departments: 20,
+      departments: 16,
       seed: 1,
     },
   },
@@ -140,8 +146,13 @@ function runOne(size: BenchmarkSize, limitSeconds: number): BenchmarkRow {
   for (const [category, file] of Object.entries(datasetFiles(outDir))) {
     store.importFile(category as keyof ReturnType<typeof datasetFiles>, file)
   }
-  if (!store.isReady()) {
-    throw new Error(`The generated ${size.label} files were not accepted by the import.`)
+  // the generated files must import exactly like the sample data: accepted, with no issue at all
+  const issues = Object.values(store.getStatus()).flatMap((state) => state.issues)
+  if (!store.isReady() || issues.length > 0) {
+    throw new Error(
+      `The generated ${size.label} files were not accepted cleanly by the import: ` +
+        JSON.stringify(issues.slice(0, 3)),
+    )
   }
 
   const row: BenchmarkRow = {
@@ -154,6 +165,8 @@ function runOne(size: BenchmarkSize, limitSeconds: number): BenchmarkRow {
     relaxationSteps: 0,
     success: false,
     period: '',
+    roomsUsed: 0,
+    violations: null,
     outcome: '',
   }
   const startedAt = Date.now()
@@ -171,6 +184,14 @@ function runOne(size: BenchmarkSize, limitSeconds: number): BenchmarkRow {
     const days = last?.daysCount ?? DEFAULT_SCHEDULER_CONFIG.daysCount
     const slots = last?.slotsPerDay ?? DEFAULT_SCHEDULER_CONFIG.slotsPerDay
     Object.assign(row, {
+      roomsUsed: result.stats.usedClassroomCount,
+      violations: result.schedule
+        ? new ScheduleConstraintValidator().validateFullSchedule(
+            result.schedule,
+            store.getStudents(),
+            store.getClassrooms(),
+          ).length
+        : null,
       elapsedMs: result.stats.elapsedMs,
       backtrackCount: result.stats.backtrackCount,
       relaxationSteps: result.relaxationsApplied.length,

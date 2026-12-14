@@ -57,7 +57,8 @@ describe('generateDataset [D4-6]', () => {
 
     for (const state of Object.values(status)) {
       expect(state.status).toBe('accepted')
-      expect(state.issues.filter((issue) => issue.severity === 'error')).toEqual([])
+      // no errors and no warnings either, exactly like the sample files
+      expect(state.issues).toEqual([])
     }
     expect(store.isReady()).toBe(true)
     expect(status.students.recordCount).toBe(120)
