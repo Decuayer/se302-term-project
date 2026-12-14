@@ -3,7 +3,8 @@ import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
 
 export interface DailySlotRow {
   slotIndex: number
-  timeLabel: string | null
+  /** The label the exams carry, or the D-02 default for a slot that no exam uses (#52). */
+  timeLabel: string
 }
 
 export interface DailyScheduleIndex {
