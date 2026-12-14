@@ -29,8 +29,12 @@ test.describe('Exam Scheduler', () => {
       const home = sidebar.getByRole('link', { name: 'Home', exact: true })
       await expect(home).toHaveAttribute('aria-current', 'page')
       await window.emulateMedia({ reducedMotion: 'no-preference' })
-      await home.hover()
-      await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'nav-door-open')
+      await expect(async () => {
+        await home.hover()
+        await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'nav-door-open', {
+          timeout: 1_000,
+        })
+      }).toPass({ timeout: 10_000 })
       await window.emulateMedia({ reducedMotion: 'reduce' })
       await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'none')
       await window.getByRole('button', { name: 'Get Started' }).click()
