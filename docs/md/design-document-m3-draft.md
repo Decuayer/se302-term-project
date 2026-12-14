@@ -2,7 +2,7 @@
 
 This file holds the corrected text for the final design document ("Design Document for Exam Scheduler", Milestone 2 version `docs/SE302_DesignDocument_1_11.pdf`). It follows the sections of the M2 document. For every section it says whether the M2 text stays, and gives the full new text where it changes, ready to paste.
 
-- **Sources:** the code on `main` after #68, the figures in `docs/diagram/`, the team decisions D-01 to D-09 in `docs/md/decisions.md`, and the differences listed in the PR #59 description.
+- **Sources:** the code on `main` after #75, the figures in `docs/diagram/`, the team decisions D-01 to D-09 in `docs/md/decisions.md`, and the differences listed in the PR #59 description.
 - **Open work:** text that depends on work not finished yet is marked **[to be completed: …]**. This concerns the conflict report (D3-6) and the exports (D2-5, D2-6), which follow in v1.1 (D-09).
 - **Figures:** the list at the end names the file in `docs/diagram/` to insert for each one.
 
@@ -162,6 +162,10 @@ Replace Table 2:
   - `schedule.addAssignment(candidate)` becomes "append one assignment per classroom"
   - `removeAssignment(courseId)` becomes "remove the course's assignments"
   - "mark course blocked" stays and records `blockedCourse`
+
+**New paragraph after the notes for Figures 8 and 9 (performance, D4-5 and D4-6):**
+
+> The engine schedules the sample data in about 0.05 seconds, far below the target of 5 seconds; a unit test fails if it takes longer. To see how the engine behaves on larger inputs, a generator writes synthetic input files in the same four formats (`npm run dataset:generate`), and a benchmark imports them like the application and runs the engine (`npm run benchmark`, results in `docs/benchmark.md`). Students there take four courses of their own department. With 2000 students and 100 courses, a schedule is found in about 4 to 7 seconds; with 3200 students and 160 courses in about 18 to 30 seconds, depending on the computer, always in the default 5 × 4 period, without backtracking and without any violation. The time grows with about the cube of the number of courses, because at every step the engine re-evaluates every unplaced course to choose the most constrained one. At about 200 courses a run approaches the limit of 60 seconds (decision D-05), and the run is stopped with a clear message instead of blocking the application. Inputs of the size in the project description finish in well under a second.
 
 ### Running the Scheduler in the Background
 
