@@ -152,7 +152,6 @@ export class ExamSchedulerEngine {
    * @returns true when all courses from courseIndex onward were placed
    */
   protected backtrackSolver(courseIndex: number, schedule: Schedule): boolean {
-    // TODO [D4-5 | Alp Salın]: Add forward checking and Set/bitset based conflict lookups.
     if (this.isCancelled()) {
       this.cancelled = true
       return false
