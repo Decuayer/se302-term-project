@@ -1,3 +1,4 @@
+import { getSlotLabel } from '../../core/config/defaults'
 import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
 
 export interface DailySlotRow {
@@ -35,7 +36,7 @@ export function indexDailySchedule(schedule: ScheduleDto): DailyScheduleIndex {
   return {
     rows: Array.from({ length: schedule.slotsPerDay }, (_, slotIndex) => ({
       slotIndex,
-      timeLabel: timeLabels.get(slotIndex) ?? null,
+      timeLabel: timeLabels.get(slotIndex) ?? getSlotLabel(slotIndex),
     })),
     assignmentsByCell,
   }
