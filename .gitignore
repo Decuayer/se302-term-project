@@ -35,6 +35,8 @@ next-env.d.ts
 # ---------------------------------------------------------------
 coverage/
 test-results/
+# generated stress-test and benchmark data sets (npm run dataset:generate / benchmark, D4-6)
+/tmp/
 playwright-report/
 blob-report/
 playwright/.cache/
