@@ -1,6 +1,6 @@
 /**
  * Unit tests for the scheduling engine.
- * Owner: Alp Salın - D4-1, D4-2, D4-3, D4-4, D4-5
+ * Owner: Alp Salın - D4-1, D4-2, D4-3, D4-4 (the D4-5 target is in performance.test.ts)
  * Replace each it.todo with a real test when the task is implemented.
  */
 import { readFileSync } from 'node:fs'
@@ -811,8 +811,4 @@ describe('scoring [D4-4]', () => {
       scoreSchedule(baseline.schedule!, config),
     )
   })
-})
-
-describe('performance [D4-5]', () => {
-  it.todo('solves the sample data in under 5 seconds')
 })
