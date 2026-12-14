@@ -47,7 +47,6 @@ export const messages = {
       details: 'Course details',
       examNumber: (number: string) => `Exam ${number}`,
       dayNumber: (number: string) => `Day ${number}`,
-      slotNumber: (number: string) => `Slot ${number}`,
       noSchedule: 'No schedule has been generated',
       importPrompt: 'Import the required data files and generate a schedule to see course exams.',
       noExams: 'The current schedule has no course assignments.',
@@ -190,7 +189,6 @@ export const messages = {
       details: 'Ders ayrıntıları',
       examNumber: (number: string) => `Sınav ${number}`,
       dayNumber: (number: string) => `${number}. gün`,
-      slotNumber: (number: string) => `${number}. oturum`,
       noSchedule: 'Henüz bir sınav çizelgesi oluşturulmadı',
       importPrompt:
         'Ders sınavlarını görmek için gerekli veri dosyalarını içe aktarın ve bir çizelge oluşturun.',

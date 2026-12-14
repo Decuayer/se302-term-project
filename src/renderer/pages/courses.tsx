@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState'
 import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
+import { slotLabel } from '../lib/slotLabels'
 import { useDisplayedSchedule } from '../demo/DemoProvider'
 
 export default function CoursesPage() {
@@ -47,8 +48,9 @@ export default function CoursesPage() {
       key: 'time',
       header: copy.time,
       value: ({ timeLabel, slotNumber }: CourseScheduleRow) =>
-        timeLabel ??
-        (slotNumber === null ? text.unavailable : copy.slotNumber(numbers.format(slotNumber))),
+        slotNumber === null
+          ? (timeLabel ?? text.unavailable)
+          : slotLabel(slotNumber - 1, timeLabel, language),
     },
     {
       key: 'room',
