@@ -6,7 +6,7 @@ Task D1-6 (NFR-01, NFR-05, NFR-06, SRS Section 7), including the manual checks o
 
 **Result column:** write `Pass`, `Fail` with an issue number, or `Blocked` with the reason. Never leave a step out silently.
 
-**What can be tested now:** sections 1 to 5 and 9. Section 6 needs a build made after #65 was merged (`v0.2.0-rc.1` is older), and step 6.10 also needs D3-6. Section 7 needs such a build and the large data set of D4-6. Section 8 needs D2-5 and D2-6 and is **optional for v1.0.0** (decision D-09: the exports follow in v1.1). D1-6 is complete only when sections 1 to 7 and 9 pass on the build that becomes v1.0.0.
+**What can be tested now:** sections 1 to 5 and 9. Section 6 needs a build made after #65 was merged (`v0.2.0-rc.1` is older), and step 6.10 also needs D3-6. Section 7 needs such a build and the two data sets of D4-6; the commands are in section 7. Section 8 needs D2-5 and D2-6 and is **optional for v1.0.0** (decision D-09: the exports follow in v1.1). D1-6 is complete only when sections 1 to 7 and 9 pass on the build that becomes v1.0.0.
 
 ## Test run
 
@@ -103,17 +103,26 @@ Write down the number of days and slots, so the results can be compared.
 
 ## 7. Responsiveness, cancel and timeout (#26)
 
-**Needs a build made after #65 was merged.** It also needs a large data set: `npm run dataset:generate` (D4-6) on a development machine, then copy the files to the VM. Choose a size that runs for at least 10 to 20 seconds. Write the size here: students ____, courses ____, classrooms ____.
+**Needs a build made after #65 was merged.** It also needs two generated data sets (D4-6, [docs/benchmark.md](benchmark.md)). Make them on a development machine with the repository, then copy both folders to the test machine:
+
+```bash
+# about 10–20 s per run: steps 7.1–7.6 and 7.8
+npm run dataset:generate -- --students 2400 --courses 120 --departments 12 --classrooms 30 --capacity 120 --courses-per-student 4 --out tmp/section7
+# longer than 60 s: step 7.7
+npm run dataset:generate -- --students 6000 --courses 300 --departments 30 --classrooms 40 --capacity 120 --courses-per-student 4 --out tmp/timeout
+```
+
+Each folder holds the four files to import: `AllStudents.csv`, `AllCourses.csv`, `AllClassroomsAndTheirCapacities.csv` and `AllAttendanceLists.csv`. The first set (2400 students, 120 courses, 30 classrooms) took 11.4 s and 6.6 s on the two benchmark machines. The second set (6000 students, 300 courses, 40 classrooms) took 128 s, about twice the timeout. If a run of the first set takes less than 10 s or more than 20 s on the test machine, use the other sizes listed in docs/benchmark.md and write the size used here: students ____, courses ____, classrooms ____.
 
 | # | Step | Expected result | Result |
 | --- | --- | --- | --- |
-| 7.1 | Import the large files and start a run. | The progress text or bar changes at least once a second. | |
+| 7.1 | Import the `tmp/section7` files and start a run. | The progress text or bar changes at least once a second. | |
 | 7.2 | During the run, move and resize the window. | It moves smoothly and the title never shows "Not responding". | |
 | 7.3 | During the run, open Dashboard, Courses and Help, and scroll the guide. | Every page opens at once. | |
 | 7.4 | During the run, go back to Import Data. | **Generate Schedule** is disabled, so a second run can't start. | |
 | 7.5 | Choose **Cancel** during the run. | "Cancelled" appears within about a second. | |
 | 7.6 | Start a new run right after cancelling. | It starts normally. | |
-| 7.7 | Use a data set that runs longer than 60 seconds (D-05) and wait. | The run stops after about 60 seconds with a timeout message. The app stays usable and a new run can start. | |
+| 7.7 | Import the `tmp/timeout` files, start a run and wait (D-05). | The run stops after about 60 seconds with a timeout message. The app stays usable and a new run can start. | |
 | 7.8 | Start a run and close the window. | The app closes and no process is left in Task Manager. | |
 
 ## 8. Exports
