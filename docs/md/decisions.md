@@ -14,6 +14,7 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 | D-08 | Product name and app icon | 11.12.2026 | Demir Cücü (project manager) |
 | D-04 amendment | Room preference | 11.12.2026 | Demir Cücü (project manager) |
 | D-09 | Release scope of v1.0.0 | 11.12.2026 | Demir Cücü (project manager) |
+| D-10 | Room and day distribution | 15.12.2026 | Demir Cücü (project manager) |
 
 ---
 
@@ -42,7 +43,7 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 | 2          | 14:00–16:00   |
 | 3          | 16:30–18:30   |
 
-- Slots added by relaxation get generic labels: "Extra slot 5", "Extra slot 6" (1-based).
+- Slots added by relaxation get generic labels: "Extra slot 5", "Extra slot 6" (1-based). **TR: "Ek oturum n"** ("Ek oturum 5", "Ek oturum 6"); the Turkish interface shows this translation (`src/renderer/lib/slotLabels.ts`, #76). Clock times are the same in both languages.
 - The consecutive-slot rule (Rule 1, SR-02) uses **slot indexes, never clock times**. Two exams of a student on the same day must be at least 2 slot indexes apart (`minSlotGapPerStudent = 2`).
 - The last slot of a day and the first slot of the next day are **not** consecutive.
 
@@ -94,7 +95,7 @@ Decisions that close the open items of SRS Section 8 (team task T-0, issue #12).
 **Decision.** When rooms are chosen for a course, the rules apply in this order:
 
 1. The **smallest single classroom that fits** the course comes first.
-2. Among classrooms that fit equally well (the same capacity), a classroom **already in use** in the schedule is preferred (SR-07).
+2. ~~Among classrooms that fit equally well (the same capacity), a classroom **already in use** in the schedule is preferred (SR-07).~~ **Superseded by [D-10](#d-10-room-and-day-distribution) (15.12.2026):** among equally fitting rooms, the room used least is preferred.
 3. A course is **split only when no single classroom fits**. The split rules above stay unchanged.
 
 **Rationale.** The generator (D3-4) offered the smallest room first, but the engine's scoring (D4-4) preferred any room already in use. A 25-student course could then take a used 40-seat room although a free 30-seat room fitted. Room size now decides first, so large rooms stay free for large courses, and reuse only breaks ties (#49).
@@ -181,3 +182,23 @@ v1.0.0 still requires:
 **Affected tasks.** D1-6 (release), D2-5 and D2-6 (moved to v1.1), D3-6, D4-6, D5-3 (#17), D6-1 (#19), #23.
 
 **Date and decider.** 11.12.2026, Demir Cücü (project manager).
+
+---
+
+## D-10: Room and day distribution
+
+**Decision.** Below the hard constraints, the scheduler applies these rules in this priority order:
+
+1. **No more rooms than needed:** an exam goes into the smallest single classroom that fits. It is split only when no single classroom fits, into the fewest classrooms with enough combined capacity. Unchanged from D-04.
+2. **Balanced days (SR-06):** exams are spread evenly over the days of the period, minimizing the maximum number of exams on any day.
+3. **Balanced rooms (SR-07):** among classrooms that fit equally well, the classroom used least so far **on that day** is preferred, then the classroom used least **in the whole period**. Remaining ties are broken by classroom ID, so every run gives the same result.
+
+Rule 3 replaces the tie-break of the D-04 amendment of 11.12.2026 ("prefer a classroom already in use"). Rules 1 of the amendment (smallest fitting room first) and 3 (split only when needed) stay.
+
+**Rationale.** In the sample data every pair of courses shares a student, so each slot holds one exam. "Prefer a classroom already in use" then put all 20 exams into Classroom_01, while nine equal rooms stayed empty. Using only the rooms each exam needs, and spreading the load over the days and the classrooms, gives a fairer timetable and keeps any single room from carrying the whole period. The room size still decides first, so large rooms stay free for large courses.
+
+**Affected tasks.** D4-4 (`rankCandidates`, `scoreCandidate`, `scoreSchedule` in `src/core/engine/scoring.ts`), D3-4 (the candidate order is unchanged), D4-6 (benchmark), the M3 design document.
+
+**Implementation.** `rankCandidates` orders the candidates of a course by: seats, then the growth of the day-load variance, then the exams the classrooms already hold on that day, then in the period, then the classroom ID. `scoreSchedule` adds the exams of the busiest classroom to the day-load variance. The weights `scoringWeights.dayBalance` and `classroomUsage` stay 1. The search, the relaxation and the hard constraints are unchanged.
+
+**Date and decider.** 15.12.2026, Demir Cücü (project manager).
