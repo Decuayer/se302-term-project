@@ -635,21 +635,23 @@ describe('scoring [D4-4]', () => {
     expect(scoreSchedule(balanced, config)).toBeLessThan(scoreSchedule(unbalanced, config))
   })
 
-  it('scores a schedule using fewer rooms better (SR-07)', () => {
-    const fewRooms = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('B', 'R1', 1, 0)])
-    const manyRooms = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('B', 'R2', 1, 0)])
+  it('scores a schedule with a balanced room load better (SR-07, D-10)', () => {
+    const oneRoom = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('B', 'R1', 1, 0)])
+    const balanced = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('B', 'R2', 1, 0)])
 
-    expect(scoreSchedule(fewRooms, config)).toBeLessThan(scoreSchedule(manyRooms, config))
+    // same day balance; the busiest room holds 2 exams against 1
+    expect(scoreSchedule(oneRoom, config) - scoreSchedule(balanced, config)).toBe(
+      config.scoringWeights.classroomUsage,
+    )
   })
 
   it('counts a course split across rooms as one exam of its day', () => {
     const split = new Schedule(2, 4, [exam('A', 'R1', 0, 0), exam('A', 'R2', 0, 0)])
     const single = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
 
-    // only the extra room differs, not the day balance
-    expect(scoreSchedule(split, config) - scoreSchedule(single, config)).toBe(
-      config.scoringWeights.classroomUsage,
-    )
+    // exams per day [1, 0] in both, and each room holds one part: the split costs nothing extra
+    expect(scoreSchedule(split, config)).toBe(scoreSchedule(single, config))
+    expect(scoreSchedule(split, config)).toBe(0.25 + 1)
   })
 
   it('prefers a candidate on the lighter day', () => {
@@ -670,33 +672,39 @@ describe('scoring [D4-4]', () => {
     expect(otherDay).toBeLessThan(sameDay)
   })
 
-  it('prefers a candidate that reuses a room already in use', () => {
-    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const slot = new TimeSlot(1, 0, '')
+  it('prefers the room with fewer exams on that day, then in the whole period (D-10)', () => {
+    const r1 = new Classroom('R1', 40)
+    const r2 = new Classroom('R2', 40)
+    const at = (day: number, slot: number, room: Classroom) => ({
+      timeSlot: new TimeSlot(day, slot, ''),
+      classrooms: [room],
+    })
 
-    const reused = scoreCandidate(
-      { timeSlot: slot, classrooms: [new Classroom('R1', 40)] },
-      schedule,
-      config,
+    // R1 already holds an exam on day 1
+    const sameDay = new Schedule(2, 4, [exam('A', 'R1', 1, 0)])
+    expect(scoreCandidate(at(1, 2, r2), sameDay, config)).toBeLessThan(
+      scoreCandidate(at(1, 2, r1), sameDay, config),
     )
-    const fresh = scoreCandidate(
-      { timeSlot: slot, classrooms: [new Classroom('R2', 40)] },
-      schedule,
-      config,
+    // R1 holds an exam on day 0 only: on day 1 the period use decides
+    const otherDay = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
+    expect(scoreCandidate(at(1, 0, r2), otherDay, config)).toBeLessThan(
+      scoreCandidate(at(1, 0, r1), otherDay, config),
     )
-
-    expect(reused).toBeLessThan(fresh)
   })
 
   it('applies the configured weights', () => {
     const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const candidate = { timeSlot: new TimeSlot(1, 0, ''), classrooms: [new Classroom('R2', 40)] }
+    const candidate = { timeSlot: new TimeSlot(0, 2, ''), classrooms: [new Classroom('R1', 40)] }
     const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 3 } }
+    const daysOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
 
-    expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(3)
+    // R1: 1 exam on that day (3 × 1) plus 1 in the period, scaled below one (3 × 1 / 2)
+    expect(scoreCandidate(candidate, schedule, roomsOnly)).toBe(4.5)
+    // day 0 already holds 1 exam
+    expect(scoreCandidate(candidate, schedule, daysOnly)).toBe(2)
   })
 
-  describe('room preference (D-04 amendment)', () => {
+  describe('room preference (D-04, D-10)', () => {
     /** Runs the engine on courses with disjoint students and returns course → rooms. */
     function roomsOf(courses: [string, number][], classrooms: Classroom[]) {
       const result = new ExamSchedulerEngine({
@@ -741,21 +749,30 @@ describe('scoring [D4-4]', () => {
       ).toEqual({ BIG: ['R60'], SMALL: ['R40'] })
     })
 
-    it('prefers a room already in use between two equally small rooms', () => {
-      const schedule = new Schedule(2, 4, [exam('A', 'R2', 0, 0)])
-      const slot = new TimeSlot(1, 0, '')
+    it('balances equally small rooms: least used on the day, then in the period, then by ID (D-10)', () => {
       const r1 = new Classroom('R1', 40)
       const r2 = new Classroom('R2', 40)
+      const r10 = new Classroom('R10', 40)
+      const order = (schedule: Schedule, day: number, slot: number, rooms: Classroom[]) =>
+        rankCandidates(
+          rooms.map((room) => ({ timeSlot: new TimeSlot(day, slot, ''), classrooms: [room] })),
+          schedule,
+          config,
+        ).map((candidate) => candidate.classrooms[0].classroomId)
 
-      const ranked = rankCandidates(
-        [
-          { timeSlot: slot, classrooms: [r1] },
-          { timeSlot: slot, classrooms: [r2] },
-        ],
-        schedule,
-        config,
-      )
-      expect(ranked.map((candidate) => candidate.classrooms[0].classroomId)).toEqual(['R2', 'R1'])
+      // R2 holds an exam on day 1, so R1 comes first on that day
+      expect(order(new Schedule(2, 4, [exam('A', 'R2', 1, 0)]), 1, 2, [r2, r1])).toEqual([
+        'R1',
+        'R2',
+      ])
+      // R2 holds an exam on day 0 only: on day 1 the less used R1 comes first
+      expect(order(new Schedule(2, 4, [exam('A', 'R2', 0, 0)]), 1, 0, [r2, r1])).toEqual([
+        'R1',
+        'R2',
+      ])
+      // full tie: by classroom ID, in numeric order
+      expect(order(new Schedule(2, 4, []), 0, 0, [r10, r2, r1])).toEqual(['R1', 'R2', 'R10'])
+      // in a run, the second course takes the unused room
       expect(
         roomsOf(
           [
@@ -764,7 +781,60 @@ describe('scoring [D4-4]', () => {
           ],
           [r1, r2],
         ),
-      ).toEqual({ A: ['R1'], B: ['R1'] })
+      ).toEqual({ A: ['R1'], B: ['R2'] })
+    })
+
+    it('a course that needs two rooms uses exactly two, in one slot (D-04)', () => {
+      const rooms = ['R1', 'R2', 'R3', 'R4'].map((id) => new Classroom(id, 40))
+      const result = new ExamSchedulerEngine({
+        students: [],
+        courses: [
+          new Course(
+            'BIG',
+            'BIG',
+            Array.from({ length: 70 }, (_, i) => `s${i}`),
+          ),
+        ],
+        classrooms: rooms,
+        daysCount: 5,
+        slotsPerDay: 4,
+      }).generateSchedule()
+
+      expect(result.success).toBe(true)
+      const parts = result.schedule!.assignments
+      expect(parts).toHaveLength(2)
+      expect(
+        new Set(parts.map(({ timeSlot }) => `${timeSlot.dayIndex}:${timeSlot.slotIndex}`)).size,
+      ).toBe(1)
+      expect(parts.map((part) => part.studentIds.length).reduce((a, b) => a + b)).toBe(70)
+      expect(audit(result.schedule!, rooms)).toEqual([])
+    })
+
+    it('balances the rooms within a day (D-10)', () => {
+      // four courses without shared students, one day of four slots, two equal rooms
+      const rooms = [new Classroom('R1', 40), new Classroom('R2', 40)]
+      const result = new ExamSchedulerEngine({
+        students: [],
+        courses: ['A', 'B', 'C', 'D'].map(
+          (id) =>
+            new Course(
+              id,
+              id,
+              Array.from({ length: 30 }, (_, i) => `${id}${i}`),
+            ),
+        ),
+        classrooms: rooms,
+        daysCount: 1,
+        slotsPerDay: 4,
+      }).generateSchedule()
+
+      expect(result.success).toBe(true)
+      expect(audit(result.schedule!, rooms)).toEqual([])
+      const perRoom = new Map<string, number>()
+      for (const part of result.schedule!.assignments) {
+        perRoom.set(part.classroomId, (perRoom.get(part.classroomId) ?? 0) + 1)
+      }
+      expect(Object.fromEntries(perRoom)).toEqual({ R1: 2, R2: 2 })
     })
 
     it('splits a course only when no single room fits, over the fewest rooms', () => {
@@ -774,28 +844,78 @@ describe('scoring [D4-4]', () => {
     })
   })
 
-  it('charges a split candidate once for each room not used yet (D-04)', () => {
-    const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const slot = new TimeSlot(1, 0, '')
+  it('counts the load of every room of a split candidate (D-04)', () => {
+    const schedule = new Schedule(2, 4, [exam('A', 'R1', 1, 0)])
+    const slot = new TimeSlot(1, 2, '')
     const roomsOnly = { ...config, scoringWeights: { dayBalance: 0, classroomUsage: 1 } }
     const r1 = new Classroom('R1', 40)
     const r2 = new Classroom('R2', 40)
     const r3 = new Classroom('R3', 40)
 
-    expect(scoreCandidate({ timeSlot: slot, classrooms: [r2, r3] }, schedule, roomsOnly)).toBe(2)
-    expect(scoreCandidate({ timeSlot: slot, classrooms: [r1, r2] }, schedule, roomsOnly)).toBe(1)
+    expect(scoreCandidate({ timeSlot: slot, classrooms: [r2, r3] }, schedule, roomsOnly)).toBe(0)
+    // R1: 1 exam on day 1 plus 1 in the period, scaled below one
+    expect(scoreCandidate({ timeSlot: slot, classrooms: [r1, r2] }, schedule, roomsOnly)).toBe(1.5)
   })
 
-  it('applies the day-balance weight to the variance of exams per day', () => {
+  it('applies the day-balance weight to the exams of the day and to the day variance', () => {
     const schedule = new Schedule(2, 4, [exam('A', 'R1', 0, 0)])
-    const sameDay = { timeSlot: new TimeSlot(0, 2, ''), classrooms: [new Classroom('R1', 40)] }
+    const room = new Classroom('R1', 40)
     const balanceOnly = { ...config, scoringWeights: { dayBalance: 2, classroomUsage: 0 } }
 
-    // exams per day [1, 0] -> [2, 0]: variance 0.25 -> 1, so the cost is 2 × 0.75
-    expect(scoreCandidate(sameDay, schedule, balanceOnly)).toBe(1.5)
-    // schedule: variance of [1, 0] is 0.25, one room used
+    // candidate: 1 exam already on day 0, none on day 1
+    expect(
+      scoreCandidate(
+        { timeSlot: new TimeSlot(0, 2, ''), classrooms: [room] },
+        schedule,
+        balanceOnly,
+      ),
+    ).toBe(2)
+    expect(
+      scoreCandidate(
+        { timeSlot: new TimeSlot(1, 0, ''), classrooms: [room] },
+        schedule,
+        balanceOnly,
+      ),
+    ).toBe(0)
+    // schedule: variance of [1, 0] is 0.25; the busiest room holds 1 exam
     expect(scoreSchedule(schedule, balanceOnly)).toBe(0.5)
     expect(scoreSchedule(schedule, config)).toBe(1.25)
+  })
+
+  describe('distribution on the sample data (D-10)', () => {
+    const first = runOnSample().result
+    const second = runOnSample().result
+    const assignments = first.schedule?.assignments ?? []
+
+    it('schedules the sample with zero violations', () => {
+      expect(first.success).toBe(true)
+      const { classrooms } = readSampleData()
+      expect(audit(first.schedule!, classrooms)).toEqual([])
+    })
+
+    it('spreads the 20 exams over the classrooms, at most ⌈20 / 10⌉ = 2 per room', () => {
+      const perRoom = new Map<string, number>()
+      for (const part of assignments) {
+        perRoom.set(part.classroomId, (perRoom.get(part.classroomId) ?? 0) + 1)
+      }
+      expect(perRoom.size).toBe(SAMPLE_COUNTS.classrooms)
+      expect(Math.max(...perRoom.values())).toBe(
+        Math.ceil(SAMPLE_COUNTS.courses / SAMPLE_COUNTS.classrooms),
+      )
+    })
+
+    it('spreads the exams over the days: the counts differ by at most 1', () => {
+      const { daysCount } = first.schedule!
+      const perDay = Array.from({ length: daysCount }, () => 0)
+      for (const part of assignments) perDay[part.timeSlot.dayIndex] += 1
+      // 7 × 6: 20 exams in 7 days, at most 3 a day because all courses conflict (SR-02)
+      expect(perDay.slice().sort()).toEqual([2, 3, 3, 3, 3, 3, 3])
+      expect(Math.max(...perDay) - Math.min(...perDay)).toBeLessThanOrEqual(1)
+    })
+
+    it('gives the same schedule on every run', () => {
+      expect(second.schedule?.toDto()).toEqual(first.schedule?.toDto())
+    })
   })
 
   it('an optimized run scores better than an unoptimized baseline on the sample data', () => {
