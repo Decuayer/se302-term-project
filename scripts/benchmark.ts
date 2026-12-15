@@ -71,6 +71,10 @@ export interface BenchmarkRow {
   period: string
   /** Classrooms used by the schedule. */
   roomsUsed: number
+  /** Exams held by the busiest classroom (D-10, balanced rooms). */
+  maxRoomLoad: number
+  /** Fewest and most exams on one day of the period, e.g. "2-3" (D-10, balanced days). */
+  examsPerDay: string
   /** Hard-constraint violations found by validateFullSchedule; null without a schedule. */
   violations: number | null
   /** "schedule", "no valid schedule", "stopped at the limit" or an error message. */
@@ -166,6 +170,8 @@ function runOne(size: BenchmarkSize, limitSeconds: number): BenchmarkRow {
     success: false,
     period: '',
     roomsUsed: 0,
+    maxRoomLoad: 0,
+    examsPerDay: '',
     violations: null,
     outcome: '',
   }
@@ -183,8 +189,17 @@ function runOne(size: BenchmarkSize, limitSeconds: number): BenchmarkRow {
     const last = result.relaxationsApplied.at(-1)
     const days = last?.daysCount ?? DEFAULT_SCHEDULER_CONFIG.daysCount
     const slots = last?.slotsPerDay ?? DEFAULT_SCHEDULER_CONFIG.slotsPerDay
+    const perRoom = new Map<string, number>()
+    const perDay = Array.from({ length: days }, () => new Set<string>())
+    for (const part of result.schedule?.assignments ?? []) {
+      perRoom.set(part.classroomId, (perRoom.get(part.classroomId) ?? 0) + 1)
+      perDay[part.timeSlot.dayIndex].add(part.courseId)
+    }
+    const dayCounts = perDay.map((courses) => courses.size)
     Object.assign(row, {
       roomsUsed: result.stats.usedClassroomCount,
+      maxRoomLoad: Math.max(0, ...perRoom.values()),
+      examsPerDay: result.schedule ? `${Math.min(...dayCounts)}-${Math.max(...dayCounts)}` : '',
       violations: result.schedule
         ? new ScheduleConstraintValidator().validateFullSchedule(
             result.schedule,
