@@ -168,11 +168,13 @@ function StudentTimetable({
       key: 'course',
       header: courseView.code,
       render: (row) => <span className="font-medium">{row.courseId || text.unavailable}</span>,
+      sortValue: (row) => row.courseId,
     },
     {
       key: 'day',
       header: courseView.day,
       render: (row) => (row.dayIndex === null ? text.unavailable : formatDay(row.dayIndex)),
+      sortValue: (row) => (row.dayIndex ?? Number.MAX_SAFE_INTEGER) * 100 + (row.slotIndex ?? 99),
     },
     {
       key: 'time',
@@ -181,8 +183,14 @@ function StudentTimetable({
         row.slotIndex === null
           ? row.timeLabel || text.unavailable
           : slotLabel(row.slotIndex, row.timeLabel, language),
+      sortValue: (row) => row.slotIndex ?? Number.MAX_SAFE_INTEGER,
     },
-    { key: 'room', header: courseView.room, render: (row) => row.classroomId || text.unavailable },
+    {
+      key: 'room',
+      header: courseView.room,
+      render: (row) => row.classroomId || text.unavailable,
+      sortValue: (row) => row.classroomId,
+    },
   ]
 
   return (
