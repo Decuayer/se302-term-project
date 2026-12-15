@@ -1,5 +1,5 @@
-# Continuous integration: lint, type-check, unit tests and a no-pack build on every PR,
-# on Linux (required check `verify`) and on Windows (`verify-windows`).
+# Continuous integration on every PR: lint, type-check, unit tests and a no-pack build on Linux
+# (required check `verify`) and on Windows (`verify-windows`), and the E2E tests (`e2e`).
 # Owner: Utku Durmaz - D6-6
 name: CI
 
@@ -42,4 +42,30 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:nopack
-      # TODO [D6-6 | Utku Durmaz]: Add an E2E job (xvfb-run npm run test:e2e) once tests are un-skipped.
+
+  # End-to-end tests (D6-6), in parallel with the jobs above: the built Electron app under a
+  # virtual display, covering the six acceptance checks of SRS Section 7, and Demo Mode in
+  # Chromium against the renderer's development server (playwright.config.ts).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Chromium for the demo project, plus the system libraries Electron needs as well
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:nopack
+      - run: xvfb-run --auto-servernum npm run test:e2e
+      - name: Upload the Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-e2e
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

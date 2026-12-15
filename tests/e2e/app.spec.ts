@@ -1,20 +1,41 @@
 /**
  * End-to-end tests driving the packaged Electron app with Playwright.
  * Owner: Utku Durmaz - D6-6
- * Covers the acceptance checks in SRS Section 7. Un-skip each test as the features land.
- * Requires a production build first: npm run build:nopack
+ * Covers the six acceptance checks of SRS Section 7; the test names start with "SRS 7.n".
+ * Requires a production build first: npm run build:nopack. In CI they run on Linux under xvfb.
  */
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { _electron as electron, expect, test } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test'
+import { datasetFiles, generateDataset } from '../../scripts/generateDataset'
+import type { ScheduleDto, SchedulerRunResponse } from '../../src/shared/ipcTypes'
+import { SAMPLE_COUNTS, SAMPLE_FILES } from '../helpers/sampleData'
+import {
+  classroomProblems,
+  studentsInSameOrAdjacentSlots,
+  studentsOverDailyLimit,
+} from './scheduleChecks'
 
 // Launch from the project root so app.getAppPath() matches the packaged layout
 // (launching app/main.js directly makes electron-serve look in app/app).
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..')
+// GitHub's Ubuntu runners don't allow Chromium's sandbox for an unpackaged Electron binary.
+const SANDBOX_ARGS = process.platform === 'linux' ? ['--no-sandbox'] : []
 
 test.describe('Exam Scheduler', () => {
   test('opens Exam Scheduler and retains access to the dashboard during setup', async () => {
     const app = await electron.launch({
-      args: [PROJECT_ROOT, `--user-data-dir=${test.info().outputPath('electron-profile')}`],
+      args: [
+        ...SANDBOX_ARGS,
+        PROJECT_ROOT,
+        `--user-data-dir=${test.info().outputPath('electron-profile')}`,
+      ],
       env: { ...process.env, NODE_ENV: 'production' },
     })
     try {
@@ -29,8 +50,12 @@ test.describe('Exam Scheduler', () => {
       const home = sidebar.getByRole('link', { name: 'Home', exact: true })
       await expect(home).toHaveAttribute('aria-current', 'page')
       await window.emulateMedia({ reducedMotion: 'no-preference' })
-      await home.hover()
-      await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'nav-door-open')
+      await expect(async () => {
+        await home.hover()
+        await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'nav-door-open', {
+          timeout: 1_000,
+        })
+      }).toPass({ timeout: 10_000 })
       await window.emulateMedia({ reducedMotion: 'reduce' })
       await expect(home.locator('.nav-house-door')).toHaveCSS('animation-name', 'none')
       await window.getByRole('button', { name: 'Get Started' }).click()
@@ -69,19 +94,337 @@ test.describe('Exam Scheduler', () => {
       await app.close()
     }
   })
+})
 
-  test.skip('imports the four sample files and generates a schedule', async () => {
-    // TODO [D6-6 | Utku Durmaz]: Import data/*.csv, click Generate Schedule, assert success and check
-    // the Students, Courses, Classrooms and Daily Slots views (SRS Sec. 7).
+/** One Electron window of the built app, in English, collecting uncaught page errors. */
+interface AppSession {
+  app: ElectronApplication
+  page: Page
+  pageErrors: string[]
+}
+
+async function launchApp(profileDir: string): Promise<AppSession> {
+  const app = await electron.launch({
+    args: [...SANDBOX_ARGS, PROJECT_ROOT, `--user-data-dir=${profileDir}`],
+    env: { ...process.env, NODE_ENV: 'production' },
+  })
+  const page = await app.firstWindow()
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  await page.locator('.exam-sidebar label').filter({ hasText: /^EN$/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  return { app, page, pageErrors }
+}
+
+async function openPage(page: Page, name: string, heading = name) {
+  if (name === 'Dashboard') {
+    // the dashboard is opened from the home page, not from the sidebar
+    await page.locator('.exam-sidebar').getByRole('link', { name: 'Home', exact: true }).click()
+    await page.getByRole('link', { name: 'View Dashboard' }).click()
+  } else {
+    await page.locator('.exam-sidebar').getByRole('link', { name, exact: true }).click()
+  }
+  await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+}
+
+type Category = 'students' | 'courses' | 'classrooms' | 'attendance'
+
+/** Imports each file on its card of the Import Data page and waits until it is accepted. */
+async function importFiles(page: Page, files: Record<Category, string>) {
+  await openPage(page, 'Import Data')
+  for (const [category, file] of Object.entries(files)) {
+    const card = page.locator(`[data-category="${category}"]`)
+    await expect(card.getByRole('button', { name: 'Choose file' })).toBeEnabled()
+    await card.locator('input[type="file"]').setInputFiles(file)
+    await expect(card.locator('[data-status="accepted"]')).toBeVisible()
+  }
+}
+
+function progressStatus(page: Page, phase: string) {
+  return page.getByRole('status').filter({ hasText: `Scheduling · ${phase}` })
+}
+
+/**
+ * Round trip to the renderer's main thread. A long-running task there (a blocked UI) delays
+ * it. Unlike requestAnimationFrame it is not throttled when the window is in the background.
+ */
+async function rendererDelayMs(page: Page): Promise<number> {
+  const start = Date.now()
+  await page.evaluate(() => document.title)
+  return Date.now() - start
+}
+
+// SRS Section 7, checks 2 to 5, on the sample data. One app session runs the import and the
+// schedule once; each check is a test of its own.
+test.describe.serial('sample data: import, generate and inspect the four views', () => {
+  let session: AppSession
+  let result: SchedulerRunResponse
+  let schedule: ScheduleDto
+
+  test.beforeAll(async () => {
+    const testInfo = test.info()
+    session = await launchApp(testInfo.outputPath('electron-profile'))
   })
 
-  test.skip('shows a visible error for an unsupported file', async () => {
-    // TODO [D6-6 | Utku Durmaz]: Import an invalid file and assert the card shows "rejected" with a
-    // readable reason (SRS Sec. 7, NFR-03).
+  test.afterAll(async () => {
+    await session?.app.close()
   })
 
-  test.skip('keeps the interface usable while scheduling', async () => {
-    // TODO [D6-6 | Utku Durmaz]: Start a run and navigate between pages while progress is shown
-    // (NFR-02).
+  test('imports the four sample files and generates a schedule', async () => {
+    const { page } = session
+    await importFiles(page, SAMPLE_FILES)
+    const generate = page.getByRole('button', { name: 'Generate Schedule' })
+    await generate.click()
+    await expect(progressStatus(page, 'Complete')).toBeVisible({ timeout: 30_000 })
+    // 20 pairwise conflicting exams need 7 days × 6 slots (D-01, D-03)
+    await expect(
+      page.getByText(/adjusting the exam period to 7 days with 6 slots per day/),
+    ).toBeVisible()
+
+    // The schedule as the app's IPC returns it. The engine is deterministic, so this is the
+    // schedule the views show; the course view test below compares them row by row.
+    const response = await page.evaluate(() =>
+      globalThis.window.api.runScheduler({ daysCount: 5, slotsPerDay: 4 }),
+    )
+    if (!response.ok) throw new Error(`Scheduling failed: ${response.error.message}`)
+    result = response.data
+    expect(result.success).toBe(true)
+    schedule = result.schedule!
+    expect([schedule.daysCount, schedule.slotsPerDay]).toEqual([7, 6])
+    expect(new Set(schedule.assignments.map((exam) => exam.courseId)).size).toBe(
+      SAMPLE_COUNTS.courses,
+    )
+    expect(result.studentIds).toHaveLength(SAMPLE_COUNTS.students)
+
+    await openPage(page, 'Dashboard')
+    await expect(
+      page.locator('[data-status="accepted"]', { hasText: 'Schedule generated' }),
+    ).toBeVisible()
   })
+
+  test('SRS 7.2: no student has more than two exams on any day', () => {
+    expect(studentsOverDailyLimit(schedule)).toEqual([])
+  })
+
+  test('SRS 7.3: no student has exams in the same slot or in adjacent slots', () => {
+    expect(studentsInSameOrAdjacentSlots(schedule)).toEqual([])
+  })
+
+  test('SRS 7.4: no classroom exceeds its capacity or hosts overlapping exams', () => {
+    expect(classroomProblems(result)).toEqual([])
+  })
+
+  test('SRS 7.5: selecting a student shows exactly their exams, or that they have none', async () => {
+    const { page } = session
+    await openPage(page, 'Students', 'Student Schedules')
+    const search = page.locator('#student-search')
+    const select = page.locator('#student-id')
+    const rows = page.locator('#student-timetable tbody tr')
+    // every imported student can be selected, also the 11 without exams (#19)
+    await expect(select.locator('option:not([disabled])')).toHaveCount(SAMPLE_COUNTS.students)
+
+    await search.fill('017')
+    await select.selectOption('Std_ID_017')
+    const expected = schedule.assignments
+      .filter((exam) => exam.studentIds.includes('Std_ID_017'))
+      .map((exam) => [
+        exam.courseId,
+        `Day ${exam.timeSlot.dayIndex + 1}`,
+        exam.timeSlot.timeLabel,
+        exam.classroomId,
+      ])
+    expect(expected.length).toBeGreaterThan(0)
+    await expect(rows).toHaveCount(expected.length)
+    for (const cells of expected) {
+      await expect(rows.filter({ hasText: cells[0] })).toContainText(cells.join(''))
+    }
+
+    await search.fill('013')
+    await select.selectOption('Std_ID_013')
+    await expect(page.getByText('No exams scheduled for this student.').first()).toBeVisible()
+    await expect(page.locator('#student-timetable')).not.toContainText('CourseCode_')
+  })
+
+  test('SRS 7.5: the course view lists every course with its day, time and classroom', async () => {
+    const { page } = session
+    await openPage(page, 'Courses', 'Course Schedule')
+    const rows = page.getByRole('region', { name: 'Course Schedule' }).locator('tbody tr')
+    await expect(rows).toHaveCount(schedule.assignments.length)
+    for (const exam of schedule.assignments) {
+      await expect(rows.filter({ hasText: new RegExp(`^${exam.courseId}Day`) })).toHaveText(
+        `${exam.courseId}Day ${exam.timeSlot.dayIndex + 1}${exam.timeSlot.timeLabel}${exam.classroomId}${exam.studentIds.length}`,
+      )
+    }
+
+    // selecting a course shows its details
+    const course = schedule.assignments[3]
+    await rows.getByRole('button', { name: course.courseId, exact: true }).click()
+    const details = page.locator('#course-details')
+    await expect(details).toContainText(course.courseId)
+    await expect(details).toContainText(`Day ${course.timeSlot.dayIndex + 1}`)
+    await expect(details).toContainText(course.classroomId)
+  })
+
+  test("SRS 7.5: the classroom view shows the selected room's exams in their cells", async () => {
+    const { page } = session
+    await openPage(page, 'Classrooms', 'Classroom Schedule')
+    const classroomId = schedule.assignments[0].classroomId
+    await page.locator('#classroom').selectOption(classroomId)
+    const rows = page
+      .getByRole('region', { name: `Classroom timetable · ${classroomId}` })
+      .locator('tbody tr')
+    await expect(rows).toHaveCount(schedule.slotsPerDay)
+    for (let slot = 0; slot < schedule.slotsPerDay; slot++) {
+      for (let day = 0; day < schedule.daysCount; day++) {
+        const exams = schedule.assignments.filter(
+          (exam) =>
+            exam.classroomId === classroomId &&
+            exam.timeSlot.dayIndex === day &&
+            exam.timeSlot.slotIndex === slot,
+        )
+        const cell = rows
+          .nth(slot)
+          .locator('td')
+          .nth(day + 1)
+        if (exams.length === 0) await expect(cell).toHaveText('Free')
+        for (const exam of exams) await expect(cell).toContainText(exam.courseId)
+      }
+    }
+  })
+
+  test('SRS 7.5: the classroom view shows the capacity of the selected room', async () => {
+    test.fixme(
+      true,
+      'Real capacities are shown only in Demo Mode until #17 (D5-3, Kutluay Aydın) is done: ' +
+        'https://github.com/Decuayer/se302-term-project/issues/17',
+    )
+    const { page } = session
+    await openPage(page, 'Classrooms', 'Classroom Schedule')
+    await expect(page.locator('#classroom-capacity')).toHaveText(
+      `Capacity: ${SAMPLE_COUNTS.classroomCapacity}`,
+    )
+  })
+
+  test('SRS 7.5: the daily view shows every exam and the D-02 label of every slot', async () => {
+    const { page } = session
+    await openPage(page, 'Daily Slots', 'Daily Slot Matrix')
+    await expect(page.locator('[data-exam-slot-card]')).toHaveCount(schedule.assignments.length)
+    // slots 2, 4 and 6 hold no exam, but keep their labels (D-02, #52)
+    const matrix = page.locator('[aria-labelledby="daily-matrix-heading"] table').first()
+    await expect(matrix.locator('tbody > tr > th')).toHaveText([
+      '09:00–11:00',
+      '11:30–13:30',
+      '14:00–16:00',
+      '16:30–18:30',
+      'Extra slot 5',
+      'Extra slot 6',
+    ])
+    expect(session.pageErrors).toEqual([])
+  })
+})
+
+test('SRS 7.1: an unsupported or malformed file shows a visible import error', async () => {
+  const testInfo = test.info()
+  const unsupported = testInfo.outputPath('schedule.xlsx')
+  const malformed = testInfo.outputPath('AllClassroomsAndTheirCapacities.csv')
+  mkdirSync(path.dirname(unsupported), { recursive: true })
+  writeFileSync(unsupported, 'PK\u0003\u0004 not a real workbook')
+  writeFileSync(
+    malformed,
+    'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM\r\nClassroom_01;forty\r\n',
+  )
+  const { app, page, pageErrors } = await launchApp(testInfo.outputPath('electron-profile'))
+  try {
+    await openPage(page, 'Import Data')
+    const cases: [Category, string, RegExp][] = [
+      ['students', unsupported, /Unsupported file type "\.xlsx"/],
+      [
+        'classrooms',
+        malformed,
+        /Capacity of Classroom_01 must be a positive integer, found "forty"/,
+      ],
+    ]
+    for (const [category, file, reason] of cases) {
+      const card = page.locator(`[data-category="${category}"]`)
+      await card.locator('input[type="file"]').setInputFiles(file)
+      await expect(card.locator('[data-status="rejected"]')).toHaveText('Rejected')
+      await expect(card.locator('.exam-file-issues')).toContainText(reason)
+    }
+    await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+
+    // the app keeps working: the other pages open and no renderer error occurred
+    await openPage(page, 'Dashboard')
+    await expect(page.locator('[data-status="rejected"]').first()).toBeVisible()
+    expect(pageErrors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('SRS 7.6: the interface stays usable while scheduling, and Cancel stops a run', async () => {
+  const testInfo = test.info()
+  test.setTimeout(120_000)
+  // A generated set whose run takes far longer than the checks below on any machine (D4-6,
+  // docs/benchmark.md: the large size, about 18 to 30 s), so they always happen during the
+  // run. The run is cancelled, so the test does not wait for it.
+  const outDir = testInfo.outputPath('dataset')
+  generateDataset({
+    students: 3200,
+    courses: 160,
+    classrooms: 40,
+    classroomCapacity: 120,
+    coursesPerStudent: 4,
+    departments: 16,
+    seed: 1,
+    outDir,
+  })
+  const { app, page, pageErrors } = await launchApp(testInfo.outputPath('electron-profile'))
+  try {
+    await importFiles(page, datasetFiles(outDir))
+    const generate = page.getByRole('button', { name: 'Generate Schedule' })
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+
+    // 1. While a run is active, every available page opens and the renderer answers at once.
+    // (Students, Classrooms and Daily Slots stay disabled until a first schedule exists.)
+    await generate.click()
+    await expect(cancel).toBeVisible()
+    const delays: number[] = []
+    for (const [name, heading] of [
+      ['Dashboard', 'Dashboard'],
+      ['Courses', 'Course Schedule'],
+      ['Help', 'Help'],
+    ]) {
+      await openPage(page, name, heading)
+      delays.push(await rendererDelayMs(page))
+    }
+    await page.getByText('Preparing Input Files', { exact: true }).click()
+    await page.mouse.wheel(0, 600)
+    delays.push(await rendererDelayMs(page))
+    await openPage(page, 'Home', 'Exam Scheduler')
+    delays.push(await rendererDelayMs(page))
+    // a second run can't start while one is active
+    await openPage(page, 'Import Data')
+    await expect(generate).toBeDisabled()
+    // still the same run: the progress panel and its Cancel button are shown on every page
+    await expect(cancel).toBeVisible()
+    expect(Math.max(...delays), `renderer delays ${delays.join(', ')} ms`).toBeLessThan(500)
+
+    // 2. Cancel stops the run within a few seconds.
+    await cancel.click()
+    await expect(progressStatus(page, 'Cancelled')).toBeVisible({ timeout: 5_000 })
+    await expect(cancel).toBeHidden()
+    await expect(generate).toBeEnabled()
+
+    // 3. A new run starts normally after the cancel, and can be cancelled again.
+    await generate.click()
+    await expect(cancel).toBeVisible()
+    await expect(generate).toBeDisabled()
+    await cancel.click()
+    await expect(progressStatus(page, 'Cancelled')).toBeVisible({ timeout: 5_000 })
+    await expect(generate).toBeEnabled()
+    await openPage(page, 'Dashboard')
+    expect(pageErrors).toEqual([])
+  } finally {
+    await app.close()
+  }
 })
