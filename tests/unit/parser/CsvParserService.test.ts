@@ -707,3 +707,55 @@ describe('heading and line endings [issue #16]', () => {
     ])
   })
 })
+
+describe('attendance list separators [issue #51]', () => {
+  it('splits a list separated by semicolons', () => {
+    const file = tempFile(
+      'att-semicolon.csv',
+      "CourseCode_01\n['Std_ID_001'; 'Std_ID_002';'Std_ID_003']\n",
+    )
+    expect(new CsvParserService().parseAttendance(file).get('CourseCode_01')).toEqual([
+      'Std_ID_001',
+      'Std_ID_002',
+      'Std_ID_003',
+    ])
+  })
+
+  it('splits a list separated only by whitespace', () => {
+    const file = tempFile(
+      'att-spaces.csv',
+      "CourseCode_01\n['Std_ID_003' 'Std_ID_004']\nCourseCode_02\n[Std_ID_005   Std_ID_006\tStd_ID_007]\n",
+    )
+    const parser = new CsvParserService()
+    const attendance = parser.parseAttendance(file)
+    expect(attendance.get('CourseCode_01')).toEqual(['Std_ID_003', 'Std_ID_004'])
+    expect(attendance.get('CourseCode_02')).toEqual(['Std_ID_005', 'Std_ID_006', 'Std_ID_007'])
+    expect(parser.consumeWarnings()).toHaveLength(0)
+  })
+
+  it('splits a list with mixed separators and a trailing separator', () => {
+    const file = tempFile(
+      'att-mixed.csv',
+      "CourseCode_01\n['Std_ID_001', 'Std_ID_002'; \"Std_ID_003\" Std_ID_004,;]\n",
+    )
+    expect(new CsvParserService().parseAttendance(file).get('CourseCode_01')).toEqual([
+      'Std_ID_001',
+      'Std_ID_002',
+      'Std_ID_003',
+      'Std_ID_004',
+    ])
+  })
+
+  it('reports an unreadable entry and keeps the readable ones of the same list', () => {
+    const file = tempFile(
+      'att-bad-entry.csv',
+      "CourseCode_01\n['Std_ID_001'; 'Std ID 002' 'Std_ID_003']\n",
+    )
+    const parser = new CsvParserService()
+    expect(parser.parseAttendance(file).get('CourseCode_01')).toEqual(['Std_ID_001', 'Std_ID_003'])
+    const warnings = parser.consumeWarnings()
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0].lineNumber).toBe(2)
+    expect(warnings[0].message).toMatch(/Std ID 002/)
+  })
+})

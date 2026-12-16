@@ -32,6 +32,13 @@ export type AttendanceMap = Map<string, string[]>
 // a single identifier such as Std_ID_001 or CourseCode_01
 const ID_PATTERN = /^[^\s,;'"[\]]+$/
 
+// quoted entries stay whole, others split on , ; or spaces
+const LIST_ENTRY = /'[^']*'|"[^"]*"|[^\s,;'"]+/g
+
+function splitListEntries(inner: string): string[] {
+  return inner.match(LIST_ENTRY) ?? []
+}
+
 // also handles BOM and old Mac (CR only) line endings
 export function splitLines(content: string): string[] {
   return content.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)
@@ -188,14 +195,11 @@ export class CsvParserService {
       const studentIds: string[] = []
       const inList = new Set<string>()
       const inner = listText.replace(/^\[/, '').replace(/\]$/, '')
-      for (const part of inner.split(',')) {
-        const id = part
-          .trim()
-          .replace(/^['"]|['"]$/g, '')
-          .trim()
+      for (const entry of splitListEntries(inner)) {
+        const id = entry.replace(/^['"]|['"]$/g, '').trim()
         if (id === '') continue
         if (!ID_PATTERN.test(id)) {
-          warn(listLine, `Unreadable entry "${part.trim()}" in the list of ${text}; ignored.`)
+          warn(listLine, `Unreadable entry "${entry}" in the list of ${text}; ignored.`)
           continue
         }
         if (inList.has(id)) {
