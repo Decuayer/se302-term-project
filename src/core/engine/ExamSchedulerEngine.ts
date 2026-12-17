@@ -94,7 +94,7 @@ export class ExamSchedulerEngine {
     const startedAt = Date.now()
     const graph = new ConflictGraph(this.courses)
     graph.build()
-    this.orderedCourses = graph.getOrderedCourses()
+    this.orderedCourses = graph.getOrderedCourses(this.config.courseOrdering)
     this.conflictClique = findConflictClique(this.orderedCourses, graph)
     this.studentsById = new Map(this.students.map((student) => [student.studentId, student]))
     this.backtrackCount = 0
@@ -217,6 +217,7 @@ export class ExamSchedulerEngine {
    * Enlarges the exam period (slots per day, then days) without touching SR-01/SR-02.
    */
   protected relaxConstraints(): void {
+    if (this.config.allowRelaxation === false) return
     const step = nextRelaxationStep(
       { daysCount: this.daysCount, slotsPerDay: this.slotsPerDay },
       this.config,

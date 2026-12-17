@@ -12,9 +12,11 @@ import { useRouter } from 'next/router'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { DemoBanner } from '../../demo/DemoControls'
 import { useDemo } from '../../demo/DemoProvider'
+import { EntityDetailProvider } from '../EntityDetailDrawer'
 import { SchedulerProgress } from '../SchedulerProgress'
 import { ToastContainer } from '../Toast'
 import { useMenuCommands } from '../../hooks/useMenuCommands'
+import { useAppStore } from '../../store/useAppStore'
 import { Sidebar } from './Sidebar'
 
 interface AppLayoutProps {
@@ -25,7 +27,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { events } = useRouter()
   const { demo } = useDemo()
   const workspace = useRef<HTMLElement>(null)
+  const settingsLoaded = useAppStore((state) => state.settingsLoaded)
+  const loadSettings = useAppStore((state) => state.loadSettings)
   useMenuCommands()
+
+  useEffect(() => {
+    if (!settingsLoaded) void loadSettings()
+  }, [settingsLoaded, loadSettings])
 
   useEffect(() => {
     let frame = 0
@@ -51,13 +59,15 @@ export function AppLayout({ children }: AppLayoutProps) {
   }, [events])
 
   return (
-    <div className="exam-shell">
-      <Sidebar />
-      <main className="exam-workspace" ref={workspace}>
-        {demo ? <DemoBanner /> : <SchedulerProgress />}
-        {children}
-      </main>
-      {!demo && <ToastContainer />}
-    </div>
+    <EntityDetailProvider>
+      <div className="exam-shell">
+        <Sidebar />
+        <main className="exam-workspace" ref={workspace}>
+          {demo ? <DemoBanner /> : <SchedulerProgress />}
+          {children}
+        </main>
+        {!demo && <ToastContainer />}
+      </div>
+    </EntityDetailProvider>
   )
 }

@@ -66,11 +66,26 @@ export class ConflictGraph {
   }
 
   /**
-   * Courses ordered for the search: highest degree first, ties broken by larger
-   * registeredCount, then by courseId so the order is deterministic.
+   * Courses ordered for the search:
+   * - 'degreeThenSize' (default, D4-1): highest conflict degree first, then largest registeredCount
+   * - 'sizeThenDegree': largest registeredCount first, then highest conflict degree
+   * - 'codeAsc': course code ascending
+   * Ties are broken by courseId so the order is always deterministic.
    */
-  getOrderedCourses(): Course[] {
+  getOrderedCourses(
+    strategy: 'degreeThenSize' | 'sizeThenDegree' | 'codeAsc' = 'degreeThenSize',
+  ): Course[] {
     return [...this.courses].sort((a, b) => {
+      if (strategy === 'codeAsc') {
+        return a.courseId < b.courseId ? -1 : a.courseId > b.courseId ? 1 : 0
+      }
+      if (strategy === 'sizeThenDegree') {
+        const sizeDiff = b.registeredCount - a.registeredCount
+        if (sizeDiff !== 0) return sizeDiff
+        const degreeDiff = this.getDegree(b.courseId) - this.getDegree(a.courseId)
+        if (degreeDiff !== 0) return degreeDiff
+        return a.courseId < b.courseId ? -1 : a.courseId > b.courseId ? 1 : 0
+      }
       const degreeDiff = this.getDegree(b.courseId) - this.getDegree(a.courseId)
       if (degreeDiff !== 0) return degreeDiff
       const sizeDiff = b.registeredCount - a.registeredCount

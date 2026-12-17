@@ -101,6 +101,7 @@ export function handleRunRequest(
       classrooms,
       daysCount: payload.daysCount,
       slotsPerDay: payload.slotsPerDay,
+      config: payload.config,
       onProgress: (progress) => post({ type: 'progress', payload: progress }),
       isCancelled: isCancelRequested,
     })

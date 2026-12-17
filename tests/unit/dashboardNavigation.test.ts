@@ -6,7 +6,7 @@ import {
 import type { ScheduleDto } from '../../src/shared/ipcTypes'
 
 describe('D5-1 navigation', () => {
-  it('lists all seven routes in the existing user flow', () => {
+  it('lists all eight routes in the existing user flow including settings', () => {
     expect(NAVIGATION_ITEMS.map(({ href }) => href)).toEqual([
       '/home',
       '/import',
@@ -14,6 +14,7 @@ describe('D5-1 navigation', () => {
       '/courses',
       '/classrooms',
       '/daily',
+      '/settings',
       '/help',
     ])
   })
@@ -21,7 +22,7 @@ describe('D5-1 navigation', () => {
   it('keeps implemented empty-state views accessible before a real schedule exists', () => {
     expect(
       NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, null)).map(({ href }) => href),
-    ).toEqual(['/home', '/import', '/students', '/courses', '/classrooms', '/help'])
+    ).toEqual(['/home', '/import', '/students', '/courses', '/classrooms', '/settings', '/help'])
   })
 
   it('unlocks the schedule-dependent daily matrix when a real schedule exists', () => {
@@ -30,7 +31,16 @@ describe('D5-1 navigation', () => {
       NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, schedule)).map(
         ({ href }) => href,
       ),
-    ).toEqual(['/home', '/import', '/students', '/courses', '/classrooms', '/daily', '/help'])
+    ).toEqual([
+      '/home',
+      '/import',
+      '/students',
+      '/courses',
+      '/classrooms',
+      '/daily',
+      '/settings',
+      '/help',
+    ])
   })
 
   it('opens demo-compatible result pages before a sample schedule is generated', () => {
@@ -45,6 +55,7 @@ describe('D5-1 navigation', () => {
       '/courses',
       '/classrooms',
       '/daily',
+      '/settings',
       '/help',
     ])
   })

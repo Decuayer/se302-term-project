@@ -11,11 +11,12 @@
 import type { ScheduleDto } from '../../../shared/ipcTypes'
 
 export type SidebarIconName =
-  'home' | 'import' | 'courses' | 'rooms' | 'students' | 'matrix' | 'help'
+  'home' | 'import' | 'courses' | 'rooms' | 'students' | 'matrix' | 'settings' | 'help'
 
 export interface NavigationItem {
   href: string
-  label: 'home' | 'importData' | 'students' | 'courses' | 'classrooms' | 'daily' | 'help'
+  label:
+    'home' | 'importData' | 'students' | 'courses' | 'classrooms' | 'daily' | 'settings' | 'help'
   icon: SidebarIconName
   requiresSchedule?: true
   /** The page can explain an absent real schedule instead of being gated. */
@@ -66,6 +67,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     icon: 'matrix',
     requirement: 'FR-13',
   },
+  { href: '/settings', label: 'settings', icon: 'settings', requirement: 'Settings' },
   { href: '/help', label: 'help', icon: 'help', requirement: 'FR-14' },
 ]
 
