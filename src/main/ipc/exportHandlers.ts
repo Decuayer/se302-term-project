@@ -11,11 +11,11 @@
  * Collaborator: Demir Cücü (IPC wiring, D1-3)
  * References: SRS FR-10..FR-13 (exported views)
  */
-import { writeFileSync } from 'node:fs'
-import { BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import type { AppSettings } from '../../core/config/settings'
 import type { ExportService } from '../../core/export/ExportService'
 import type { Schedule } from '../../core/models/Schedule'
+import { NotImplementedError } from '../../shared/errors'
 import type {
   ClassroomDto,
   DetailedExportRequest,
@@ -23,7 +23,7 @@ import type {
   IpcResult,
 } from '../../shared/ipcTypes'
 import { IPC_CHANNELS } from './channels'
-import { fail, handleInvoke, ok } from './invoke'
+import { fail, handleInvoke } from './invoke'
 import { parseDetailedExportArgs, parseExportArgs } from './validators'
 
 export interface ExportHandlerContext {
@@ -37,7 +37,7 @@ export function registerExportHandlers(
   getLastSchedule: () => Schedule | null,
   context: ExportHandlerContext = {},
 ): void {
-  // IPC wiring (D1-3): sender check, format validation and IpcResult wrapping.
+  // IPC wiring (D1-3): sender check, format/scope validation and IpcResult wrapping.
   handleInvoke(IPC_CHANNELS.exportSchedule, {
     parse: parseExportArgs,
     run: (event, format) =>
@@ -53,58 +53,6 @@ export function registerExportHandlers(
   })
 }
 
-function defaultBaseName(request: DetailedExportRequest): string {
-  const safeTarget = request.targetId?.replace(/[^a-zA-Z0-9_-]/g, '_')
-  switch (request.scope) {
-    case 'full':
-      return 'exam-schedule'
-    case 'courses':
-      return 'courses-schedule'
-    case 'course':
-      return `course-${safeTarget ?? 'detail'}`
-    case 'classrooms':
-      return 'classrooms-schedule'
-    case 'classroom':
-      return `classroom-${safeTarget ?? 'detail'}`
-    case 'students':
-      return 'students-schedule'
-    case 'student':
-      return `student-${safeTarget ?? 'schedule'}`
-    case 'daily':
-      return request.dayIndex !== undefined
-        ? `daily-schedule-day-${request.dayIndex + 1}`
-        : 'daily-schedule'
-    case 'rosters':
-      return 'classroom-attendance-rosters'
-  }
-}
-
-async function renderHtmlToPdf(html: string, outputPath: string): Promise<void> {
-  const hidden = new BrowserWindow({
-    show: false,
-    width: 1120,
-    height: 800,
-    webPreferences: {
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  })
-  try {
-    const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
-    await hidden.loadURL(dataUrl)
-    const pdfBuffer = await hidden.webContents.printToPDF({
-      printBackground: true,
-      landscape: false,
-      pageSize: 'A4',
-      margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
-    })
-    writeFileSync(outputPath, pdfBuffer)
-  } finally {
-    if (!hidden.isDestroyed()) hidden.destroy()
-  }
-}
-
 async function handleExportDetailed(
   exportService: ExportService,
   getLastSchedule: () => Schedule | null,
@@ -117,73 +65,23 @@ async function handleExportDetailed(
     return fail('NOT_READY', 'Generate a schedule before exporting.')
   }
 
-  const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
-  const baseName = defaultBaseName(request)
-  const scopedOptions = {
-    scope: request.scope,
-    targetId: request.targetId,
-    dayIndex: request.dayIndex,
-    language: request.language ?? 'en',
-    classrooms: context.getClassrooms?.(),
-    studentIds: context.getStudentIds?.(),
-    settings: context.getSettings?.(),
-  }
+  void exportService
+  void context
+  void event
 
-  if (request.format === 'csv') {
-    const tables = exportService.buildScopedTables(schedule, scopedOptions)
-    if (tables.length === 1) {
-      const dialogOptions = {
-        title: 'Export CSV',
-        defaultPath: `${baseName}.csv`,
-        filters: [{ name: 'CSV Files', extensions: ['csv'] }],
-      }
-      const chosen = owner
-        ? await dialog.showSaveDialog(owner, dialogOptions)
-        : await dialog.showSaveDialog(dialogOptions)
-      if (chosen.canceled || !chosen.filePath) return ok({ saved: false, filePath: null })
-      await exportService.exportDetailedCsv(schedule, chosen.filePath, scopedOptions)
-      return ok({ saved: true, filePath: chosen.filePath })
-    }
-    const openOptions = {
-      title: 'Select folder for CSV export files',
-      properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
-    }
-    const chosen = owner
-      ? await dialog.showOpenDialog(owner, openOptions)
-      : await dialog.showOpenDialog(openOptions)
-    if (chosen.canceled || chosen.filePaths.length === 0) {
-      return ok({ saved: false, filePath: null })
-    }
-    const dir = chosen.filePaths[0]
-    await exportService.exportDetailedCsv(schedule, dir, scopedOptions)
-    return ok({ saved: true, filePath: dir })
-  }
-
-  if (request.format === 'xlsx') {
-    const dialogOptions = {
-      title: 'Export Excel Workbook',
-      defaultPath: `${baseName}.xlsx`,
-      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
-    }
-    const chosen = owner
-      ? await dialog.showSaveDialog(owner, dialogOptions)
-      : await dialog.showSaveDialog(dialogOptions)
-    if (chosen.canceled || !chosen.filePath) return ok({ saved: false, filePath: null })
-    await exportService.exportDetailedExcel(schedule, chosen.filePath, scopedOptions)
-    return ok({ saved: true, filePath: chosen.filePath })
-  }
-
-  // PDF export via hidden BrowserWindow + printToPDF (D2-6)
-  const pdfDialogOptions = {
-    title: 'Export PDF Report',
-    defaultPath: `${baseName}.pdf`,
-    filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
-  }
-  const chosen = owner
-    ? await dialog.showSaveDialog(owner, pdfDialogOptions)
-    : await dialog.showSaveDialog(pdfDialogOptions)
-  if (chosen.canceled || !chosen.filePath) return ok({ saved: false, filePath: null })
-  const html = exportService.buildDetailedPrintableHtml(schedule, scopedOptions)
-  await renderHtmlToPdf(html, chosen.filePath)
-  return ok({ saved: true, filePath: chosen.filePath })
+  // TODO [D2-5 | Mehmet Çağan Karataş]:
+  //   1. Build DetailedExportOptions from `request` and `context` (`getClassrooms?.()`,
+  //      `getStudentIds?.()`, `getSettings?.()`).
+  //   2. For 'csv': use `dialog.showSaveDialog` (single-table scope) or `dialog.showOpenDialog`
+  //      with `openDirectory` (multi-table scope), call `exportService.exportDetailedCsv(...)`,
+  //      and return `ok({ saved: true, filePath })` (or `ok({ saved: false })` on cancel).
+  //   3. For 'xlsx': use `dialog.showSaveDialog` with `.xlsx` filter, call
+  //      `exportService.exportDetailedExcel(...)`, and return `ok({ saved: true, filePath })`.
+  //
+  // TODO [D2-6 | Mehmet Çağan Karataş]:
+  //   For 'pdf': use `dialog.showSaveDialog` with `.pdf` filter, generate HTML via
+  //   `exportService.buildScopedPrintableHtml(...)`, load it in a hidden sandboxed
+  //   `BrowserWindow`, write `webContents.printToPDF({ printBackground: true, pageSize: 'A4' })`
+  //   to the chosen path, destroy the hidden window in `finally`, and return `ok({ saved: true, filePath })`.
+  throw new NotImplementedError(request.format === 'pdf' ? 'D2-6' : 'D2-5')
 }
