@@ -1,5 +1,8 @@
 import Head from 'next/head'
+import { useState } from 'react'
 import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
+import type { InputCategory } from '../../shared/ipcTypes'
+import { DataEditorPanel } from '../components/DataEditorPanel'
 import { FileStatusCard } from '../components/FileStatusCard'
 import { useLanguage } from '../components/LanguageProvider'
 import { PageHeader } from '../components/PageHeader'
@@ -27,8 +30,11 @@ export default function ImportPage() {
 }
 
 function RealImportData() {
-  const { text } = useLanguage()
+  const { language, text } = useLanguage()
   const { status, failure } = useImportStatus()
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editorTab, setEditorTab] = useState<InputCategory>('students')
+  const hasAnyAccepted = importCategories.some((id) => status?.[id].status === 'accepted')
 
   return (
     <>
@@ -47,9 +53,33 @@ function RealImportData() {
             category={category}
             state={status?.[category]}
             availabilityId="import-file-availability"
+            onEditData={() => {
+              setEditorTab(category)
+              setEditorOpen(true)
+            }}
           />
         ))}
       </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="exam-secondary-action"
+          onClick={() => setEditorOpen((open) => !open)}
+        >
+          {editorOpen
+            ? language === 'tr'
+              ? 'Veri Düzenleyiciyi Gizle'
+              : 'Hide Data Editor'
+            : hasAnyAccepted
+              ? language === 'tr'
+                ? 'İçe Aktarılan Verileri Düzenle'
+                : 'Edit Imported Data'
+              : language === 'tr'
+                ? 'Manuel Veri Düzenleyiciyi Aç'
+                : 'Open Manual Data Editor'}
+        </button>
+      </div>
+      {editorOpen && <DataEditorPanel initialTab={editorTab} />}
       <SchedulingSetup ready={importCategories.every((id) => status?.[id].status === 'accepted')} />
     </>
   )
@@ -61,9 +91,17 @@ function SchedulingSetup({ ready }: { ready: boolean }) {
   const slots = useAppStore((state) => state.slotsPerDay)
   const running = useAppStore((state) => state.running)
   const importing = useAppStore((state) => state.importing)
+  const settings = useAppStore((state) => state.settings)
   const setPeriod = useAppStore((state) => state.setPeriod)
   const run = useAppStore((state) => state.runScheduler)
-  const limits = DEFAULT_SCHEDULER_CONFIG.relaxation
+  const maxDays = Math.max(
+    DEFAULT_SCHEDULER_CONFIG.relaxation.maxDaysCount,
+    settings.relaxation.maxDaysCount,
+  )
+  const maxSlots = Math.max(
+    DEFAULT_SCHEDULER_CONFIG.relaxation.maxSlotsPerDay,
+    settings.relaxation.maxSlotsPerDay,
+  )
 
   return (
     <section className="exam-panel exam-glass mt-6">
@@ -73,13 +111,13 @@ function SchedulingSetup({ ready }: { ready: boolean }) {
           {
             label: text.days,
             value: days,
-            max: limits.maxDaysCount,
+            max: maxDays,
             change: (value: number) => setPeriod(value, slots),
           },
           {
             label: text.slots,
             value: slots,
-            max: limits.maxSlotsPerDay,
+            max: maxSlots,
             change: (value: number) => setPeriod(days, value),
           },
         ].map(({ label, value, max, change }) => (

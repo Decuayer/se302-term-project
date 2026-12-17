@@ -14,7 +14,7 @@
  */
 
 // ---------------------------------------------------------------------------
-// Import (FR-01..FR-07)
+// Import & Dataset Editing (FR-01..FR-07)
 // ---------------------------------------------------------------------------
 
 /** The four input files described in SRS Section 5. */
@@ -47,6 +47,117 @@ export type ImportStatusMap = Record<InputCategory, ImportFileState>
 export interface ImportFileRequest {
   category: InputCategory
   filePath: string
+}
+
+/** One course and its enrolled student IDs in the editable dataset snapshot. */
+export interface CourseDatasetDto {
+  courseId: string
+  enrolledStudentIds: string[]
+}
+
+/** Full editable snapshot of all four datasets currently held in DataStore. */
+export interface DatasetSnapshotDto {
+  studentIds: string[]
+  courses: CourseDatasetDto[]
+  classrooms: ClassroomDto[]
+  /** Categories edited manually after import (or populated in-app). */
+  modifiedCategories: InputCategory[]
+}
+
+/** Validated in-memory mutations applied to DataStore after import. */
+export type DatasetMutation =
+  | { kind: 'addStudent'; studentId: string }
+  | { kind: 'renameStudent'; oldId: string; newId: string }
+  | { kind: 'deleteStudent'; studentId: string }
+  | { kind: 'addCourse'; courseId: string }
+  | { kind: 'renameCourse'; oldId: string; newId: string }
+  | { kind: 'deleteCourse'; courseId: string }
+  | { kind: 'addClassroom'; classroomId: string; capacity: number }
+  | { kind: 'updateClassroom'; oldId: string; classroomId: string; capacity: number }
+  | { kind: 'deleteClassroom'; classroomId: string }
+  | { kind: 'setCourseStudents'; courseId: string; studentIds: string[] }
+  | { kind: 'setStudentCourses'; studentId: string; courseIds: string[] }
+
+export interface DatasetUpdateResponse {
+  status: ImportStatusMap
+  dataset: DatasetSnapshotDto
+}
+
+// ---------------------------------------------------------------------------
+// Settings & Algorithm Configuration
+// ---------------------------------------------------------------------------
+
+export type RankingCriterionDto =
+  'roomFit' | 'dayBalance' | 'chronological' | 'roomDayBalance' | 'roomPeriodBalance'
+
+export type RoomStrategyDto = 'balanced' | 'minimizeRooms'
+
+export type CourseOrderingStrategyDto = 'degreeThenSize' | 'sizeThenDegree' | 'codeAsc'
+
+export type SlotPreferenceDto = 'earliest' | 'latest'
+
+export interface AppSettingsDto {
+  algorithm: {
+    priorityOrder: RankingCriterionDto[]
+    roomStrategy: RoomStrategyDto
+    courseOrdering: CourseOrderingStrategyDto
+    slotPreference: SlotPreferenceDto
+    scoringWeights: {
+      dayBalance: number
+      classroomUsage: number
+    }
+    allowMultiRoomCourses: boolean
+  }
+  period: {
+    defaultDaysCount: number
+    defaultSlotsPerDay: number
+    slotLabels: string[]
+    startDate: string | null
+    skipWeekends: boolean
+  }
+  relaxation: {
+    enabled: boolean
+    maxSlotsPerDay: number
+    maxDaysCount: number
+    order: RelaxationStepDto['kind'][]
+  }
+  system: {
+    schedulerTimeoutSec: number
+    institutionName: string
+    examTermTitle: string
+    defaultPageSize: number
+  }
+  export: {
+    defaultFormat: ExportFormat
+    csvDelimiter: ',' | ';'
+    csvIncludeBom: boolean
+    includeSignatureColumn: boolean
+    includeStudentRostersInFullExport: boolean
+  }
+}
+
+/** Plain serializable mirror of SchedulerConfig for crossing the worker thread boundary. */
+export interface SchedulerConfigDto {
+  daysCount: number
+  slotsPerDay: number
+  slotLabels: string[]
+  maxExamsPerStudentPerDay: number
+  minSlotGapPerStudent: number
+  relaxation: {
+    maxSlotsPerDay: number
+    maxDaysCount: number
+    order: RelaxationStepDto['kind'][]
+  }
+  allowMultiRoomCourses: boolean
+  scoringWeights: {
+    dayBalance: number
+    classroomUsage: number
+  }
+  priorityOrder?: readonly RankingCriterionDto[]
+  roomStrategy?: RoomStrategyDto
+  courseOrdering?: CourseOrderingStrategyDto
+  slotPreference?: SlotPreferenceDto
+  allowRelaxation?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -151,10 +262,32 @@ export interface SchedulerRunResponse {
 export type WorkerRunResult = Omit<SchedulerRunResponse, 'classrooms' | 'studentIds'>
 
 // ---------------------------------------------------------------------------
-// Export (D2-5, D2-6)
+// Export (D2-5, D2-6 & Detailed Scoped Exports)
 // ---------------------------------------------------------------------------
 
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf'
+
+export type ExportScope =
+  | 'full'
+  | 'courses'
+  | 'course'
+  | 'classrooms'
+  | 'classroom'
+  | 'students'
+  | 'student'
+  | 'daily'
+  | 'rosters'
+
+export interface DetailedExportRequest {
+  format: ExportFormat
+  scope: ExportScope
+  /** Required for single-entity scopes: 'course', 'classroom', 'student'. */
+  targetId?: string
+  /** Optional 0-based day index for 'daily' scope. */
+  dayIndex?: number
+  /** UI language used for localized headings and labels. */
+  language?: 'tr' | 'en'
+}
 
 export interface ExportResult {
   saved: boolean
@@ -165,7 +298,7 @@ export interface ExportResult {
 // Menu events (D1-2)
 // ---------------------------------------------------------------------------
 
-export type MenuCommand = 'open-import' | 'open-help' | 'open-about'
+export type MenuCommand = 'open-import' | 'open-help' | 'open-about' | 'open-settings'
 
 // ---------------------------------------------------------------------------
 // Results and errors across IPC (D1-3)
@@ -224,10 +357,17 @@ export interface ElectronApi {
   importFile(request: ImportFileRequest): Promise<IpcResult<ImportFileState>>
   removeFile(category: InputCategory): Promise<IpcResult<ImportStatusMap>>
   getImportStatus(): Promise<IpcResult<ImportStatusMap>>
+  getDataset(): Promise<IpcResult<DatasetSnapshotDto>>
+  mutateDataset(mutation: DatasetMutation): Promise<IpcResult<DatasetUpdateResponse>>
+  exportDataset(): Promise<IpcResult<ExportResult>>
+  getSettings(): Promise<IpcResult<AppSettingsDto>>
+  saveSettings(settings: AppSettingsDto): Promise<IpcResult<AppSettingsDto>>
+  resetSettings(): Promise<IpcResult<AppSettingsDto>>
   runScheduler(request: SchedulerRunRequest): Promise<IpcResult<SchedulerRunResponse>>
   cancelScheduler(): Promise<IpcResult<null>>
   onSchedulerProgress(callback: (progress: SchedulerProgress) => void): Unsubscribe
   exportSchedule(format: ExportFormat): Promise<IpcResult<ExportResult>>
+  exportDetailed(request: DetailedExportRequest): Promise<IpcResult<ExportResult>>
   onMenuCommand(callback: (command: MenuCommand) => void): Unsubscribe
   /**
    * Absolute path of a file chosen in an <input type="file"> or dropped on the page
@@ -248,9 +388,19 @@ export interface IpcInvokeContract {
   'data:import-file': { args: [request: ImportFileRequest]; result: IpcResult<ImportFileState> }
   'data:remove-file': { args: [category: InputCategory]; result: IpcResult<ImportStatusMap> }
   'data:get-status': { args: []; result: IpcResult<ImportStatusMap> }
+  'data:get-dataset': { args: []; result: IpcResult<DatasetSnapshotDto> }
+  'data:mutate-dataset': {
+    args: [mutation: DatasetMutation]
+    result: IpcResult<DatasetUpdateResponse>
+  }
+  'data:export-dataset': { args: []; result: IpcResult<ExportResult> }
+  'settings:get': { args: []; result: IpcResult<AppSettingsDto> }
+  'settings:save': { args: [settings: AppSettingsDto]; result: IpcResult<AppSettingsDto> }
+  'settings:reset': { args: []; result: IpcResult<AppSettingsDto> }
   'scheduler:run': { args: [request: SchedulerRunRequest]; result: IpcResult<SchedulerRunResponse> }
   'scheduler:cancel': { args: []; result: IpcResult<null> }
   'export:schedule': { args: [format: ExportFormat]; result: IpcResult<ExportResult> }
+  'export:detailed': { args: [request: DetailedExportRequest]; result: IpcResult<ExportResult> }
 }
 
 /** Event channels (main -> renderer, webContents.send / ipcRenderer.on). */
@@ -275,6 +425,8 @@ export interface WorkerRunPayload {
   classrooms: ClassroomDto[]
   daysCount: number
   slotsPerDay: number
+  /** Optional scheduler configuration built from persisted AppSettings. */
+  config?: SchedulerConfigDto
 }
 
 /** Messages posted by the scheduler worker; the only shapes the worker manager accepts. */

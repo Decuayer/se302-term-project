@@ -6,6 +6,8 @@ import { demoMessages } from '../demo/messages'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
 import styles from '../styles/dailySchedule.module.css'
+import { useEntityDetail } from './EntityDetailDrawer'
+import { ExportMenuButton } from './ExportMenuButton'
 import { useLanguage } from './LanguageProvider'
 import { SlotCard } from './SlotCard'
 
@@ -198,6 +200,7 @@ function PrintMenu({
 function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
   const { language, numbers, text } = useLanguage()
   const { demo } = useDemo()
+  const { openEntity } = useEntityDetail()
   const copy = messages[language]
   const [requestedDay, setRequestedDay] = useState<'all' | number>('all')
   const [printMode, setPrintMode] = useState<PrintMode>('readable')
@@ -243,13 +246,24 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
             )}
           </p>
         </div>
-        <PrintMenu
-          copy={copy}
-          onPrint={(mode) => {
-            setPrintMode(mode)
-            window.setTimeout(() => window.print(), 0)
-          }}
-        />
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <ExportMenuButton
+            scope="daily"
+            dayIndex={selectedDay === 'all' ? undefined : selectedDay}
+            label={language === 'tr' ? 'Matrisi Aktar' : 'Export Matrix'}
+          />
+          <ExportMenuButton
+            scope="rosters"
+            label={language === 'tr' ? 'Yoklama Listeleri' : 'Export Rosters'}
+          />
+          <PrintMenu
+            copy={copy}
+            onPrint={(mode) => {
+              setPrintMode(mode)
+              window.setTimeout(() => window.print(), 0)
+            }}
+          />
+        </div>
       </div>
 
       <div className={styles.toolbar}>
@@ -359,17 +373,42 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
           </tbody>
         </table>
       </div>
-      {selectedExams.length > 0 && (
+      {selectedExams.length > 0 && selectedCourse && (
         <section className="exam-panel print:hidden" aria-live="polite">
-          <h3>
-            {text.courseView.details} · {selectedCourse}
-          </h3>
-          <ul>
+          <div className="exam-panel-heading">
+            <h3>
+              {text.courseView.details} · {selectedCourse}
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="exam-secondary-action"
+                onClick={() => openEntity({ kind: 'course', id: selectedCourse })}
+              >
+                {language === 'tr' ? 'Öğrenci Listesi & Detaylar' : 'Student Roster & Details'}
+              </button>
+              <ExportMenuButton
+                scope="course"
+                targetId={selectedCourse}
+                label={language === 'tr' ? 'Dersi Aktar' : 'Export Course'}
+              />
+            </div>
+          </div>
+          <ul className="grid gap-1.5 text-sm">
             {selectedExams.map(({ classroomId, timeSlot, studentIds }, index) => (
-              <li key={index}>
-                {copy.day(numbers.format(timeSlot.dayIndex + 1))} ·{' '}
-                {slotLabel(timeSlot.slotIndex, timeSlot.timeLabel, language)} · {classroomId} ·{' '}
-                {copy.students(numbers.format(studentIds.length))}
+              <li key={index} className="flex flex-wrap items-center gap-2">
+                <span>
+                  {copy.day(numbers.format(timeSlot.dayIndex + 1))} ·{' '}
+                  {slotLabel(timeSlot.slotIndex, timeSlot.timeLabel, language)} ·
+                </span>
+                <button
+                  type="button"
+                  className="font-semibold text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
+                  onClick={() => openEntity({ kind: 'classroom', id: classroomId })}
+                >
+                  {classroomId}
+                </button>
+                <span>· {copy.students(numbers.format(studentIds.length))}</span>
               </li>
             ))}
           </ul>

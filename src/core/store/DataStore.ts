@@ -4,8 +4,8 @@
  *
  * Responsibility: In-memory state of the imported data ("Data Store / In-Memory State"
  * in architecture.png). Holds the parsed models per input category, tracks each
- * file's status for the import screen, and supports replacing or removing a file
- * before generating the schedule (FR-07).
+ * file's status for the import screen, supports replacing or removing a file (FR-07),
+ * and supports post-import in-memory editing with referential integrity checks.
  *
  * Owner: Mehmet Çağan Karataş (Data Parsing & I/O) - D2-3, D2-4
  * Consumers: Demir Cücü (IPC handlers, D1-3), Alp Salın (engine input, D4-2)
@@ -14,15 +14,18 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import type {
+  DatasetMutation,
+  DatasetSnapshotDto,
+  DatasetUpdateResponse,
   ImportFileState,
   ImportIssueDto,
   ImportStatusMap,
   InputCategory,
   WorkerRunPayload,
 } from '../../shared/ipcTypes'
-import type { Classroom } from '../models/Classroom'
-import type { Course } from '../models/Course'
-import type { Student } from '../models/Student'
+import { Classroom } from '../models/Classroom'
+import { Course } from '../models/Course'
+import { Student } from '../models/Student'
 import { CsvParserService, splitLines, type AttendanceMap } from '../parser/CsvParserService'
 import { ParseError } from '../parser/ParseError'
 import {
@@ -33,9 +36,28 @@ import {
 } from '../parser/validation'
 
 const CATEGORIES: readonly InputCategory[] = ['students', 'courses', 'classrooms', 'attendance']
+const VALID_ID = /^[^\s,;'"[\]]+$/
+const naturalCompare = new Intl.Collator('en', { numeric: true }).compare
 
 function emptyState(category: InputCategory): ImportFileState {
   return { category, status: 'missing', filePath: null, recordCount: 0, issues: [] }
+}
+
+function assertValidId(value: string, label: string): string {
+  const trimmed = value.trim()
+  if (!trimmed || !VALID_ID.test(trimmed)) {
+    throw new Error(
+      `${label} "${value}" must be a non-empty identifier without spaces or punctuation.`,
+    )
+  }
+  return trimmed
+}
+
+function assertValidCapacity(value: number): number {
+  if (!Number.isInteger(value) || value < 1 || value > 10_000) {
+    throw new Error(`Classroom capacity must be a whole number between 1 and 10000.`)
+  }
+  return value
 }
 
 export class DataStore {
@@ -46,6 +68,7 @@ export class DataStore {
   private fileStates = new Map<InputCategory, ImportFileState>(
     CATEGORIES.map((category) => [category, emptyState(category)]),
   )
+  private modifiedCategories = new Set<InputCategory>()
   private parser = new CsvParserService()
 
   /**
@@ -55,6 +78,7 @@ export class DataStore {
   importFile(category: InputCategory, filePath: string): ImportFileState {
     // old data is removed even if the new file is rejected
     this.clearData(category)
+    this.modifiedCategories.delete(category)
     const fileName = basename(filePath)
     const reject = (issues: ImportIssueDto[]): ImportFileState => {
       this.fileStates.set(category, {
@@ -97,6 +121,7 @@ export class DataStore {
   /** Clears one category so another file can be selected (FR-07). */
   removeFile(category: InputCategory): void {
     this.clearData(category)
+    this.modifiedCategories.delete(category)
     this.fileStates.set(category, emptyState(category))
   }
 
@@ -156,6 +181,263 @@ export class DataStore {
     }
   }
 
+  /** Returns a plain, sorted snapshot of all four datasets for the post-import data editor. */
+  getDatasetSnapshot(): DatasetSnapshotDto {
+    this.linkEnrollments()
+    return {
+      studentIds: this.students.map((s) => s.studentId).sort(naturalCompare),
+      courses: this.courses
+        .map((c) => ({
+          courseId: c.courseId,
+          enrolledStudentIds: [...(this.attendance.get(c.courseId) ?? [])].sort(naturalCompare),
+        }))
+        .sort((a, b) => naturalCompare(a.courseId, b.courseId)),
+      classrooms: this.classrooms
+        .map((r) => ({ classroomId: r.classroomId, capacity: r.capacity }))
+        .sort((a, b) => naturalCompare(a.classroomId, b.classroomId)),
+      modifiedCategories: [...this.modifiedCategories],
+    }
+  }
+
+  /**
+   * Applies a validated in-memory edit to imported (or manually created) data while keeping
+   * referential integrity across students, courses, classrooms and attendance lists.
+   */
+  mutateDataset(mutation: DatasetMutation): DatasetUpdateResponse {
+    const touched = new Set<InputCategory>()
+
+    switch (mutation.kind) {
+      case 'addStudent': {
+        const id = assertValidId(mutation.studentId, 'Student ID')
+        if (this.students.some((s) => s.studentId === id)) {
+          throw new Error(`Student "${id}" already exists.`)
+        }
+        this.students.push(new Student(id))
+        touched.add('students')
+        break
+      }
+      case 'renameStudent': {
+        const oldId = mutation.oldId.trim()
+        const newId = assertValidId(mutation.newId, 'Student ID')
+        const idx = this.students.findIndex((s) => s.studentId === oldId)
+        if (idx === -1) throw new Error(`Student "${oldId}" was not found.`)
+        if (oldId !== newId && this.students.some((s) => s.studentId === newId)) {
+          throw new Error(`Student "${newId}" already exists.`)
+        }
+        if (oldId !== newId) {
+          this.students[idx] = new Student(newId)
+          let attendanceChanged = false
+          for (const [courseId, list] of this.attendance.entries()) {
+            if (list.includes(oldId)) {
+              this.attendance.set(courseId, [
+                ...new Set(list.map((sid) => (sid === oldId ? newId : sid))),
+              ])
+              attendanceChanged = true
+            }
+          }
+          touched.add('students')
+          if (attendanceChanged) touched.add('attendance')
+        }
+        break
+      }
+      case 'deleteStudent': {
+        const id = mutation.studentId.trim()
+        const before = this.students.length
+        this.students = this.students.filter((s) => s.studentId !== id)
+        if (this.students.length === before) throw new Error(`Student "${id}" was not found.`)
+        let attendanceChanged = false
+        for (const [courseId, list] of this.attendance.entries()) {
+          const filtered = list.filter((sid) => sid !== id)
+          if (filtered.length !== list.length) {
+            this.attendance.set(courseId, filtered)
+            attendanceChanged = true
+          }
+        }
+        touched.add('students')
+        if (attendanceChanged) touched.add('attendance')
+        break
+      }
+      case 'addCourse': {
+        const id = assertValidId(mutation.courseId, 'Course code')
+        if (this.courses.some((c) => c.courseId === id)) {
+          throw new Error(`Course "${id}" already exists.`)
+        }
+        this.courses.push(new Course(id, id, []))
+        touched.add('courses')
+        break
+      }
+      case 'renameCourse': {
+        const oldId = mutation.oldId.trim()
+        const newId = assertValidId(mutation.newId, 'Course code')
+        const idx = this.courses.findIndex((c) => c.courseId === oldId)
+        if (idx === -1) throw new Error(`Course "${oldId}" was not found.`)
+        if (oldId !== newId && this.courses.some((c) => c.courseId === newId)) {
+          throw new Error(`Course "${newId}" already exists.`)
+        }
+        if (oldId !== newId) {
+          const existingStudents = this.attendance.get(oldId)
+          this.courses[idx] = new Course(
+            newId,
+            newId,
+            existingStudents ? [...existingStudents] : [],
+          )
+          if (existingStudents !== undefined) {
+            this.attendance.delete(oldId)
+            this.attendance.set(newId, [...existingStudents])
+            touched.add('attendance')
+          }
+          touched.add('courses')
+        }
+        break
+      }
+      case 'deleteCourse': {
+        const id = mutation.courseId.trim()
+        const before = this.courses.length
+        this.courses = this.courses.filter((c) => c.courseId !== id)
+        if (this.courses.length === before) throw new Error(`Course "${id}" was not found.`)
+        if (this.attendance.delete(id)) touched.add('attendance')
+        touched.add('courses')
+        break
+      }
+      case 'addClassroom': {
+        const id = assertValidId(mutation.classroomId, 'Classroom ID')
+        const cap = assertValidCapacity(mutation.capacity)
+        if (this.classrooms.some((r) => r.classroomId === id)) {
+          throw new Error(`Classroom "${id}" already exists.`)
+        }
+        this.classrooms.push(new Classroom(id, cap))
+        touched.add('classrooms')
+        break
+      }
+      case 'updateClassroom': {
+        const oldId = mutation.oldId.trim()
+        const newId = assertValidId(mutation.classroomId, 'Classroom ID')
+        const cap = assertValidCapacity(mutation.capacity)
+        const idx = this.classrooms.findIndex((r) => r.classroomId === oldId)
+        if (idx === -1) throw new Error(`Classroom "${oldId}" was not found.`)
+        if (oldId !== newId && this.classrooms.some((r) => r.classroomId === newId)) {
+          throw new Error(`Classroom "${newId}" already exists.`)
+        }
+        this.classrooms[idx] = new Classroom(newId, cap)
+        touched.add('classrooms')
+        break
+      }
+      case 'deleteClassroom': {
+        const id = mutation.classroomId.trim()
+        const before = this.classrooms.length
+        this.classrooms = this.classrooms.filter((r) => r.classroomId !== id)
+        if (this.classrooms.length === before) throw new Error(`Classroom "${id}" was not found.`)
+        touched.add('classrooms')
+        break
+      }
+      case 'setCourseStudents': {
+        const courseId = mutation.courseId.trim()
+        if (!this.courses.some((c) => c.courseId === courseId)) {
+          throw new Error(`Course "${courseId}" was not found.`)
+        }
+        const knownStudents = new Set(this.students.map((s) => s.studentId))
+        const cleanIds: string[] = []
+        const seen = new Set<string>()
+        for (const rawId of mutation.studentIds) {
+          const sid = rawId.trim()
+          if (!sid || seen.has(sid)) continue
+          if (!knownStudents.has(sid)) {
+            throw new Error(`Student "${sid}" does not exist in the students list.`)
+          }
+          seen.add(sid)
+          cleanIds.push(sid)
+        }
+        if (cleanIds.length === 0) {
+          this.attendance.delete(courseId)
+        } else {
+          this.attendance.set(courseId, cleanIds)
+        }
+        touched.add('attendance')
+        break
+      }
+      case 'setStudentCourses': {
+        const studentId = mutation.studentId.trim()
+        if (!this.students.some((s) => s.studentId === studentId)) {
+          throw new Error(`Student "${studentId}" was not found.`)
+        }
+        const knownCourses = new Set(this.courses.map((c) => c.courseId))
+        const targetCourses = new Set<string>()
+        for (const rawCourse of mutation.courseIds) {
+          const cid = rawCourse.trim()
+          if (!cid) continue
+          if (!knownCourses.has(cid)) {
+            throw new Error(`Course "${cid}" does not exist in the courses list.`)
+          }
+          targetCourses.add(cid)
+        }
+        for (const course of this.courses) {
+          const current = this.attendance.get(course.courseId) ?? []
+          const hasStudent = current.includes(studentId)
+          const shouldHave = targetCourses.has(course.courseId)
+          if (shouldHave && !hasStudent) {
+            this.attendance.set(course.courseId, [...current, studentId])
+          } else if (!shouldHave && hasStudent) {
+            const next = current.filter((sid) => sid !== studentId)
+            if (next.length === 0) this.attendance.delete(course.courseId)
+            else this.attendance.set(course.courseId, next)
+          }
+        }
+        touched.add('attendance')
+        break
+      }
+    }
+
+    for (const category of touched) {
+      this.modifiedCategories.add(category)
+      this.syncCategoryState(category)
+    }
+    this.linkEnrollments()
+
+    return {
+      status: this.getStatus(),
+      dataset: this.getDatasetSnapshot(),
+    }
+  }
+
+  /**
+   * Serializes the current in-memory datasets back into standard SRS input CSV files so
+   * edits made inside the app can be saved and re-imported later.
+   */
+  serializeToCsvFiles(): Record<InputCategory, { fileName: string; content: string }> {
+    const snap = this.getDatasetSnapshot()
+    const studentsLines = ['ALL OF THE STUDENTS IN THE SYSTEM', ...snap.studentIds]
+    const coursesLines = [
+      'ALL OF THE COURSES IN THE SYSTEM',
+      ...snap.courses.map((c) => c.courseId),
+    ]
+    const classroomsLines = [
+      'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM',
+      ...snap.classrooms.map((r) => `${r.classroomId};${r.capacity}`),
+    ]
+    const attendanceBlocks = snap.courses
+      .filter((c) => c.enrolledStudentIds.length > 0)
+      .map((c) => `${c.courseId}\r\n[${c.enrolledStudentIds.map((id) => `'${id}'`).join(', ')}]`)
+
+    return {
+      students: {
+        fileName: 'AllStudents.csv',
+        content: `${studentsLines.join('\r\n')}\r\n`,
+      },
+      courses: {
+        fileName: 'AllCourses.csv',
+        content: `${coursesLines.join('\r\n')}\r\n`,
+      },
+      classrooms: {
+        fileName: 'AllClassroomsAndTheirCapacities.csv',
+        content: `${classroomsLines.join('\r\n')}\r\n`,
+      },
+      attendance: {
+        fileName: 'AllAttendanceLists.csv',
+        content: attendanceBlocks.length > 0 ? `${attendanceBlocks.join('\r\n\r\n')}\r\n` : '',
+      },
+    }
+  }
+
   /** Builds the serializable input sent to the scheduler worker (D1-4). */
   toWorkerPayload(daysCount: number, slotsPerDay: number): WorkerRunPayload {
     this.linkEnrollments()
@@ -173,6 +455,29 @@ export class DataStore {
       daysCount,
       slotsPerDay,
     }
+  }
+
+  private syncCategoryState(category: InputCategory): void {
+    const prev = this.fileStates.get(category) ?? emptyState(category)
+    const count =
+      category === 'students'
+        ? this.students.length
+        : category === 'courses'
+          ? this.courses.length
+          : category === 'classrooms'
+            ? this.classrooms.length
+            : this.attendance.size
+    if (count === 0 && prev.filePath === null) {
+      this.fileStates.set(category, emptyState(category))
+      return
+    }
+    this.fileStates.set(category, {
+      category,
+      status: count > 0 ? 'accepted' : 'missing',
+      filePath: prev.filePath ?? `edited-${category}.csv`,
+      recordCount: count,
+      issues: [],
+    })
   }
 
   private parseInto(category: InputCategory, filePath: string): number {

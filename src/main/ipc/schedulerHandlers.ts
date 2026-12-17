@@ -11,6 +11,7 @@
  *             Validated Schedule JSON), SRS FR-08, FR-09, NFR-02
  */
 import type { IpcMainInvokeEvent } from 'electron'
+import { toSchedulerConfig, type AppSettings } from '../../core/config/settings'
 import type { DataStore } from '../../core/store/DataStore'
 import type {
   IpcResult,
@@ -24,22 +25,32 @@ import { IPC_CHANNELS } from './channels'
 import { fail, handleInvoke, logUnexpectedError, ok, toIpcError } from './invoke'
 import { createProgressThrottle } from './progressThrottle'
 import { toSchedulerRunResponse } from './scheduleMapping'
-import { parseNoArgs, parseSchedulerRunArgs } from './validators'
+import { MAX_DAYS_COUNT, MAX_SLOTS_PER_DAY, parseNoArgs, parseSchedulerRunArgs } from './validators'
 
 /** Tracks the single run that may be active at a time. */
 interface RunState {
   running: boolean
   onScheduleGenerated: (schedule: ScheduleDto) => void
+  getSettings?: () => AppSettings
 }
 
 export function registerSchedulerHandlers(
   dataStore: DataStore,
   workerManager: SchedulerWorkerManager,
   onScheduleGenerated: (schedule: ScheduleDto) => void = () => {},
+  getSettings?: () => AppSettings,
 ): void {
-  const state: RunState = { running: false, onScheduleGenerated }
+  const state: RunState = { running: false, onScheduleGenerated, getSettings }
   handleInvoke(IPC_CHANNELS.schedulerRun, {
-    parse: parseSchedulerRunArgs,
+    parse: (args) => {
+      const settings = getSettings?.()
+      const maxDays = Math.max(MAX_DAYS_COUNT, settings?.relaxation.maxDaysCount ?? MAX_DAYS_COUNT)
+      const maxSlots = Math.max(
+        MAX_SLOTS_PER_DAY,
+        settings?.relaxation.maxSlotsPerDay ?? MAX_SLOTS_PER_DAY,
+      )
+      return parseSchedulerRunArgs(args, maxDays, maxSlots)
+    },
     run: (event, request) => handleRunScheduler(dataStore, workerManager, state, event, request),
   })
   handleInvoke(IPC_CHANNELS.schedulerCancel, {
@@ -76,7 +87,17 @@ async function handleRunScheduler(
   try {
     progress.push({ phase: 'preparing', percent: 0, message: 'Preparing the input data…' })
     const payload = dataStore.toWorkerPayload(request.daysCount, request.slotsPerDay)
-    const workerResult = await workerManager.run(payload, { onProgress: progress.push })
+    const settings = state.getSettings?.()
+    if (settings) {
+      payload.config = toSchedulerConfig(settings)
+    }
+    const timeoutMs = settings ? settings.system.schedulerTimeoutSec * 1000 : undefined
+    const workerResult = await workerManager.run(
+      payload,
+      timeoutMs !== undefined
+        ? { onProgress: progress.push, timeoutMs }
+        : { onProgress: progress.push },
+    )
     result = workerResult.ok ? ok(toSchedulerRunResponse(workerResult.data, payload)) : workerResult
     if (result.ok && result.data.success && result.data.schedule) {
       state.onScheduleGenerated(result.data.schedule)

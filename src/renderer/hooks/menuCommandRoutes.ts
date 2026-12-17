@@ -16,6 +16,7 @@ import { NAVIGATION_ITEMS } from '../components/Layout/navigation'
 const COMMAND_REQUIREMENTS: Partial<Record<MenuCommand, string>> = {
   'open-help': 'FR-14',
   'open-import': 'FR-05..FR-08',
+  'open-settings': 'Settings',
 }
 
 /** Returns the page href for a menu command, or null when the renderer does not handle it. */

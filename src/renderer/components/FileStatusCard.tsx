@@ -8,6 +8,7 @@ interface FileStatusCardProps {
   state?: ImportFileState
   availabilityId: string
   showHeading?: boolean
+  onEditData?: () => void
   demoActions?: {
     busy: boolean
     statusLabel?: string
@@ -21,9 +22,10 @@ export function FileStatusCard({
   state,
   availabilityId,
   showHeading = true,
+  onEditData,
   demoActions,
 }: FileStatusCardProps) {
-  const { text, numbers } = useLanguage()
+  const { language, text, numbers } = useLanguage()
   const importFile = useAppStore((store) => store.importFile)
   const removeFile = useAppStore((store) => store.removeFile)
   const ipcBusy = useAppStore((store) => store.running || store.importing)
@@ -112,6 +114,16 @@ export function FileStatusCard({
         >
           {state?.filePath ? text.replace : text.choose}
         </button>
+        {accepted && onEditData && !demoActions && (
+          <button
+            type="button"
+            className="exam-secondary-action"
+            onClick={onEditData}
+            disabled={disabled}
+          >
+            {language === 'tr' ? 'Verileri Düzenle' : 'Edit Data'}
+          </button>
+        )}
         {state?.filePath && (
           <button
             className="exam-secondary-action"

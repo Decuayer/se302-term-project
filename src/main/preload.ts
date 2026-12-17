@@ -53,10 +53,17 @@ export const api: ElectronApi = {
   importFile: (request) => invoke(IPC_CHANNELS.importFile, request),
   removeFile: (category) => invoke(IPC_CHANNELS.removeFile, category),
   getImportStatus: () => invoke(IPC_CHANNELS.getImportStatus),
+  getDataset: () => invoke(IPC_CHANNELS.getDataset),
+  mutateDataset: (mutation) => invoke(IPC_CHANNELS.mutateDataset, mutation),
+  exportDataset: () => invoke(IPC_CHANNELS.exportDataset),
+  getSettings: () => invoke(IPC_CHANNELS.getSettings),
+  saveSettings: (settings) => invoke(IPC_CHANNELS.saveSettings, settings),
+  resetSettings: () => invoke(IPC_CHANNELS.resetSettings),
   runScheduler: (request) => invoke(IPC_CHANNELS.schedulerRun, request),
   cancelScheduler: () => invoke(IPC_CHANNELS.schedulerCancel),
   onSchedulerProgress: (callback) => subscribe(IPC_CHANNELS.schedulerProgress, callback),
   exportSchedule: (format) => invoke(IPC_CHANNELS.exportSchedule, format),
+  exportDetailed: (request) => invoke(IPC_CHANNELS.exportDetailed, request),
   onMenuCommand: (callback) => subscribe(IPC_CHANNELS.menuCommand, callback),
   // The renderer passes a DOM File; webUtils throws for anything else.
   getPathForFile: (file) =>

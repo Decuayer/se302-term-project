@@ -3,8 +3,9 @@
  * @module renderer/store
  *
  * Responsibility: Global UI state shared by all screens: import status of the four
- * input files, scheduling parameters and status, the last schedule and the toast
- * queue. All data comes from the main process through `window.api`.
+ * input files, editable dataset snapshot, persisted algorithm & system settings,
+ * scheduling parameters and status, the last schedule, export status, and toast queue.
+ * All data comes from the main process through `window.api`.
  *
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
  * Consumers: every page under src/renderer/pages
@@ -12,7 +13,13 @@
  */
 import { create } from 'zustand'
 import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
+import { cloneAppSettings, DEFAULT_APP_SETTINGS } from '../../core/config/settings'
 import type {
+  AppSettingsDto,
+  DatasetMutation,
+  DatasetSnapshotDto,
+  DetailedExportRequest,
+  ExportResult,
   ImportStatusMap,
   InputCategory,
   IpcResult,
@@ -35,21 +42,34 @@ export interface ToastMessage {
 
 export interface AppState {
   importStatus: ImportStatusMap | null
+  dataset: DatasetSnapshotDto | null
+  settings: AppSettingsDto
+  settingsLoaded: boolean
   daysCount: number
   slotsPerDay: number
   progress: SchedulerProgress
   running: boolean
   importing: boolean
+  exporting: boolean
   lastResult: SchedulerRunResponse | null
   schedule: ScheduleDto | null
   toasts: ToastMessage[]
 
   refreshImportStatus(): Promise<IpcResult<ImportStatusMap>>
+  loadDataset(): Promise<IpcResult<DatasetSnapshotDto> | null>
+  mutateDataset(
+    mutation: DatasetMutation,
+  ): Promise<IpcResult<{ status: ImportStatusMap; dataset: DatasetSnapshotDto }>>
+  exportDataset(): Promise<IpcResult<ExportResult>>
+  loadSettings(): Promise<AppSettingsDto>
+  saveSettings(settings: AppSettingsDto): Promise<IpcResult<AppSettingsDto>>
+  resetSettings(): Promise<IpcResult<AppSettingsDto>>
   importFile(category: InputCategory, filePath: string): Promise<void>
   removeFile(category: InputCategory): Promise<void>
   setPeriod(daysCount: number, slotsPerDay: number): void
   runScheduler(): Promise<void>
   cancelScheduler(): Promise<void>
+  exportDetailed(request: DetailedExportRequest): Promise<IpcResult<ExportResult>>
   pushToast(kind: ToastMessage['kind'], text: string, notice?: ToastNotice): void
   dismissToast(id: number): void
 }
@@ -64,11 +84,15 @@ let nextToastId = 0
 
 export const useAppStore = create<AppState>()((set, get) => ({
   importStatus: null,
+  dataset: null,
+  settings: cloneAppSettings(DEFAULT_APP_SETTINGS),
+  settingsLoaded: false,
   daysCount: config.daysCount,
   slotsPerDay: config.slotsPerDay,
   progress: { phase: 'idle', percent: null, message: '' },
   running: false,
   importing: false,
+  exporting: false,
   lastResult: null,
   schedule: null,
   toasts: [],
@@ -76,6 +100,109 @@ export const useAppStore = create<AppState>()((set, get) => ({
   refreshImportStatus: async () => {
     const result = await window.api.getImportStatus()
     if (result.ok) set({ importStatus: result.data })
+    return result
+  },
+  loadDataset: async () => {
+    if (!window.api?.getDataset) return null
+    const result = await window.api.getDataset()
+    if (result.ok) set({ dataset: result.data })
+    return result
+  },
+  mutateDataset: async (mutation) => {
+    if (!window.api?.mutateDataset) {
+      return {
+        ok: false,
+        error: { code: 'NOT_READY', message: 'Dataset editing requires the desktop app.' },
+      }
+    }
+    const result = await window.api.mutateDataset(mutation)
+    if (result.ok) {
+      set({
+        importStatus: result.data.status,
+        dataset: result.data.dataset,
+        schedule: null,
+        lastResult: null,
+        progress: { phase: 'idle', percent: null, message: '' },
+      })
+    }
+    return result
+  },
+  exportDataset: async () => {
+    if (!window.api?.exportDataset) {
+      return {
+        ok: false,
+        error: { code: 'NOT_READY', message: 'Exporting datasets requires the desktop app.' },
+      }
+    }
+    set({ exporting: true })
+    try {
+      return await window.api.exportDataset()
+    } finally {
+      set({ exporting: false })
+    }
+  },
+  loadSettings: async () => {
+    if (!window.api?.getSettings) {
+      set({ settingsLoaded: true })
+      return get().settings
+    }
+    try {
+      const result = await window.api.getSettings()
+      if (result.ok) {
+        const s = result.data
+        set({
+          settings: s,
+          settingsLoaded: true,
+          daysCount: s.period.defaultDaysCount,
+          slotsPerDay: s.period.defaultSlotsPerDay,
+        })
+        return s
+      }
+    } catch {
+      // Keep defaults when IPC is unavailable (e.g. demo/web mode)
+    }
+    set({ settingsLoaded: true })
+    return get().settings
+  },
+  saveSettings: async (next) => {
+    if (!window.api?.saveSettings) {
+      set({
+        settings: next,
+        daysCount: next.period.defaultDaysCount,
+        slotsPerDay: next.period.defaultSlotsPerDay,
+      })
+      return { ok: true, data: next }
+    }
+    const result = await window.api.saveSettings(next)
+    if (result.ok) {
+      const saved = result.data
+      set({
+        settings: saved,
+        daysCount: saved.period.defaultDaysCount,
+        slotsPerDay: saved.period.defaultSlotsPerDay,
+      })
+    }
+    return result
+  },
+  resetSettings: async () => {
+    if (!window.api?.resetSettings) {
+      const defaults = cloneAppSettings(DEFAULT_APP_SETTINGS)
+      set({
+        settings: defaults,
+        daysCount: defaults.period.defaultDaysCount,
+        slotsPerDay: defaults.period.defaultSlotsPerDay,
+      })
+      return { ok: true, data: defaults }
+    }
+    const result = await window.api.resetSettings()
+    if (result.ok) {
+      const saved = result.data
+      set({
+        settings: saved,
+        daysCount: saved.period.defaultDaysCount,
+        slotsPerDay: saved.period.defaultSlotsPerDay,
+      })
+    }
     return result
   },
   importFile: async (category, filePath) => {
@@ -91,6 +218,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       }))
       // other cards can change too (cross-file checks)
       await get().refreshImportStatus()
+      await get().loadDataset()
     } finally {
       set({ importing: false })
     }
@@ -106,18 +234,22 @@ export const useAppStore = create<AppState>()((set, get) => ({
         lastResult: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
+      await get().loadDataset()
     } finally {
       set({ importing: false })
     }
   },
   setPeriod: (daysCount, slotsPerDay) => {
+    const settings = get().settings
+    const maxDays = Math.max(config.relaxation.maxDaysCount, settings.relaxation.maxDaysCount)
+    const maxSlots = Math.max(config.relaxation.maxSlotsPerDay, settings.relaxation.maxSlotsPerDay)
     if (
       Number.isInteger(daysCount) &&
       daysCount > 0 &&
-      daysCount <= config.relaxation.maxDaysCount &&
+      daysCount <= maxDays &&
       Number.isInteger(slotsPerDay) &&
       slotsPerDay > 0 &&
-      slotsPerDay <= config.relaxation.maxSlotsPerDay
+      slotsPerDay <= maxSlots
     ) {
       set({ daysCount, slotsPerDay })
     }
@@ -183,6 +315,32 @@ export const useAppStore = create<AppState>()((set, get) => ({
       unwrap(await window.api.cancelScheduler())
     } catch (error) {
       get().pushToast('error', error instanceof Error ? error.message : String(error))
+    }
+  },
+  exportDetailed: async (request) => {
+    if (!window.api?.exportDetailed) {
+      const error = {
+        code: 'NOT_READY' as const,
+        message: 'Export is available in the desktop app.',
+      }
+      get().pushToast('error', error.message)
+      return { ok: false, error }
+    }
+    set({ exporting: true })
+    try {
+      const result = await window.api.exportDetailed(request)
+      if (!result.ok) {
+        get().pushToast('error', result.error.message)
+      } else if (result.data.saved && result.data.filePath) {
+        get().pushToast('success', `Exported: ${result.data.filePath}`)
+      }
+      return result
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      get().pushToast('error', message)
+      return { ok: false, error: { code: 'INTERNAL_ERROR', message } }
+    } finally {
+      set({ exporting: false })
     }
   },
   pushToast: (kind, text, notice) => {

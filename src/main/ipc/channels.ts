@@ -18,10 +18,17 @@ export const IPC_CHANNELS = {
   importFile: 'data:import-file',
   removeFile: 'data:remove-file',
   getImportStatus: 'data:get-status',
+  getDataset: 'data:get-dataset',
+  mutateDataset: 'data:mutate-dataset',
+  exportDataset: 'data:export-dataset',
+  getSettings: 'settings:get',
+  saveSettings: 'settings:save',
+  resetSettings: 'settings:reset',
   schedulerRun: 'scheduler:run',
   schedulerProgress: 'scheduler:progress',
   schedulerCancel: 'scheduler:cancel',
   exportSchedule: 'export:schedule',
+  exportDetailed: 'export:detailed',
   menuCommand: 'menu:command',
 } as const satisfies Record<string, IpcInvokeChannel | IpcEventChannel>
 

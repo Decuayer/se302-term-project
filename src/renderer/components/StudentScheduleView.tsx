@@ -4,6 +4,8 @@ import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { useAppStore } from '../store/useAppStore'
 import { EmptyState } from './EmptyState'
+import { useEntityDetail } from './EntityDetailDrawer'
+import { ExportMenuButton } from './ExportMenuButton'
 import { indexDailySchedule } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
 import {
@@ -46,6 +48,10 @@ const messages = {
     timetable: 'Exam timetable',
     calendar: 'Daily calendar',
     print: 'Print timetable',
+    inspectStudent: 'Inspect Details',
+    exportStudent: 'Export Student',
+    exportAllStudents: 'Export All Students',
+    quickPick: 'Quick click to inspect a student:',
     issues: {
       dailyLimit: 'More than two exams on the same day',
       sameSlot: 'Multiple exams in the same slot',
@@ -79,6 +85,10 @@ const messages = {
     timetable: 'Sınav çizelgesi',
     calendar: 'Günlük takvim',
     print: 'Çizelgeyi yazdır',
+    inspectStudent: 'Detay Panelinde Aç',
+    exportStudent: 'Öğrenciyi Aktar',
+    exportAllStudents: 'Tüm Öğrencileri Aktar',
+    quickPick: 'Hızlı seçim için öğrenciye tıklayın:',
     issues: {
       dailyLimit: 'Aynı gün ikiden fazla sınav',
       sameSlot: 'Aynı oturumda birden fazla sınav',
@@ -143,6 +153,7 @@ function StudentTimetable({
   studentIds: readonly string[]
 }) {
   const { language, numbers, text } = useLanguage()
+  const { openEntity } = useEntityDetail()
   const copy = messages[language]
   const { courseView } = text
   const byStudent = useMemo(() => indexStudentExams(schedule), [schedule])
@@ -167,7 +178,18 @@ function StudentTimetable({
     {
       key: 'course',
       header: courseView.code,
-      render: (row) => <span className="font-medium">{row.courseId || text.unavailable}</span>,
+      render: (row) =>
+        row.courseId ? (
+          <button
+            type="button"
+            className="font-medium text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
+            onClick={() => openEntity({ kind: 'course', id: row.courseId })}
+          >
+            {row.courseId}
+          </button>
+        ) : (
+          <span className="font-medium">{text.unavailable}</span>
+        ),
       sortValue: (row) => row.courseId,
     },
     {
@@ -188,7 +210,18 @@ function StudentTimetable({
     {
       key: 'room',
       header: courseView.room,
-      render: (row) => row.classroomId || text.unavailable,
+      render: (row) =>
+        row.classroomId ? (
+          <button
+            type="button"
+            className="font-medium text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
+            onClick={() => openEntity({ kind: 'classroom', id: row.classroomId })}
+          >
+            {row.classroomId}
+          </button>
+        ) : (
+          text.unavailable
+        ),
       sortValue: (row) => row.classroomId,
     },
   ]
@@ -240,18 +273,53 @@ function StudentTimetable({
             </p>
           </div>
         </div>
+
+        {/* Clickable student quick-list pills */}
+        {matches.length > 0 && (
+          <div className="mt-1 border-t border-slate-200 pt-2.5">
+            <p className="mb-1.5 text-xs font-medium text-slate-600">{copy.quickPick}</p>
+            <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+              {matches.slice(0, 40).map((id) => {
+                const count = byStudent.get(id)?.length ?? 0
+                const active = id === selectedId
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setRequestedId(id)}
+                    className={`rounded-md border px-2 py-0.5 text-xs font-medium transition ${
+                      active
+                        ? 'border-[var(--exam-orange)] bg-orange-50 font-semibold text-[var(--exam-navy)]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                    }`}
+                  >
+                    {id}{' '}
+                    <span className="text-[10px] text-slate-400">({numbers.format(count)})</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="exam-panel exam-glass" aria-labelledby="student-summary-title">
         <div className="exam-panel-heading">
           <h2 id="student-summary-title">{copy.summary}</h2>
-          <button
-            type="button"
-            className="exam-secondary-action print:hidden"
-            onClick={() => window.print()}
-          >
-            {copy.print}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              className="exam-secondary-action"
+              onClick={() => openEntity({ kind: 'student', id: selectedId })}
+            >
+              {copy.inspectStudent}
+            </button>
+            <ExportMenuButton scope="student" targetId={selectedId} label={copy.exportStudent} />
+            <ExportMenuButton scope="students" label={copy.exportAllStudents} />
+            <button type="button" className="exam-secondary-action" onClick={() => window.print()}>
+              {copy.print}
+            </button>
+          </div>
         </div>
         <div
           aria-live="polite"

@@ -144,7 +144,7 @@ test('has the File, View and Help menus without development items', async () => 
   )
   expect(menus.map((menu) => menu.label)).toEqual(['File', 'View', 'Help'])
   const [file, view, help] = menus
-  expect(file.items).toEqual(['Import Data…', 'separator', 'Exit'])
+  expect(file.items).toEqual(['Import Data…', 'Settings…', 'separator', 'Exit'])
   expect(view.roles).not.toContain('reload')
   expect(view.roles).not.toContain('toggledevtools')
   expect(help.items).toEqual(['User Guide', 'separator', `About ${PRODUCT_NAME}`])

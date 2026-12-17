@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Dashboard for import readiness, the latest scheduling result and available views (D5-1).
  */
 import Head from 'next/head'
@@ -11,6 +11,7 @@ import { importCategories } from '../content/messages'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { demoMessages } from '../demo/messages'
 import { useAppStore } from '../store/useAppStore'
+import { ExportMenuButton } from '../components/ExportMenuButton'
 
 const stats = [
   'elapsedMs',
@@ -128,14 +129,41 @@ export default function DashboardPage() {
           <p className="exam-muted">{text.noRun}</p>
         )}
         {schedule && (
-          <p className="exam-muted">
-            {text.currentSchedule} · {numbers.format(schedule.assignments.length)}{' '}
-            {text.assignments} ·{' '}
-            {text.dimensions(
-              numbers.format(schedule.daysCount),
-              numbers.format(schedule.slotsPerDay),
-            )}
-          </p>
+          <>
+            <p className="exam-muted">
+              {text.currentSchedule} · {numbers.format(schedule.assignments.length)}{' '}
+              {text.assignments} ·{' '}
+              {text.dimensions(
+                numbers.format(schedule.daysCount),
+                numbers.format(schedule.slotsPerDay),
+              )}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+              <ExportMenuButton
+                scope="full"
+                variant="primary"
+                label={language === 'tr' ? 'Tam Çizelgeyi Dışa Aktar' : 'Export Full Schedule'}
+              />
+              <ExportMenuButton
+                scope="rosters"
+                label={
+                  language === 'tr' ? 'Sınıf Yoklama Listeleri' : 'Classroom Attendance Rosters'
+                }
+              />
+              <ExportMenuButton
+                scope="courses"
+                label={language === 'tr' ? 'Ders Çizelgesi' : 'Courses'}
+              />
+              <ExportMenuButton
+                scope="classrooms"
+                label={language === 'tr' ? 'Sınıf Çizelgesi' : 'Classrooms'}
+              />
+              <ExportMenuButton
+                scope="students"
+                label={language === 'tr' ? 'Öğrenci Çizelgeleri' : 'Students'}
+              />
+            </div>
+          </>
         )}
       </section>
 

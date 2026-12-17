@@ -12,6 +12,28 @@
 
 import type { RelaxationStepDto } from '../../shared/ipcTypes'
 
+/** Soft-ranking criteria evaluated in lexicographic priority order below the hard constraints. */
+export type RankingCriterion =
+  'roomFit' | 'dayBalance' | 'chronological' | 'roomDayBalance' | 'roomPeriodBalance'
+
+/** Classroom selection soft strategy (SR-07): D-10 balanced spread vs. minimizing active rooms. */
+export type RoomStrategy = 'balanced' | 'minimizeRooms'
+
+/** Variable ordering heuristic used by ConflictGraph before MRV tie-breaking. */
+export type CourseOrderingStrategy = 'degreeThenSize' | 'sizeThenDegree' | 'codeAsc'
+
+/** Tie-break direction for the chronological criterion. */
+export type SlotPreference = 'earliest' | 'latest'
+
+/** Official D-10 lexicographic priority order (15.12.2026). */
+export const DEFAULT_PRIORITY_ORDER: readonly RankingCriterion[] = [
+  'roomFit',
+  'dayBalance',
+  'chronological',
+  'roomDayBalance',
+  'roomPeriodBalance',
+]
+
 export interface SchedulerConfig {
   /** Number of exam days in the period. */
   daysCount: number
@@ -45,12 +67,22 @@ export interface SchedulerConfig {
   /**
    * Weights of the soft goals (D4-4, decision D-10): dayBalance for the spread of exams over the
    * days (SR-06), classroomUsage for a balanced load over the classrooms (SR-07). Room size
-   * (D-04) always decides first, regardless of the weights.
+   * (D-04) decides first under the default D-10 priority order.
    */
   scoringWeights: {
     dayBalance: number
     classroomUsage: number
   }
+  /** Lexicographic order of candidate ranking criteria; defaults to DEFAULT_PRIORITY_ORDER (D-10). */
+  priorityOrder?: readonly RankingCriterion[]
+  /** Classroom optimization strategy; defaults to 'balanced' (D-10). */
+  roomStrategy?: RoomStrategy
+  /** ConflictGraph course ordering heuristic; defaults to 'degreeThenSize' (D4-1). */
+  courseOrdering?: CourseOrderingStrategy
+  /** Preferred direction when chronological ordering breaks ties; defaults to 'earliest'. */
+  slotPreference?: SlotPreference
+  /** Whether automatic exam-period relaxation is allowed when no schedule fits; defaults to true. */
+  allowRelaxation?: boolean
 }
 
 /** T-0 defaults; see docs/md/decisions.md for the rationale of each value. */
@@ -75,6 +107,11 @@ export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
     dayBalance: 1,
     classroomUsage: 1,
   },
+  priorityOrder: [...DEFAULT_PRIORITY_ORDER],
+  roomStrategy: 'balanced',
+  courseOrdering: 'degreeThenSize',
+  slotPreference: 'earliest',
+  allowRelaxation: true,
 }
 
 /**

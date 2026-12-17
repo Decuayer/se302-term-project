@@ -38,14 +38,21 @@ describe('preload window.api', () => {
   it('exposes exactly the agreed functions', () => {
     expect(Object.keys(exposed).sort()).toEqual([
       'cancelScheduler',
+      'exportDataset',
+      'exportDetailed',
       'exportSchedule',
+      'getDataset',
       'getImportStatus',
       'getPathForFile',
+      'getSettings',
       'importFile',
+      'mutateDataset',
       'onMenuCommand',
       'onSchedulerProgress',
       'removeFile',
+      'resetSettings',
       'runScheduler',
+      'saveSettings',
     ])
     for (const value of Object.values(exposed)) expect(typeof value).toBe('function')
   })
@@ -67,17 +74,29 @@ describe('preload window.api', () => {
     await exposed.importFile({ category: 'students', filePath: '/data/students.csv' })
     await exposed.removeFile('courses')
     await exposed.getImportStatus()
+    await exposed.getDataset()
+    await exposed.mutateDataset({ kind: 'addStudent', studentId: 'Std_1' })
+    await exposed.exportDataset()
+    await exposed.getSettings()
+    await exposed.resetSettings()
     await exposed.runScheduler({ daysCount: 5, slotsPerDay: 4 })
     await exposed.cancelScheduler()
     await exposed.exportSchedule('csv')
+    await exposed.exportDetailed({ format: 'xlsx', scope: 'full' })
 
     expect(electron.ipcRenderer.invoke.mock.calls).toEqual([
       [IPC_CHANNELS.importFile, { category: 'students', filePath: '/data/students.csv' }],
       [IPC_CHANNELS.removeFile, 'courses'],
       [IPC_CHANNELS.getImportStatus],
+      [IPC_CHANNELS.getDataset],
+      [IPC_CHANNELS.mutateDataset, { kind: 'addStudent', studentId: 'Std_1' }],
+      [IPC_CHANNELS.exportDataset],
+      [IPC_CHANNELS.getSettings],
+      [IPC_CHANNELS.resetSettings],
       [IPC_CHANNELS.schedulerRun, { daysCount: 5, slotsPerDay: 4 }],
       [IPC_CHANNELS.schedulerCancel],
       [IPC_CHANNELS.exportSchedule, 'csv'],
+      [IPC_CHANNELS.exportDetailed, { format: 'xlsx', scope: 'full' }],
     ])
   })
 

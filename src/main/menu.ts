@@ -67,6 +67,11 @@ export function buildMenuTemplate(
           accelerator: 'CmdOrCtrl+O',
           click: () => sendCommand('open-import'),
         },
+        {
+          label: 'Settings…',
+          accelerator: 'CmdOrCtrl+,',
+          click: () => sendCommand('open-settings'),
+        },
         { type: 'separator' },
         { label: 'Exit', role: 'quit' },
       ],

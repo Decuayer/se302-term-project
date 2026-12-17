@@ -17,8 +17,12 @@ import { LanguageSelector } from '../LanguageSelector'
 import { isNavigationAvailable, NAVIGATION_ITEMS, type NavigationItem } from './navigation'
 import { SidebarIcon } from './SidebarIcon'
 
-const primaryItems = NAVIGATION_ITEMS.filter((item) => item.label !== 'help')
-const utilityItems = NAVIGATION_ITEMS.filter((item) => item.label === 'help')
+const primaryItems = NAVIGATION_ITEMS.filter(
+  (item) => item.label !== 'help' && item.label !== 'settings',
+)
+const utilityItems = NAVIGATION_ITEMS.filter(
+  (item) => item.label === 'settings' || item.label === 'help',
+)
 
 export function Sidebar() {
   const { pathname } = useRouter()

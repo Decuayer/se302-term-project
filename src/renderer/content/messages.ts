@@ -21,6 +21,8 @@ export const messages = {
     classrooms: 'Classrooms',
     daily: 'Daily Slots',
     attendance: 'Attendance Lists',
+    settings: 'Settings',
+    settingsSubtitle: 'Configure algorithm priorities, exam period rules, and export defaults.',
     help: 'Help',
     helpSubtitle: 'From preparing input files to reading the exam timetable.',
     courseSchedule: 'Course Schedule',
@@ -164,6 +166,9 @@ export const messages = {
     classrooms: 'Sınıflar',
     daily: 'Günlük Oturumlar',
     attendance: 'Devam Listeleri',
+    settings: 'Ayarlar',
+    settingsSubtitle:
+      'Algoritma öncelik sırasını, sınav dönemi kurallarını ve dışa aktarma tercihlerini yönetin.',
     help: 'Yardım',
     helpSubtitle: 'Veri dosyalarını hazırlamaktan sınav çizelgesini okumaya kadar temel adımlar.',
     courseSchedule: 'Ders Sınav Çizelgesi',
