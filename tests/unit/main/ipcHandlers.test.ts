@@ -529,9 +529,10 @@ describe('scheduler:cancel handler', () => {
 })
 
 describe('export handler wiring', () => {
-  it('rejects an unknown format and maps the D2-5 stub to NOT_IMPLEMENTED', async () => {
+  it('rejects an unknown format and returns NOT_READY when no schedule exists yet', async () => {
     registerExportHandlers({} as never, () => null)
     const handler = handlerFor(IPC_CHANNELS.exportSchedule)
+    const detailedHandler = handlerFor(IPC_CHANNELS.exportDetailed)
 
     await expect(handler(makeEvent().event, 'docx')).resolves.toMatchObject({
       ok: false,
@@ -539,7 +540,19 @@ describe('export handler wiring', () => {
     })
     await expect(handler(makeEvent().event, 'csv')).resolves.toMatchObject({
       ok: false,
-      error: { code: 'NOT_IMPLEMENTED' },
+      error: { code: 'NOT_READY' },
+    })
+    await expect(
+      detailedHandler(makeEvent().event, { format: 'xlsx', scope: 'course' }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    })
+    await expect(
+      detailedHandler(makeEvent().event, { format: 'xlsx', scope: 'course', targetId: 'C1' }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_READY' },
     })
   })
 })
@@ -562,9 +575,16 @@ describe('registerIpcHandlers', () => {
         IPC_CHANNELS.importFile,
         IPC_CHANNELS.removeFile,
         IPC_CHANNELS.getImportStatus,
+        IPC_CHANNELS.getDataset,
+        IPC_CHANNELS.mutateDataset,
+        IPC_CHANNELS.exportDataset,
+        IPC_CHANNELS.getSettings,
+        IPC_CHANNELS.saveSettings,
+        IPC_CHANNELS.resetSettings,
         IPC_CHANNELS.schedulerRun,
         IPC_CHANNELS.schedulerCancel,
         IPC_CHANNELS.exportSchedule,
+        IPC_CHANNELS.exportDetailed,
       ].sort(),
     )
   })

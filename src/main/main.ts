@@ -21,6 +21,7 @@ import { registerIpcHandlers } from './ipc'
 import { scheduleFromDto } from './ipc/scheduleMapping'
 import { setAllowedOrigins, trustWebContents } from './ipc/security'
 import { buildApplicationMenu } from './menu'
+import { SettingsStore } from './settingsStore'
 import { SchedulerWorkerManager } from './workers/workerManager'
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -41,6 +42,7 @@ if (isProd) {
 const dataStore = new DataStore()
 const workerManager = new SchedulerWorkerManager()
 const exportService = new ExportService()
+const settingsStore = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'))
 /** Last successfully generated schedule, used by the export handlers. */
 let lastSchedule: Schedule | null = null
 
@@ -48,9 +50,13 @@ registerIpcHandlers({
   dataStore,
   workerManager,
   exportService,
+  settingsStore,
   getLastSchedule: () => lastSchedule,
   onScheduleGenerated: (schedule) => {
     lastSchedule = scheduleFromDto(schedule)
+  },
+  onDatasetMutated: () => {
+    lastSchedule = null
   },
 })
 

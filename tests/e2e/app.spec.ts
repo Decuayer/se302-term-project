@@ -293,16 +293,25 @@ test.describe.serial('sample data: import, generate and inspect the four views',
   })
 
   test('SRS 7.5: the classroom view shows the capacity of the selected room', async () => {
-    test.fixme(
-      true,
-      'Real capacities are shown only in Demo Mode until #17 (D5-3, Kutluay Aydın) is done: ' +
-        'https://github.com/Decuayer/se302-term-project/issues/17',
-    )
     const { page } = session
     await openPage(page, 'Classrooms', 'Classroom Schedule')
     await expect(page.locator('#classroom-capacity')).toHaveText(
       `Capacity: ${SAMPLE_COUNTS.classroomCapacity}`,
     )
+  })
+
+  test('opens entity detail drawer from Courses, Classrooms, and Students and inspects rosters', async () => {
+    const { page } = session
+    await openPage(page, 'Courses', 'Course Schedule')
+    await page.getByRole('button', { name: 'Open Full Inspector' }).click()
+    const drawer = page.getByTestId('entity-detail-drawer')
+    await expect(drawer).toBeVisible()
+    await expect(drawer).toContainText('Assigned Classrooms & Seated Students')
+    await drawer.getByRole('button', { name: 'Close details' }).click()
+    await expect(drawer).toBeHidden()
+
+    await openPage(page, 'Settings', 'Settings')
+    await expect(page.getByTestId('lexicographic-priority-list')).toBeVisible()
   })
 
   test('SRS 7.5: the daily view shows every exam and the D-02 label of every slot', async () => {
