@@ -37,12 +37,19 @@ export default function CoursesPage() {
     setSelectedCode(null)
   }
 
-  const fields = [
+  const fields: {
+    key: string
+    header: string
+    value: (row: CourseScheduleRow) => string
+    sortValue: (row: CourseScheduleRow) => string | number
+  }[] = [
     {
       key: 'day',
       header: copy.day,
       value: ({ dayNumber }: CourseScheduleRow) =>
         dayNumber === null ? text.unavailable : copy.dayNumber(numbers.format(dayNumber)),
+      sortValue: ({ dayNumber, slotNumber }) =>
+        (dayNumber ?? Number.MAX_SAFE_INTEGER) * 100 + (slotNumber ?? 99),
     },
     {
       key: 'time',
@@ -51,23 +58,27 @@ export default function CoursesPage() {
         slotNumber === null
           ? (timeLabel ?? text.unavailable)
           : slotLabel(slotNumber - 1, timeLabel, language),
+      sortValue: ({ slotNumber }) => slotNumber ?? Number.MAX_SAFE_INTEGER,
     },
     {
       key: 'room',
       header: copy.room,
       value: ({ classroom }: CourseScheduleRow) => classroom ?? text.unavailable,
+      sortValue: ({ classroom }) => classroom ?? '',
     },
     {
       key: 'students',
       header: copy.students,
       value: ({ studentCount }: CourseScheduleRow) =>
         studentCount === null ? text.unavailable : numbers.format(studentCount),
+      sortValue: ({ studentCount }) => studentCount ?? -1,
     },
   ]
   const columns: DataTableColumn<CourseScheduleRow>[] = [
     {
       key: 'code',
       header: copy.code,
+      sortValue: (exam) => exam.courseCode ?? '',
       render: (exam) => {
         const code = exam.courseCode
         if (code === null) return text.unavailable
@@ -88,7 +99,12 @@ export default function CoursesPage() {
         )
       },
     },
-    ...fields.map(({ key, header, value }) => ({ key, header, render: value })),
+    ...fields.map(({ key, header, value, sortValue }) => ({
+      key,
+      header,
+      render: value,
+      sortValue,
+    })),
   ]
 
   return (
@@ -162,7 +178,12 @@ export default function CoursesPage() {
             aria-label={text.courseSchedule}
             tabIndex={0}
           >
-            <DataTable columns={columns} rows={rows} getRowKey={({ key }) => String(key)} />
+            <DataTable
+              columns={columns}
+              rows={rows}
+              getRowKey={({ key }) => String(key)}
+              searchPlaceholder={copy.searchPlaceholder}
+            />
           </div>
         </div>
       )}
