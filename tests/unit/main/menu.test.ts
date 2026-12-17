@@ -86,6 +86,14 @@ describe('buildMenuTemplate', () => {
     expect(sendCommand).toHaveBeenCalledExactlyOnceWith('open-import')
   })
 
+  it('File > Settings sends open-settings with CmdOrCtrl+,', () => {
+    const sendCommand = vi.fn<(command: MenuCommand) => void>()
+    const item = itemOf(buildMenuTemplate(sendCommand, false), 'File', 'Settings…')
+    expect(item.accelerator).toBe('CmdOrCtrl+,')
+    click(item)
+    expect(sendCommand).toHaveBeenCalledExactlyOnceWith('open-settings')
+  })
+
   it('File > Exit uses the quit role', () => {
     expect(itemOf(buildMenuTemplate(vi.fn(), false), 'File', 'Exit').role).toBe('quit')
   })
