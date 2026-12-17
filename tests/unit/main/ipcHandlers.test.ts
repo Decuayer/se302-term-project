@@ -555,6 +555,26 @@ describe('export handler wiring', () => {
       error: { code: 'NOT_READY' },
     })
   })
+
+  it('maps D2-5 and D2-6 export stubs to NOT_IMPLEMENTED once a schedule exists', async () => {
+    registerExportHandlers(
+      {} as never,
+      () => ({ daysCount: 1, slotsPerDay: 1, assignments: [] }) as never,
+    )
+    const handler = handlerFor(IPC_CHANNELS.exportSchedule)
+    const detailedHandler = handlerFor(IPC_CHANNELS.exportDetailed)
+
+    await expect(handler(makeEvent().event, 'csv')).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IMPLEMENTED' },
+    })
+    await expect(
+      detailedHandler(makeEvent().event, { format: 'pdf', scope: 'full' }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IMPLEMENTED' },
+    })
+  })
 })
 
 describe('registerIpcHandlers', () => {
