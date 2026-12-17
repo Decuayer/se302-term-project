@@ -931,4 +931,34 @@ describe('scoring [D4-4]', () => {
       scoreSchedule(baseline.schedule!, config),
     )
   })
+
+  it('breaks symmetry across equal-capacity rooms in the same slot when backtracking', () => {
+    // Three courses sharing a student cannot all fit in 1 day × 4 slots (SR-01 allows at most 2
+    // exams per student per day). With 6 equal-capacity rooms, trying every room in each failed
+    // slot would multiply backtracks by 6× per depth; symmetry breaking tries only one per slot.
+    const rooms = Array.from({ length: 6 }, (_, i) => new Classroom(`R${i + 1}`, 40))
+    const courses = ['C1', 'C2', 'C3'].map((id) => new Course(id, id, ['S1']))
+    const students = [new Student('S1', ['C1', 'C2', 'C3'])]
+    const noRelaxConfig = {
+      ...config,
+      relaxation: {
+        maxSlotsPerDay: 4,
+        maxDaysCount: 1,
+        order: [] as ('addSlotPerDay' | 'addDay')[],
+      },
+    }
+    const result = new ExamSchedulerEngine({
+      students,
+      courses,
+      classrooms: rooms,
+      daysCount: 1,
+      slotsPerDay: 4,
+      config: noRelaxConfig,
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    // With 4 slots on 1 day and 1 room tried per slot, C1 has 4 choices × C2 has 2 choices = 8
+    // leaves (at most 12 backtracks total), instead of 24 × 12 = 288 without symmetry breaking.
+    expect(result.stats.backtrackCount).toBeLessThanOrEqual(16)
+  })
 })

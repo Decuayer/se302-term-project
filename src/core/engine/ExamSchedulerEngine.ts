@@ -186,8 +186,17 @@ export class ExamSchedulerEngine {
     // Later branches reorder the courses again, so remember the pick now for the conflict report.
     if (isDeepest) this.blockedCourse = course
     // Smallest rooms first, then least-constraining value (D-04 amendment, D4-4).
+    // Rooms with the same capacity in the same slot are interchangeable for feasibility: if the
+    // highest-ranked one cannot lead to a valid schedule, no equal-capacity room in that slot can.
+    const triedSlotShapes = new Set<string>()
     for (const candidate of rankCandidates(candidates, schedule, this.config)) {
       const { dayIndex, slotIndex } = candidate.timeSlot
+      const shapeKey = `${dayIndex}:${slotIndex}:${candidate.classrooms
+        .map((room) => room.capacity)
+        .sort((a, b) => a - b)
+        .join(',')}`
+      if (triedSlotShapes.has(shapeKey)) continue
+      triedSlotShapes.add(shapeKey)
       const timeSlot = new TimeSlot(
         dayIndex,
         slotIndex,
