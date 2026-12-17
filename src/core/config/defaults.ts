@@ -42,7 +42,11 @@ export interface SchedulerConfig {
    * single classroom can hold all its students. Each part is one ExamAssignment.
    */
   allowMultiRoomCourses: boolean
-  /** Weights of the optimization score (D4-4). */
+  /**
+   * Weights of the soft goals (D4-4, decision D-10): dayBalance for the spread of exams over the
+   * days (SR-06), classroomUsage for a balanced load over the classrooms (SR-07). Room size
+   * (D-04) always decides first, regardless of the weights.
+   */
   scoringWeights: {
     dayBalance: number
     classroomUsage: number

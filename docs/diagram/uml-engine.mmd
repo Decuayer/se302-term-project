@@ -1,4 +1,4 @@
-%% Scheduling engine (src/core/engine; D4-1 to D4-4) and the worker that runs it (src/main; D1-3, D1-4).
+%% Scheduling engine (src/core/engine; D4-1 to D4-4, D-10) and the worker that runs it (src/main; D1-3, D1-4).
 %% Render: npx -y @mermaid-js/mermaid-cli -i uml-engine.mmd -o uml-engine.png -b white
 classDiagram
   direction TB
@@ -27,7 +27,7 @@ classDiagram
     #periodCanFit() boolean
     #reportProgress(phase, percent, message, force) void
   }
-  note for ExamSchedulerEngine "Options: students, courses, classrooms, daysCount, slotsPerDay,<br>config?, validator?, onProgress?, isCancelled?.<br>MRV course choice; rankCandidates: smallest rooms first, then scoreCandidate (D-04 amendment).<br>blockedCourse: the course that stopped the deepest branch, for the conflict report.<br>SR-08: validateFullSchedule must return [] before success."
+  note for ExamSchedulerEngine "Options: students, courses, classrooms, daysCount, slotsPerDay,<br>config?, validator?, onProgress?, isCancelled?.<br>MRV course choice; rankCandidates (D-10): smallest rooms, lighter day,<br>then the room used least on that day and in the period, then classroom ID.<br>blockedCourse: the course that stopped the deepest branch, for the conflict report.<br>SR-08: validateFullSchedule must return [] before success."
 
   class ConflictGraph {
     #adjacency: Map~string, Map~

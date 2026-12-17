@@ -17,7 +17,7 @@ Every run generates its files with `scripts/generateDataset.ts` (seed 1) and imp
 ## Commands
 
 ```bash
-npm run benchmark                     # the three sizes below (about 25 s on machine B)
+npm run benchmark                     # the three sizes below (about 22 s on machine B)
 npm run benchmark -- --students 2400 --courses 120 --departments 12 --classrooms 30 --capacity 120 --courses-per-student 4
 npm run dataset:generate -- --help    # every generator option
 ```
@@ -28,19 +28,25 @@ The stress tests in `npm test` (`tests/unit/engine/stress.test.ts`, about 1 s) u
 
 ## Results
 
-Students take 3 courses each in the small size (any course, like the sample data) and 4 courses of their own department in the others. Backtracks, relaxation steps, the period, the rooms used and the violations are the same on both machines, because the generator and the engine are deterministic. Only the time differs.
+Students take 3 courses each in the small size (any course, like the sample data) and 4 courses of their own department in the others. Backtracks, relaxation steps, the period, the room and day figures and the violations are the same on both machines, because the generator and the engine are deterministic. Only the time differs.
 
-| Size | Students | Courses | Classrooms (seats) | Departments | Time A | Time B | Backtracks | Relaxation steps | Final period | Rooms used | Violations |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
-| small | 250 | 20 | 10 (40) | 1 | 0.04 s | 0.03 s | 84 | 3 | 6 × 6 | 2 | 0 |
-| medium | 2000 | 100 | 30 (120) | 10 | 6.7 s | 3.8 s | 0 | 0 | 5 × 4 | 5 | 0 |
-| **large** | 3200 | 160 | 40 (120) | 16 | not measured | **17.9 s** | 0 | 0 | 5 × 4 | 8 | 0 |
-| at the limit | 4000 | 200 | 40 (120) | 20 | 57.0 s | 35.4 s | 0 | 0 | 5 × 4 | 10 | 0 |
-| over the limit | 6000 | 300 | 40 (120) | 30 | — | 128.3 s | 0 | 0 | 5 × 4 | 15 | 0 |
+The rows below use the room and day distribution of decision D-10 (15.12.2026): the smallest fitting room, then balanced days, then balanced rooms. Time B was measured again with D-10; time A is the first run, before D-10. D-10 changes only the order in which placements are tried, so the time stays the same (time B before D-10: 0.03 s, 3.8 s, 17.9 s, 35.4 s, 128.3 s).
+
+| Size | Students | Courses | Classrooms (seats) | Departments | Time A | Time B | Backtracks | Relaxation steps | Final period | Rooms used | Max room load | Exams per day | Violations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | :---: | ---: |
+| small | 250 | 20 | 10 (40) | 1 | 0.04 s | 0.02 s | 0 | 3 | 6 × 6 | 10 | 4 | 3–4 | 0 |
+| medium | 2000 | 100 | 30 (120) | 10 | 6.7 s | 3.8 s | 0 | 0 | 5 × 4 | 30 | 4 | 20 | 0 |
+| **large** | 3200 | 160 | 40 (120) | 16 | not measured | **17.3 s** | 0 | 0 | 5 × 4 | 40 | 4 | 32 | 0 |
+| at the limit | 4000 | 200 | 40 (120) | 20 | 57.0 s | 35.4 s | 0 | 0 | 5 × 4 | 40 | 5 | 40 | 0 |
+| over the limit | 6000 | 300 | 40 (120) | 30 | — | 126.4 s | 0 | 0 | 5 × 4 | 40 | 8 | 60 | 0 |
+
+- **Rooms used** counts the classrooms that hold at least one exam; **max room load** is the number of exams (parts of a split course included) in the busiest classroom; **exams per day** is the fewest and the most exams on one day.
+- **Before D-10**, the tie-break "prefer a room already in use" put all exams into as few rooms as possible: 2, 5, 8, 10 and 15 rooms in these rows. The sample data used only Classroom_01. Now every classroom is used, the busiest one holds ⌈exams / classrooms⌉ exams in the department sizes (100 / 30 → 4, 160 / 40 → 4, 200 / 40 → 5, 300 / 40 → 8), and the days are equally loaded.
+- The small size also needs no backtracking any more (84 before): with the lighter day first, the days are filled one after the other.
 
 The engine reports success only after `validateFullSchedule` finds zero violations (SR-08), and the benchmark checks it again.
 
-**The large size stays under the 60 s timeout (D-05).** It takes 17.9 s on machine B. Scaled by the factor of 1.6 to 1.8 between the machines, it would take about 30 s on machine A. The 200-course size was the first large size, but at 57 s on machine A it was too close to the limit to count as safe.
+**The large size stays under the 60 s timeout (D-05).** It takes 17.3 s on machine B. Scaled by the factor of 1.6 to 1.8 between the machines, it would take about 30 s on machine A. The 200-course size was the first large size, but at 57 s on machine A it was too close to the limit to count as safe.
 
 ## Findings
 

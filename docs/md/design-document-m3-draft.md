@@ -2,7 +2,7 @@
 
 This file holds the corrected text for the final design document ("Design Document for Exam Scheduler", Milestone 2 version `docs/SE302_DesignDocument_1_11.pdf`). It follows the sections of the M2 document. For every section it says whether the M2 text stays, and gives the full new text where it changes, ready to paste.
 
-- **Sources:** the code on `main` after #75, the figures in `docs/diagram/`, the team decisions D-01 to D-09 in `docs/md/decisions.md`, and the differences listed in the PR #59 description.
+- **Sources:** the code on `main` after decision D-10 (#79), the figures in `docs/diagram/`, the team decisions D-01 to D-09 in `docs/md/decisions.md`, and the differences listed in the PR #59 description.
 - **Open work:** text that depends on work not finished yet is marked **[to be completed: …]**. This concerns the conflict report (D3-6) and the exports (D2-5, D2-6), which follow in v1.1 (D-09).
 - **Figures:** the list at the end names the file in `docs/diagram/` to insert for each one.
 
@@ -133,32 +133,31 @@ Replace the configuration paragraph:
 >
 > The placements of the chosen course are tried in the following order (`rankCandidates`):
 >
-> 1. **Room size first:** the placement whose classrooms offer the fewest seats is tried first. Large rooms thus stay free for large courses (decision D-04, amendment of 11.12.2026).
-> 2. **Then the score:** placements with the same number of seats are ordered by a score, where a lower score is better:
+> 1. **Room size first:** the placement whose classrooms offer the fewest seats is tried first: the smallest single classroom that fits, or, when no single classroom fits, the fewest classrooms with enough combined capacity. Large rooms thus stay free for large courses (decision D-04).
+> 2. **Then the lighter day:** the placement on the day with the fewest exams so far comes first, so the exams are spread evenly over the period and the busiest day holds as few exams as possible (SR-06). Between equally loaded days, the earlier day and slot come first.
+> 3. **Then the less used room:** among classrooms that fit equally well in the same slot, the classroom with the fewest exams on that day comes first, then the one with the fewest exams in the whole period, then the lower classroom ID (SR-07). The load is spread over the classrooms instead of filling one room (decision D-10, 15.12.2026).
 >
-> score = w₁ · (change in the variance of exams per day) + w₂ · (number of rooms not used before)
->
-> The first term prefers the least loaded day and spreads the exams over the period (SR-06). The second term prefers rooms that are already in use (SR-07). Both weights are 1. A split course counts once for its day. When a placement leads to no solution, all of its assignments are removed again, including every part of a split course.
+> Both soft goals have a weight of 1. A split course counts once for its day and once for each of its classrooms. When a placement leads to no solution, all of its assignments are removed again, including every part of a split course. A finished schedule is scored by the variance of exams per day plus the number of exams in the busiest classroom (`scoreSchedule`).
 >
 > If the period has no solution, it is enlarged: first one slot per day is added (up to 6), then one day (up to 10). The two mandatory rules are never relaxed. Before a period is searched, a quick check is made (`periodCanFit`). If ω courses all share students with each other, at most ⌊(S − 1)/2⌋ + 1 of them fit into a day with S slots, so a period of D days can only work if D · (⌊(S − 1)/2⌋ + 1) ≥ ω. Periods that fail this check are skipped without searching. When a schedule is found, `validateFullSchedule` checks it again; only a schedule without any violation is returned. If the limits are reached, the user sees "No valid schedule could be generated" together with the course that blocked the search and the courses that cannot fit. **[to be completed: D3-6, the students and rules listed in the conflict report]**
 >
-> With the sample data, every one of the 20 courses shares students with every other course, so no two exams can be in the same or in consecutive slots. A 4-slot day can therefore hold only two exams, and the default 5 × 4 period has no solution. The engine skips the periods 5 × 4, 5 × 5, 5 × 6 and 6 × 6 with the quick check and finds a schedule for 7 days and 6 slots without any backtracking, in well under a second (Table 2). All exams fit in Classroom_01, and the days have 3, 2, 3, 3, 3, 3 and 3 exams.
+> With the sample data, every one of the 20 courses shares students with every other course, so no two exams can be in the same or in consecutive slots. A 4-slot day can therefore hold only two exams, and the default 5 × 4 period has no solution. The engine skips the periods 5 × 4, 5 × 5, 5 × 6 and 6 × 6 with the quick check and finds a schedule for 7 days and 6 slots without any backtracking, in well under a second (Table 2). Six days hold 3 exams and the last day holds 2, the most even spread possible. Every classroom holds exactly 2 of the 20 exams.
 
 Replace Table 2:
 
 | Slot | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 6 | Day 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 09:00–11:00 | C01 | C03 | C04 | C06 | C05 | C07 | C02 |
-| 14:00–16:00 | C11 | C13 | C14 | C10 | C08 | C09 | C20 |
-| Extra slot 5 | C15 | – | C12 | C16 | C17 | C18 | C19 |
+| 09:00–11:00 | C01 (R01) | C02 (R02) | C03 (R03) | C04 (R04) | C05 (R05) | C06 (R06) | C07 (R07) |
+| 14:00–16:00 | C08 (R08) | C09 (R09) | C10 (R10) | C15 (R01) | C20 (R02) | C17 (R03) | C19 (R04) |
+| Extra slot 5 | C16 (R06) | C13 (R05) | C18 (R08) | C14 (R09) | C11 (R07) | C12 (R10) | – |
 
-> Table 2: Schedule for the sample data (C01 is CourseCode_01; slots 11:30–13:30, 16:30–18:30 and Extra slot 6 are empty).
+> Table 2: Schedule for the sample data (C01 is CourseCode_01, R01 is Classroom_01; slots 11:30–13:30, 16:30–18:30 and Extra slot 6 are empty).
 
 **Notes for Figures 8 and 9:**
 - **Figure 8:** "build ConflictGraph; ω = clique size; L = max exams of one student" becomes "build ConflictGraph; ω = size of the conflict clique", and the "bound passes?" decision is `periodCanFit`. The rest stays.
 - **Figure 9:**
   - remove "budget used?", "forward check ok?" and the 200 000-backtrack limit; none of them is implemented
-  - "sort by scoreCandidate() ascending" becomes "order by rankCandidates() (seats, then score)"
+  - "sort by scoreCandidate() ascending" becomes "order by rankCandidates() (seats, lighter day, less used room)"
   - `schedule.addAssignment(candidate)` becomes "append one assignment per classroom"
   - `removeAssignment(courseId)` becomes "remove the course's assignments"
   - "mark course blocked" stays and records `blockedCourse`
@@ -228,14 +227,15 @@ A short paragraph or appendix in the final document can list the decisions that 
 | ID | Decision |
 | --- | --- |
 | D-01 | Default period 5 days × 4 slots. The sample data needs 7 × 6, which the engine reaches by relaxation. |
-| D-02 | Slot labels 09:00–11:00, 11:30–13:30, 14:00–16:00, 16:30–18:30. Added slots are "Extra slot 5" and "Extra slot 6". Rule 1 uses slot indexes, not clock times. |
+| D-02 | Slot labels 09:00–11:00, 11:30–13:30, 14:00–16:00, 16:30–18:30. Added slots are "Extra slot 5" and "Extra slot 6" (TR: "Ek oturum 5", "Ek oturum 6"). Rule 1 uses slot indexes, not clock times. |
 | D-03 | Relaxation up to 6 slots per day, then up to 10 days. The mandatory rules are never relaxed. |
-| D-04 | A course is split over several classrooms in one slot only when no single classroom fits. One `ExamAssignment` per classroom. Room preference: smallest fitting room first, a room in use only as the tie-break. |
+| D-04 | A course is split over several classrooms in one slot only when no single classroom fits. One `ExamAssignment` per classroom. Room preference: smallest fitting room first; the tie-break is now D-10. |
 | D-05 | A scheduling run stops after 60 seconds. |
 | D-06 | SR-04, SR-05 and SR-08 confirmed as written in the SRS. |
 | D-07 | The run result carries every imported classroom with its capacity and every imported student ID. |
 | D-08 | Product name "Exam Scheduler" everywhere; app icon is the sidebar's calendar symbol. |
 | D-09 | v1.0.0 without the exports, which follow in v1.1. |
+| D-10 | Room and day distribution: smallest fitting room, then balanced days (SR-06), then balanced rooms (SR-07): the room used least on that day, then in the period, then by ID. Replaces "prefer a room already in use". |
 
 ---
 
