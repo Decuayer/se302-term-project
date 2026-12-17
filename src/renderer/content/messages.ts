@@ -52,6 +52,7 @@ export const messages = {
       noExams: 'The current schedule has no course assignments.',
       noCourseCodes:
         'Course details require a course code. Available exam information is listed below.',
+      searchPlaceholder: 'Search by course code or classroom…',
     },
     studentSchedule: 'Student Schedules',
     studentSubtitle: 'Find a student to see their exam timetable.',
@@ -195,6 +196,7 @@ export const messages = {
       noExams: 'Mevcut çizelgede ders ataması bulunmuyor.',
       noCourseCodes:
         'Ders ayrıntıları için ders kodu gerekir. Mevcut sınav bilgileri aşağıda listelenmiştir.',
+      searchPlaceholder: 'Ders kodu veya sınıfa göre ara…',
     },
     studentSchedule: 'Öğrenci Sınav Çizelgeleri',
     studentSubtitle: 'Bir öğrencinin sınav çizelgesini görüntüleyin.',
