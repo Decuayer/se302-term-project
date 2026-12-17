@@ -27,16 +27,8 @@ import type { SchedulerProgress, WorkerResponse } from '../../../src/shared/ipcT
 import { readSampleData } from '../../helpers/fakeConstraints'
 import { SAMPLE_COUNTS, SAMPLE_FILES } from '../../helpers/sampleData'
 
-// The engine uses the real candidate generator (D3-4) and full-schedule audit (D3-5).
-// buildConflictReport (D3-6) is not merged yet: the engine tests use the stand-in from
-// tests/helpers/fakeConstraints.ts. Remove this mock once D3-6 is merged.
-vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
-  const fake = await import('../../helpers/fakeConstraints')
-  return {
-    ...(await importOriginal<typeof import('../../../src/core/constraints/ConflictReport')>()),
-    buildConflictReport: fake.fakeBuildConflictReport,
-  }
-})
+// The engine uses the real candidate generator (D3-4), full-schedule audit (D3-5),
+// and conflict report (D3-6).
 
 beforeEach(() => {
   vi.restoreAllMocks()
