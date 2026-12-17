@@ -11,6 +11,7 @@
  */
 import Head from 'next/head'
 import { useMemo, useState } from 'react'
+import { formatExamDayDate } from '../../core/config/settings'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
 import { EmptyState } from '../components/EmptyState'
@@ -198,6 +199,7 @@ function ClassroomMatrix({
   onSelectCourse: (courseId: string) => void
 }) {
   const { language, text, numbers } = useLanguage()
+  const periodSettings = useAppStore((state) => state.settings.period)
   const copy = text.classroomView
   const { rows, assignmentsByCell } = useMemo(() => indexDailySchedule(schedule), [schedule])
   const columns: DataTableColumn<DailySlotRow>[] = [
@@ -206,50 +208,59 @@ function ClassroomMatrix({
       header: text.courseView.time,
       render: ({ timeLabel, slotIndex }) => (
         <span className="font-medium whitespace-nowrap">
-          {slotLabel(slotIndex, timeLabel, language)}
+          {slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)}
         </span>
       ),
     },
-    ...Array.from({ length: schedule.daysCount }, (_, dayIndex): DataTableColumn<DailySlotRow> => ({
-      key: `day-${dayIndex}`,
-      header: text.courseView.dayNumber(numbers.format(dayIndex + 1)),
-      render: ({ slotIndex }) => {
-        const exams =
-          assignmentsByCell
-            .get(dailyCellKey(dayIndex, slotIndex))
-            ?.filter((exam) => exam.classroomId === classroomId) ?? []
-        return exams.length > 0 ? (
-          <ul className="space-y-1">
-            {exams.map((exam, index) => (
-              <li key={`${exam.courseId}-${index}`}>
-                <button
-                  type="button"
-                  onClick={() => onSelectCourse(exam.courseId)}
-                  className="w-full rounded-md border border-transparent bg-brand-50 px-2 py-1.5 text-left transition hover:border-[var(--exam-orange)] hover:bg-orange-50/70"
-                  title={
-                    language === 'tr'
-                      ? `${exam.courseId} sınav detayını ve öğrenci listesini gör`
-                      : `Inspect ${exam.courseId} details and student roster`
-                  }
-                >
-                  <p className="font-semibold text-brand-700">{exam.courseId}</p>
-                  <p className="text-slate-700">
-                    {capacity === undefined
-                      ? copy.studentCount(numbers.format(exam.studentIds.length))
-                      : copy.occupancy(
-                          numbers.format(exam.studentIds.length),
-                          numbers.format(capacity),
-                        )}
-                  </p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="text-slate-600">{text.freeSlot}</span>
-        )
-      },
-    })),
+    ...Array.from({ length: schedule.daysCount }, (_, dayIndex): DataTableColumn<DailySlotRow> => {
+      const baseDay = text.courseView.dayNumber(numbers.format(dayIndex + 1))
+      const dateStr = formatExamDayDate(
+        dayIndex,
+        periodSettings.startDate,
+        periodSettings.skipWeekends,
+        language,
+      )
+      return {
+        key: `day-${dayIndex}`,
+        header: dateStr ? `${baseDay} (${dateStr})` : baseDay,
+        render: ({ slotIndex }) => {
+          const exams =
+            assignmentsByCell
+              .get(dailyCellKey(dayIndex, slotIndex))
+              ?.filter((exam) => exam.classroomId === classroomId) ?? []
+          return exams.length > 0 ? (
+            <ul className="space-y-1">
+              {exams.map((exam, index) => (
+                <li key={`${exam.courseId}-${index}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCourse(exam.courseId)}
+                    className="w-full rounded-md border border-transparent bg-brand-50 px-2 py-1.5 text-left transition hover:border-[var(--exam-orange)] hover:bg-orange-50/70"
+                    title={
+                      language === 'tr'
+                        ? `${exam.courseId} sınav detayını ve öğrenci listesini gör`
+                        : `Inspect ${exam.courseId} details and student roster`
+                    }
+                  >
+                    <p className="font-semibold text-brand-700">{exam.courseId}</p>
+                    <p className="text-slate-700">
+                      {capacity === undefined
+                        ? copy.studentCount(numbers.format(exam.studentIds.length))
+                        : copy.occupancy(
+                            numbers.format(exam.studentIds.length),
+                            numbers.format(capacity),
+                          )}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="text-slate-600">{text.freeSlot}</span>
+          )
+        },
+      }
+    }),
   ]
 
   return (

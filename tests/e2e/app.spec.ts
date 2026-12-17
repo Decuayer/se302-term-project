@@ -370,6 +370,49 @@ test('SRS 7.1: an unsupported or malformed file shows a visible import error', a
   }
 })
 
+test('SR-08 / D3-6: an impossible dataset shows a conflict report instead of an invalid schedule', async () => {
+  const testInfo = test.info()
+  const tinyRoomFile = testInfo.outputPath('tiny_classrooms.csv')
+  mkdirSync(path.dirname(tinyRoomFile), { recursive: true })
+  writeFileSync(
+    tinyRoomFile,
+    'ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM\r\nRoom_Tiny;1\r\n',
+  )
+  const { app, page, pageErrors } = await launchApp(testInfo.outputPath('electron-profile'))
+  try {
+    await importFiles(page, { ...SAMPLE_FILES, classrooms: tinyRoomFile })
+    await page.getByRole('button', { name: 'Generate Schedule' }).click()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'No valid schedule could be generated' }),
+    ).toBeVisible({ timeout: 30_000 })
+
+    // Navigate to Dashboard via the conflict report link and verify real D3-6 reasons are shown
+    await page
+      .getByRole('link', { name: /Scheduling conflicts/ })
+      .first()
+      .click()
+    const conflicts = page.locator('#schedule-conflicts')
+    await expect(conflicts).toBeVisible()
+    await expect(conflicts).toContainText('CourseCode_')
+    await expect(conflicts).toContainText('SR-03')
+
+    // Help page has Table of Contents and FAQ (#21)
+    await openPage(page, 'Help')
+    await expect(page.getByTestId('help-toc')).toBeVisible()
+    await page
+      .getByTestId('help-toc')
+      .getByRole('link', { name: /Frequently Asked Questions/ })
+      .click()
+    await expect(
+      page.getByText('Why did the app report "No valid schedule could be generated"?'),
+    ).toBeVisible()
+
+    expect(pageErrors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
 test('SRS 7.6: the interface stays usable while scheduling, and Cancel stops a run', async () => {
   const testInfo = test.info()
   test.setTimeout(120_000)

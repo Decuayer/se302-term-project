@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ImportFileState } from '../../shared/ipcTypes'
+import { localizeBackendMessage } from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 
@@ -87,7 +88,8 @@ export function FileStatusCard({
           {state.issues.map((issue, index) => (
             <li key={index} className="text-sm" data-severity={issue.severity}>
               {issue.fileName}
-              {issue.lineNumber !== null && `:${issue.lineNumber}`} · {issue.message}
+              {issue.lineNumber !== null && `:${issue.lineNumber}`} ·{' '}
+              {localizeBackendMessage(issue.message, language)}
             </li>
           ))}
         </ul>

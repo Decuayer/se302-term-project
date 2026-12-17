@@ -13,8 +13,9 @@ export function slotLabel(
   slotIndex: number,
   carriedLabel: string | null | undefined,
   language: Language,
+  customSlotLabels?: readonly string[],
 ): string {
-  const label = carriedLabel?.trim() || getSlotLabel(slotIndex)
+  const label = carriedLabel?.trim() || getSlotLabel(slotIndex, customSlotLabels)
   const extra = EXTRA_SLOT.exec(label)
   return extra && language === 'tr' ? `Ek oturum ${extra[1]}` : label
 }
