@@ -180,7 +180,7 @@ Replace Table 2:
 
 **Change:** the second paragraph.
 
-> The schedule can be printed from the Students and Daily Slots views. **[to be completed: D2-5 and D2-6 for v1.1 (decision D-09). The four tables are written as CSV files, as an Excel workbook with one sheet per table, or as a PDF file printed from an HTML page in a hidden window.]**
+> The schedule can be printed from the Students and Daily Slots views, or exported directly through `ExportService` (D2-5, D2-6) as CSV files (RFC 4180 with configurable delimiter and UTF-8 BOM), formatted multi-sheet Excel workbooks (`.xlsx` via `exceljs`), or print-ready PDF documents (Electron `printToPDF` in a hidden window). Exports support nine scopes: full schedule package, all courses, single course with seated students per classroom, all classrooms, single classroom attendance/sign-in sheet (with optional signature column), all students, single student timetable, daily matrix, and proctor attendance rosters. Clicking any student, course, or classroom anywhere in the interface opens the interactive Entity Detail Drawer with seat-numbered rosters and cross-entity navigation.
 
 Add to the first paragraph:
 
@@ -196,6 +196,7 @@ Add to the first paragraph:
 >
 > - File
 >   - Import Data (Ctrl+O)
+>   - Settings (Ctrl+,)
 >   - Exit
 > - View
 >   - Actual Size, Zoom In, Zoom Out
@@ -206,17 +207,17 @@ Add to the first paragraph:
 >
 > The About dialog shows the version, the course, the term, the university and the six team members. In development builds, View also contains Reload and Toggle Developer Tools.
 >
-> The sidebar contains Home, Import Data, Students, Courses, Classrooms, Daily Slots and Help. The four result pages are disabled until a schedule exists. The Home page welcomes the user and leads through the import. The Dashboard, opened from Home, shows the status of the input files and the result of the last run, including any change made to the exam period. The interface can be switched between English and Turkish.
+> The sidebar contains Home, Import Data, Students, Courses, Classrooms, Daily Slots, Settings and Help. The result views unlock once a schedule exists. The Home page welcomes the user and leads through the import. On Import Data, an embedded Post-Import Data Editor allows editing imported students, courses, classroom capacities and enrollments in place with automatic referential integrity and CSV export. The Settings page exposes configurable lexicographic priority ordering, algorithm strategies, editable slot labels, optional calendar start date, relaxation limits, solver timeout, and export preferences (persisted via `electron-store`). The Dashboard, opened from Home, shows the status of the input files, the result of the last run (including period adjustments or the D3-6 conflict report), and scoped export actions. The interface can be switched between English and Turkish, and backend IPC/parser errors are localized in both languages (#22).
 
 Add after Figure 14:
 
-> All tables use the same component, and every status is written as text, not only shown with a colour. **[to be completed: D6-4, sorting, filtering and pages of 25 rows in that component]**
+> All tables use the shared `DataTable` component (D6-4) with column sorting, instant text search, and configurable pagination, and every status is written as text as well as colour.
 >
-> For development and demonstrations there is a Demo Mode, available only in development builds (`NODE_ENV=development`). It fills the views with a sample timetable that is always labelled "DEMO DATA", so it can never be taken for a real result (SR-08). The page `/seat-map` is a prototype of a seating plan with fictional data. **[to be completed: #23. The seat map is moved behind Demo Mode and is not part of the production build.]**
+> For development and demonstrations there is a Demo Mode, available only in development builds (`NODE_ENV=development`). It fills the views with a sample timetable that is always labelled "DEMO DATA", so it can never be taken for a real result (SR-08). The M2 `/seat-map` prototype with fictional data has been removed from production builds (#23).
 
 Replace the user-guide paragraph:
 
-> As the menu items show, there is a Help document for the project. It explains the input file formats, importing, generating, the scheduling rules, the result views and the common questions, such as why the number of days changed. It is part of the application, in English and Turkish, and does not need an internet connection. **[to be completed: D5-6 (#21), the FAQ and a table of contents]**
+> As the menu items show, there is a built-in Help document (D5-6, #21). It includes an interactive table of contents with anchor links, exact SRS Section 5 input file formats (including the classrooms heading rule), post-import editing, algorithm settings, scheduling rules, result views, CSV/Excel/PDF exports, and a multi-item FAQ covering common troubleshooting scenarios. It is bundled in English and Turkish and works completely offline.
 
 ---
 

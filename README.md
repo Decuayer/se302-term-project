@@ -4,17 +4,16 @@ Automated University Examination Scheduling System — **SE302 Software Engineer
 
 A Windows desktop application for Student Affairs. It imports students, courses, classrooms and attendance lists from files, generates an exam timetable that satisfies the mandatory rules, and presents it per student, per course, per classroom and per day/slot.
 
-> **Status (11.12.2026):** the desktop shell, the secure IPC layer, the worker thread, the four input parsers with validation and the import store (D2-1 to D2-4), the D4 scheduling engine (conflict graph, backtracking search, relaxation and soft scoring) and the result views are merged. Importing the four files works in the app. **A real scheduling run works:** the sample data gives a schedule of 20 exams in 7 days × 6 slots, checked against every mandatory rule before it is shown (SR-08). **Still missing:** the conflict report (D3-6), so a run that finds no valid schedule stops with a "not available yet (task D3-6)" message, and the export (D2-5, D2-6). Demo Mode (development builds only) shows the views with sample data. Open gaps are tracked in [#32](https://github.com/Decuayer/se302-term-project/issues/32).
+> **Status (17.12.2026):** all core, IPC, UI, export, and QA features are merged on `main`: the desktop shell, secure IPC layer, background worker thread, all four input parsers with validation and post-import data editing (D2-1 to D2-4), full CSV/Excel/PDF exports (D2-5, D2-6), hard-constraint validation, full audit, and conflict reporting (D3-1 to D3-6), configurable lexicographic CSP scheduling engine with relaxation and benchmarks (D4-1 to D4-6), interactive entity detail drawer, configurable algorithm/system settings, all result views with real classroom capacities (#17), offline bilingual user guide with ToC & FAQ (#21), localized backend errors (#22), and public wiki source (D6-5). **Remaining for v1.0.0 release:** the manual clean-Windows VM verification pass (`docs/release-test-plan.md`, D1-6, closing #26 and #27) and tagging `v1.0.0`.
 
 ### Task status
 
-| State                   | Tasks                                                                                                                                                                             |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Done                    | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3, D3-4, D3-5 · D4-1, D4-3, D4-4, D4-5, D4-6 · D5-1, D5-4, D5-5 · D6-1, D6-2, D6-3, D6-6 · T-0 (decisions) |
-| Merged, partly complete | D4-2 Engine (its conflict report needs D3-6) · D5-2 Import view (in-app check, #18) · D5-3 Classroom view (real capacity, #17) · D5-6 User guide (FAQ, #21)                       |
-| Not started / on hold   | D1-6 (release pipeline ready; the clean-machine test needs a new release candidate) · D2-5, D2-6 · D3-6 · D6-4, D6-5                                                              |
+| State                | Tasks                                                                                                                                                                                                                       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done                 | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4, D2-5, D2-6 · D3-1, D3-2, D3-3, D3-4, D3-5, D3-6 · D4-1, D4-2, D4-3, D4-4, D4-5, D4-6 · D5-1, D5-2, D5-3, D5-4, D5-5, D5-6 · D6-1, D6-2, D6-3, D6-4, D6-5, D6-6 · T-0 |
+| Remaining for v1.0.0 | D1-6 (release pipeline & automated Windows installer smoke test are green; final manual clean-VM pass for #26/#27 and `v1.0.0` tag pending)                                                                                 |
 
-"Done" follows the TPS spreadsheet and the reviews in #32. Some done tasks have follow-up issues: the Windows check of the menu (#27) and responsiveness with the real engine (#26), both deferred to D1-6; `;`- and space-separated attendance lists (#51); and the D-02 labels of unused slots (#52).
+All automated quality gates (`verify`, `verify-windows`, `e2e`, `package`) run on every PR and push to `main`. Demo Mode exists only in development builds (`NODE_ENV=development`); the fictional `/seat-map` prototype has been removed from production builds (#23).
 
 **Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions](docs/md/decisions.md) · [release test plan](docs/release-test-plan.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
 
@@ -121,7 +120,7 @@ The packaged app needs **no** extra software on the user's machine (no Node.js, 
 │   │   ├── export/           ExportService
 │   │   └── config/           defaults.ts (T-0 decisions: days, slots, labels, relaxation, multi-room)
 │   └── renderer/             Next.js UI
-│       ├── pages/            home, dashboard, import, students, courses, classrooms, daily, help, seat-map (prototype)
+│       ├── pages/            home, dashboard, import, students, courses, classrooms, daily, settings, help
 │       ├── components/       Layout, FileStatusCard, DataTable, SlotCard, StudentCalendarCard, view components, …
 │       ├── lib/              Pure view-model helpers (course, daily, student schedules)
 │       ├── demo/             Demo Mode (development builds only) and its fixtures
