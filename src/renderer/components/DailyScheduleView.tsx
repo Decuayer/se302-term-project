@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { formatExamDayDate } from '../../core/config/settings'
 import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { EmptyState } from './EmptyState'
 import { demoMessages } from '../demo/messages'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
+import { useAppStore } from '../store/useAppStore'
 import styles from '../styles/dailySchedule.module.css'
 import { useEntityDetail } from './EntityDetailDrawer'
 import { ExportMenuButton } from './ExportMenuButton'
@@ -201,6 +203,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
   const { language, numbers, text } = useLanguage()
   const { demo } = useDemo()
   const { openEntity } = useEntityDetail()
+  const periodSettings = useAppStore((state) => state.settings.period)
   const copy = messages[language]
   const [requestedDay, setRequestedDay] = useState<'all' | number>('all')
   const [printMode, setPrintMode] = useState<PrintMode>('readable')
@@ -315,12 +318,21 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
               <th scope="col" className={styles.cornerCell}>
                 {copy.timeSlot}
               </th>
-              {visibleDays.map((dayIndex) => (
-                <th key={dayIndex} scope="col" className={styles.dayHeader}>
-                  <span>{copy.day(numbers.format(dayIndex + 1))}</span>
-                  <small>{copy.exams(numbers.format(dayExamCounts[dayIndex]))}</small>
-                </th>
-              ))}
+              {visibleDays.map((dayIndex) => {
+                const dateStr = formatExamDayDate(
+                  dayIndex,
+                  periodSettings.startDate,
+                  periodSettings.skipWeekends,
+                  language,
+                )
+                return (
+                  <th key={dayIndex} scope="col" className={styles.dayHeader}>
+                    <span>{copy.day(numbers.format(dayIndex + 1))}</span>
+                    {dateStr && <small className="font-normal opacity-80">{dateStr}</small>}
+                    <small>{copy.exams(numbers.format(dayExamCounts[dayIndex]))}</small>
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           <tbody>
@@ -331,11 +343,13 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                     <circle cx="8" cy="8" r="5.5" />
                     <path d="M8 4.5V8l2.25 1.5" />
                   </svg>
-                  <span>{slotLabel(slotIndex, timeLabel, language)}</span>
+                  <span>
+                    {slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)}
+                  </span>
                 </th>
                 {visibleDays.map((dayIndex) => {
                   const assignments = assignmentsByCell.get(dailyCellKey(dayIndex, slotIndex)) ?? []
-                  const label = slotLabel(slotIndex, timeLabel, language)
+                  const label = slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)
                   return (
                     <td key={dayIndex} className={styles.dayCell}>
                       {assignments.length > 0 ? (

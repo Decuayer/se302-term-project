@@ -22,6 +22,7 @@ import type {
   ExportResult,
   ImportStatusMap,
   InputCategory,
+  IpcErrorCode,
   IpcResult,
   ScheduleDto,
   SchedulerProgress,
@@ -38,6 +39,8 @@ export interface ToastMessage {
   /** Plain text, e.g. an IpcError message; replaced by `notice` when one is given. */
   text: string
   notice?: ToastNotice
+  errorCode?: IpcErrorCode
+  hasConflictReport?: boolean
 }
 
 export interface AppState {
@@ -69,8 +72,14 @@ export interface AppState {
   setPeriod(daysCount: number, slotsPerDay: number): void
   runScheduler(): Promise<void>
   cancelScheduler(): Promise<void>
+  dismissProgress(): void
   exportDetailed(request: DetailedExportRequest): Promise<IpcResult<ExportResult>>
-  pushToast(kind: ToastMessage['kind'], text: string, notice?: ToastNotice): void
+  pushToast(
+    kind: ToastMessage['kind'],
+    text: string,
+    notice?: ToastNotice,
+    meta?: Pick<ToastMessage, 'errorCode' | 'hasConflictReport'>,
+  ): void
   dismissToast(id: number): void
 }
 
@@ -210,12 +219,27 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ importing: true })
     try {
       const file = unwrap(await window.api.importFile({ category, filePath }))
-      set(({ importStatus }) => ({
-        importStatus: importStatus && { ...importStatus, [category]: file },
-        schedule: null,
-        lastResult: null,
-        progress: { phase: 'idle', percent: null, message: '' },
-      }))
+      set(({ importStatus }) => {
+        const missing = (cat: InputCategory) => ({
+          category: cat,
+          status: 'missing' as const,
+          filePath: null,
+          recordCount: 0,
+          issues: [],
+        })
+        const base: ImportStatusMap = importStatus ?? {
+          students: missing('students'),
+          courses: missing('courses'),
+          classrooms: missing('classrooms'),
+          attendance: missing('attendance'),
+        }
+        return {
+          importStatus: { ...base, [category]: file },
+          schedule: null,
+          lastResult: null,
+          progress: { phase: 'idle', percent: null, message: '' },
+        }
+      })
       // other cards can change too (cross-file checks)
       await get().refreshImportStatus()
       await get().loadDataset()
@@ -258,12 +282,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const { running, daysCount, slotsPerDay, pushToast } = get()
     if (running || get().importing) return
 
-    set({
+    // Clear stale error/warning toasts from previous scheduling runs before starting anew.
+    set(({ toasts }) => ({
       running: true,
       lastResult: null,
       schedule: null,
       progress: { phase: 'preparing', percent: null, message: '' },
-    })
+      toasts: toasts.filter((t) => t.kind !== 'error' && t.kind !== 'warning'),
+    }))
     let unsubscribe: (() => void) | undefined
     try {
       unsubscribe = window.api.onSchedulerProgress((progress) => set({ progress }))
@@ -277,7 +303,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
             message: result.error.message,
           },
         })
-        pushToast(cancelled ? 'info' : 'error', result.error.message)
+        pushToast(cancelled ? 'info' : 'error', result.error.message, undefined, {
+          errorCode: result.error.code,
+        })
         return
       }
 
@@ -293,7 +321,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
       // Every outcome is notified (FR-09). A relaxed exam period is a warning that names the
       // period actually used, so the user knows the requested one was not enough.
       const period = data.relaxationsApplied.at(-1)
-      if (!data.success) pushToast('error', message)
+      if (!data.success)
+        pushToast('error', message, undefined, {
+          hasConflictReport: data.conflictReport !== null,
+        })
       else if (period)
         pushToast('warning', 'Schedule generated with an adjusted exam period.', {
           key: 'periodAdjusted',
@@ -317,20 +348,24 @@ export const useAppStore = create<AppState>()((set, get) => ({
       get().pushToast('error', error instanceof Error ? error.message : String(error))
     }
   },
+  dismissProgress: () =>
+    set(({ running, progress }) =>
+      running ? { progress } : { progress: { phase: 'idle', percent: null, message: '' } },
+    ),
   exportDetailed: async (request) => {
     if (!window.api?.exportDetailed) {
       const error = {
         code: 'NOT_READY' as const,
         message: 'Export is available in the desktop app.',
       }
-      get().pushToast('error', error.message)
+      get().pushToast('error', error.message, undefined, { errorCode: error.code })
       return { ok: false, error }
     }
     set({ exporting: true })
     try {
       const result = await window.api.exportDetailed(request)
       if (!result.ok) {
-        get().pushToast('error', result.error.message)
+        get().pushToast('error', result.error.message, undefined, { errorCode: result.error.code })
       } else if (result.data.saved && result.data.filePath) {
         get().pushToast('success', `Exported: ${result.data.filePath}`)
       }
@@ -343,11 +378,24 @@ export const useAppStore = create<AppState>()((set, get) => ({
       set({ exporting: false })
     }
   },
-  pushToast: (kind, text, notice) => {
+  pushToast: (kind, text, notice, meta) => {
     const id = ++nextToastId
-    const toast: ToastMessage = notice ? { id, kind, text, notice } : { id, kind, text }
-    set(({ toasts }) => ({ toasts: [...toasts, toast] }))
-    if (kind !== 'error') window.setTimeout(() => get().dismissToast(id), 5000)
+    const toast: ToastMessage = {
+      id,
+      kind,
+      text,
+      ...(notice ? { notice } : {}),
+      ...(meta?.errorCode ? { errorCode: meta.errorCode } : {}),
+      ...(meta?.hasConflictReport ? { hasConflictReport: meta.hasConflictReport } : {}),
+    }
+    set(({ toasts }) => ({ toasts: [...toasts.slice(-2), toast] }))
+    if (
+      kind !== 'error' &&
+      typeof window !== 'undefined' &&
+      typeof window.setTimeout === 'function'
+    ) {
+      window.setTimeout(() => get().dismissToast(id), 5000)
+    }
   },
   dismissToast: (id) =>
     set(({ toasts }) => ({ toasts: toasts.filter((toast) => toast.id !== id) })),

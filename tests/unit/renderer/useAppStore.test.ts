@@ -287,4 +287,45 @@ describe('renderer file import [D5-2]', () => {
 
     expect(useAppStore.getState().importStatus?.attendance).toEqual(attendance)
   })
+
+  it('updates the card even when initial importStatus was null [#18]', async () => {
+    const accepted = {
+      category: 'students' as const,
+      status: 'accepted' as const,
+      filePath: '/data/students.csv',
+      recordCount: 10,
+      issues: [],
+    }
+    vi.stubGlobal('window', {
+      api: {
+        importFile: async () => ({ ok: true as const, data: accepted }),
+        getImportStatus: async () => ({
+          ok: false as const,
+          error: { code: 'INTERNAL_ERROR' as const, message: 'temporary failure' },
+        }),
+      },
+    })
+    useAppStore.setState({ importStatus: null })
+
+    await useAppStore.getState().importFile('students', '/data/students.csv')
+
+    expect(useAppStore.getState().importStatus?.students).toEqual(accepted)
+    expect(useAppStore.getState().importStatus?.courses.status).toBe('missing')
+  })
+
+  it('allows dismissing a finished progress banner without hiding a running one', () => {
+    useAppStore.setState({
+      running: true,
+      progress: { phase: 'searching', percent: 40, message: 'Searching' },
+    })
+    useAppStore.getState().dismissProgress()
+    expect(useAppStore.getState().progress.phase).toBe('searching')
+
+    useAppStore.setState({
+      running: false,
+      progress: { phase: 'completed', percent: 100, message: 'Schedule generated.' },
+    })
+    useAppStore.getState().dismissProgress()
+    expect(useAppStore.getState().progress.phase).toBe('idle')
+  })
 })

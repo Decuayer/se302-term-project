@@ -46,6 +46,10 @@ describe('slotLabel (D-02, #52)', () => {
       'Ek oturum 6',
     ])
   })
+
+  it('uses configured custom slot labels when a slot carries no label', () => {
+    expect(slotLabel(1, null, 'tr', ['08:30–10:30', '11:00–13:00'])).toBe('11:00–13:00')
+  })
 })
 
 describe('indexDailySchedule rows for empty slots (D-02, #52)', () => {

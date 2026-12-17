@@ -5,16 +5,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { DEFAULT_PRIORITY_ORDER, DEFAULT_SCHEDULER_CONFIG } from '../../../src/core/config/defaults'
-
-vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
-  const fake = await import('../../helpers/fakeConstraints')
-  return {
-    ...(await importOriginal<typeof import('../../../src/core/constraints/ConflictReport')>()),
-    buildConflictReport: fake.fakeBuildConflictReport,
-  }
-})
 import {
   ALGORITHM_PRESETS,
   cloneAppSettings,

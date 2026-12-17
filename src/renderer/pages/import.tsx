@@ -1,5 +1,5 @@
 import Head from 'next/head'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
 import type { InputCategory } from '../../shared/ipcTypes'
 import { DataEditorPanel } from '../components/DataEditorPanel'
@@ -34,7 +34,16 @@ function RealImportData() {
   const { status, failure } = useImportStatus()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorTab, setEditorTab] = useState<InputCategory>('students')
+  const editorAnchor = useRef<HTMLDivElement>(null)
   const hasAnyAccepted = importCategories.some((id) => status?.[id].status === 'accepted')
+
+  const openEditorFor = (category?: InputCategory) => {
+    if (category) setEditorTab(category)
+    setEditorOpen(true)
+    requestAnimationFrame(() => {
+      editorAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
 
   return (
     <>
@@ -53,10 +62,7 @@ function RealImportData() {
             category={category}
             state={status?.[category]}
             availabilityId="import-file-availability"
-            onEditData={() => {
-              setEditorTab(category)
-              setEditorOpen(true)
-            }}
+            onEditData={() => openEditorFor(category)}
           />
         ))}
       </div>
@@ -64,7 +70,10 @@ function RealImportData() {
         <button
           type="button"
           className="exam-secondary-action"
-          onClick={() => setEditorOpen((open) => !open)}
+          onClick={() => {
+            if (editorOpen) setEditorOpen(false)
+            else openEditorFor()
+          }}
         >
           {editorOpen
             ? language === 'tr'
@@ -79,7 +88,7 @@ function RealImportData() {
                 : 'Open Manual Data Editor'}
         </button>
       </div>
-      {editorOpen && <DataEditorPanel initialTab={editorTab} />}
+      <div ref={editorAnchor}>{editorOpen && <DataEditorPanel initialTab={editorTab} />}</div>
       <SchedulingSetup ready={importCategories.every((id) => status?.[id].status === 'accepted')} />
     </>
   )

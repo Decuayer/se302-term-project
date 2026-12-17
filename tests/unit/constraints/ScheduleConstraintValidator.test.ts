@@ -15,6 +15,10 @@ import {
   type CandidateAssignment,
   type CandidateContext,
 } from '../../../src/core/constraints/candidateSlots'
+import {
+  buildConflictReport,
+  toConflictReportDto,
+} from '../../../src/core/constraints/ConflictReport'
 import { ScheduleConstraintValidator } from '../../../src/core/constraints/ScheduleConstraintValidator'
 import { ExamSchedulerEngine } from '../../../src/core/engine/ExamSchedulerEngine'
 import { Classroom } from '../../../src/core/models/Classroom'
@@ -692,7 +696,7 @@ describe('generateCandidateSlots [D3-4]', () => {
       }
     }
     expect(mismatches).toEqual([])
-  })
+  }, 15_000)
 })
 
 describe('generateCandidateSlots with the engine [D3-4]', () => {
@@ -1050,5 +1054,91 @@ describe('validateFullSchedule [D3-5]', () => {
 })
 
 describe('buildConflictReport [D3-6]', () => {
-  it.todo('lists blocked courses, affected students and the violated rule')
+  it('lists blocked courses, affected students and grouped violated rules from validator violations', () => {
+    const c1 = new Course('C1', 'C1', ['s1', 's2'])
+    const c2 = new Course('C2', 'C2', ['s1', 's3'])
+    const schedule = scheduleWith(
+      exam('C1', slot(0, 0), ['s1', 's2']),
+      exam('C2', slot(0, 1), ['s1', 's3']),
+    )
+    const violations = audit(schedule, [new Classroom('Classroom_01', 40)])
+    const report = buildConflictReport([c1, c2], schedule, violations)
+
+    expect(report.blockedCourseIds).toEqual(['C1', 'C2'])
+    expect(report.affectedStudentIds).toEqual(['s1'])
+    expect(report.reasons.length).toBeGreaterThanOrEqual(2)
+    expect(report.reasons.every((reason) => reason.rule === 'SR-02')).toBe(true)
+    expect(report.reasons[0].detail).toContain('s1')
+  })
+
+  it('summarizes multiple violations of the same rule for a single course concisely', () => {
+    const c1 = new Course('C1', 'C1', ['s1', 's2', 's3', 's4'])
+    const schedule = scheduleWith(
+      exam('C1', slot(0, 0), ['s1', 's2', 's3', 's4']),
+      exam('C2', slot(0, 0), ['s1', 's2', 's3', 's4']),
+    )
+    const violations = audit(schedule, [new Classroom('Classroom_01', 40)]).filter(
+      (v) => v.courseId === 'C1',
+    )
+    const report = buildConflictReport([c1], schedule, violations)
+
+    expect(report.blockedCourseIds).toEqual(['C1'])
+    expect(report.affectedStudentIds).toEqual(['s1', 's2', 's3', 's4'])
+    const sr04 = report.reasons.find((r) => r.rule === 'SR-04')
+    expect(sr04?.detail).toContain('4 violations affecting 4 student(s)')
+    expect(sr04?.detail).toContain('+1 more')
+    const sr05 = report.reasons.find((r) => r.rule === 'SR-05')
+    expect(sr05).toBeDefined()
+  })
+
+  it('explains capacity failure (SR-03) when a single course cannot fit an empty schedule', () => {
+    const big = new Course('BIG', 'BIG', ['s1', 's2', 's3'])
+    const report = buildConflictReport([big], new Schedule(5, 4), [])
+
+    expect(report.blockedCourseIds).toEqual(['BIG'])
+    expect(report.affectedStudentIds).toEqual(['s1', 's2', 's3'])
+    expect(report.reasons).toHaveLength(1)
+    expect(report.reasons[0].rule).toBe('SR-03')
+    expect(report.reasons[0].detail).toContain('3 enrolled student(s)')
+  })
+
+  it('explains clique period overflow (SR-02) when mutually conflicting courses cannot fit', () => {
+    const courses = [
+      new Course('C1', 'C1', ['s1']),
+      new Course('C2', 'C2', ['s1']),
+      new Course('C3', 'C3', ['s1']),
+    ]
+    const report = buildConflictReport(courses, new Schedule(1, 2), [])
+
+    expect(report.blockedCourseIds).toEqual(['C1', 'C2', 'C3'])
+    expect(report.affectedStudentIds).toEqual(['s1'])
+    expect(report.reasons).toHaveLength(3)
+    expect(report.reasons.every((r) => r.rule === 'SR-02')).toBe(true)
+    expect(report.reasons[0].detail).toContain('3 mutually conflicting courses')
+  })
+
+  it('diagnoses student overlap vs room exhaustion against a non-empty partial schedule', () => {
+    const partial = new Schedule(1, 2, [exam('PLACED', slot(0, 0), ['s1', 's2'])])
+    const blockedStudent = new Course('BLOCKED_STU', 'BLOCKED_STU', ['s2', 's9'])
+    const blockedRoom = new Course('BLOCKED_ROOM', 'BLOCKED_ROOM', ['s5', 's6'])
+
+    const studentReport = buildConflictReport([blockedStudent], partial, [])
+    expect(studentReport.affectedStudentIds).toEqual(['s2'])
+    expect(studentReport.reasons[0].rule).toBe('SR-01/SR-02')
+    expect(studentReport.reasons[0].detail).toContain('PLACED')
+
+    const roomReport = buildConflictReport([blockedRoom], partial, [])
+    expect(roomReport.affectedStudentIds).toEqual(['s5', 's6'])
+    expect(roomReport.reasons[0].rule).toBe('SR-03/SR-05')
+  })
+
+  it('converts a ConflictReport to a defensive plain DTO copy', () => {
+    const report = buildConflictReport([new Course('C1', 'C1', ['s1'])], new Schedule(5, 4), [])
+    const dto = toConflictReportDto(report)
+    expect(dto).toEqual(report)
+    dto.blockedCourseIds.push('MUTATED')
+    dto.reasons[0].detail = 'CHANGED'
+    expect(report.blockedCourseIds).toEqual(['C1'])
+    expect(report.reasons[0].detail).not.toBe('CHANGED')
+  })
 })

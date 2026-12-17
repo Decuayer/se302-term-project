@@ -4,7 +4,7 @@
 flowchart TB
   subgraph R["Renderer process (Next.js pages router) · src/renderer"]
     direction TB
-    Pages["Pages: home · dashboard · import · help<br/>students · courses · classrooms · daily · seat-map"]
+    Pages["Pages: home · dashboard · import · settings · help<br/>students · courses · classrooms · daily"]
     Import["Import screen<br/>FileStatusCard × 4 (drop or file dialog)<br/>days × slots inputs, Generate"]
     Store["useAppStore (Zustand)<br/>import status, last schedule,<br/>classrooms, studentIds, progress"]
     Views["Result views<br/>Student · Course · Classroom · Daily slots<br/>(shared EmptyState before a run)"]

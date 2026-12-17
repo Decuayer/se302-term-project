@@ -12,6 +12,7 @@ import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { demoMessages } from '../demo/messages'
 import { useAppStore } from '../store/useAppStore'
 import { ExportMenuButton } from '../components/ExportMenuButton'
+import { localizeBackendMessage } from '../lib/localizeError'
 
 const stats = [
   'elapsedMs',
@@ -33,6 +34,8 @@ export default function DashboardPage() {
     demo && lastResult?.success === false
       ? demoMessages[language].failure
       : lastResult?.errorMessage
+        ? localizeBackendMessage(lastResult.errorMessage, language)
+        : null
 
   return (
     <div className="exam-dashboard">

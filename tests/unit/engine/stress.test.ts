@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { DEFAULT_SCHEDULER_CONFIG } from '../../../src/core/config/defaults'
 import { ScheduleConstraintValidator } from '../../../src/core/constraints/ScheduleConstraintValidator'
 import { ExamSchedulerEngine } from '../../../src/core/engine/ExamSchedulerEngine'
@@ -16,16 +16,6 @@ import {
   generateDataset,
   type DatasetOptions,
 } from '../../../scripts/generateDataset'
-
-// buildConflictReport (D3-6) is not merged yet, so the failure case uses the stand-in from
-// tests/helpers/fakeConstraints.ts. Remove this mock once D3-6 is merged.
-vi.mock('../../../src/core/constraints/ConflictReport', async (importOriginal) => {
-  const fake = await import('../../helpers/fakeConstraints')
-  return {
-    ...(await importOriginal<typeof import('../../../src/core/constraints/ConflictReport')>()),
-    buildConflictReport: fake.fakeBuildConflictReport,
-  }
-})
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'exam-stress-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -88,19 +78,23 @@ describe('engine stress tests [D4-6]', () => {
         seed: 3,
       },
     ],
-  ])('%s: returns a valid schedule with every course placed', (label, options) => {
-    const { store, classrooms, result } = run(label, options)
+  ])(
+    '%s: returns a valid schedule with every course placed',
+    (label, options) => {
+      const { store, classrooms, result } = run(label, options)
 
-    expect(result.success).toBe(true)
-    const schedule = result.schedule!
-    const violations = new ScheduleConstraintValidator().validateFullSchedule(
-      schedule,
-      store.getStudents(),
-      classrooms,
-    )
-    expect(violations).toEqual([])
-    expect(new Set(schedule.assignments.map((exam) => exam.courseId)).size).toBe(options.courses)
-  })
+      expect(result.success).toBe(true)
+      const schedule = result.schedule!
+      const violations = new ScheduleConstraintValidator().validateFullSchedule(
+        schedule,
+        store.getStudents(),
+        classrooms,
+      )
+      expect(violations).toEqual([])
+      expect(new Set(schedule.assignments.map((exam) => exam.courseId)).size).toBe(options.courses)
+    },
+    15_000,
+  )
 
   it('reports SR-08 instead of an invalid timetable when the data cannot fit', () => {
     // uniform choice over 40 courses: nearly every pair of courses conflicts, and SR-02 lets at

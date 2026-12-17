@@ -216,7 +216,7 @@ export default function CoursesPage() {
                     placeholder={
                       language === 'tr' ? 'Sınava giren öğrenci ara…' : 'Filter seated students…'
                     }
-                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                    className="w-56 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs"
                   />
                 </div>
 
