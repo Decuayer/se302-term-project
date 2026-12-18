@@ -11,6 +11,7 @@ import type { ExportFormat, ExportScope } from '../../shared/ipcTypes'
 import { useDemo } from '../demo/DemoProvider'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
+import { Badge, Button } from './ui'
 
 const copyByLang = {
   en: {
@@ -20,6 +21,7 @@ const copyByLang = {
     csv: 'CSV File(s) (.csv)',
     pdf: 'PDF Document (.pdf)',
     demoHint: 'Switch to Real Mode with a generated schedule to export files.',
+    defaultTag: 'Default',
   },
   tr: {
     export: 'Dışa Aktar',
@@ -28,6 +30,7 @@ const copyByLang = {
     csv: 'CSV Dosyası (.csv)',
     pdf: 'PDF Belgesi (.pdf)',
     demoHint: 'Dosya dışa aktarmak için gerçek modda oluşturulmuş bir çizelge gerekir.',
+    defaultTag: 'Varsayılan',
   },
 }
 
@@ -85,9 +88,10 @@ export function ExportMenuButton({
 
   return (
     <div className="relative inline-block print:hidden" ref={containerRef}>
-      <button
-        type="button"
-        className={variant === 'primary' ? 'exam-primary-action' : 'exam-secondary-action'}
+      <Button
+        variant={variant}
+        size="md"
+        loading={exporting}
         disabled={disabled}
         title={demo ? copy.demoHint : undefined}
         aria-haspopup="menu"
@@ -95,29 +99,25 @@ export function ExportMenuButton({
         onClick={() => setOpen((value) => !value)}
       >
         <span>{exporting ? copy.exporting : (label ?? copy.export)}</span>
-        <span aria-hidden="true" className="ms-1.5 text-xs">
+        <span aria-hidden="true" className="text-xs">
           ▾
         </span>
-      </button>
+      </Button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-1.5 min-w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+          className="absolute right-0 z-30 mt-1.5 min-w-60 rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] p-1.5 shadow-[var(--shadow-elevated)]"
         >
           {orderedFormats.map((format) => (
             <button
               key={format}
               type="button"
               role="menuitem"
-              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-800 hover:bg-brand-50 hover:text-[var(--exam-navy)]"
+              className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-control)] px-3 py-2 text-left text-sm font-medium text-[var(--color-ink-primary)] transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-900)]"
               onClick={() => trigger(format)}
             >
               <span>{copy[format]}</span>
-              {format === defaultFormat && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                  {language === 'tr' ? 'Varsayılan' : 'Default'}
-                </span>
-              )}
+              {format === defaultFormat && <Badge variant="neutral">{copy.defaultTag}</Badge>}
             </button>
           ))}
         </div>

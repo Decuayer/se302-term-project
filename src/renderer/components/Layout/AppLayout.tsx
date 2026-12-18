@@ -2,21 +2,21 @@
  * @file AppLayout.tsx
  * @module renderer/components/Layout
  *
- * Responsibility: Application shell shared by every page: sidebar, content area,
- * scheduling progress bar and toast area.
+ * Responsibility: Application shell shared by every page: collapsible sidebar,
+ * unified content container, scheduling progress banner, Demo Mode banner, and toast stack.
  *
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
  * References: architecture.png (Views Container), SRS Sec. 6, NFR-04
  */
 import { useRouter } from 'next/router'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DemoBanner } from '../../demo/DemoControls'
 import { useDemo } from '../../demo/DemoProvider'
+import { useMenuCommands } from '../../hooks/useMenuCommands'
+import { useAppStore } from '../../store/useAppStore'
 import { EntityDetailProvider } from '../EntityDetailDrawer'
 import { SchedulerProgress } from '../SchedulerProgress'
 import { ToastContainer } from '../Toast'
-import { useMenuCommands } from '../../hooks/useMenuCommands'
-import { useAppStore } from '../../store/useAppStore'
 import { Sidebar } from './Sidebar'
 
 interface AppLayoutProps {
@@ -27,6 +27,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { events } = useRouter()
   const { demo } = useDemo()
   const workspace = useRef<HTMLElement>(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const settingsLoaded = useAppStore((state) => state.settingsLoaded)
   const loadSettings = useAppStore((state) => state.loadSettings)
   useMenuCommands()
@@ -60,11 +61,16 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <EntityDetailProvider>
-      <div className="exam-shell">
-        <Sidebar />
+      <div className="exam-shell" data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}>
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
+        />
         <main className="exam-workspace" ref={workspace}>
-          {demo ? <DemoBanner /> : <SchedulerProgress />}
-          {children}
+          <div className="exam-container">
+            {demo ? <DemoBanner /> : <SchedulerProgress />}
+            {children}
+          </div>
         </main>
         {!demo && <ToastContainer />}
       </div>

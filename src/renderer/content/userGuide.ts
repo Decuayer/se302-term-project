@@ -37,7 +37,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Preparing Input Files',
-        body: 'Prepare four UTF-8 CSV (or .txt) files matching SRS Section 5. Every file starts with a heading line. For classrooms, the heading line must contain at least one space (for example "ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM") so it is recognized as a header rather than a data row.',
+        body: 'Prepare four UTF-8 CSV (or .txt) files in the required format. Every file starts with a heading line. For classrooms, the heading line must contain at least one space (for example "ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM") so it is recognized as a header rather than a data row.',
         bullets: [
           'Students (AllStudents.csv): A heading line followed by one student ID per line (e.g. Std_ID_001).',
           'Courses (AllCourses.csv): A heading line followed by one course code per line (e.g. CourseCode_01).',
@@ -47,7 +47,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Veri Dosyalarını Hazırlama',
-        body: 'SRS Bölüm 5 biçimine uygun dört UTF-8 CSV (veya .txt) dosyası hazırlayın. Her dosya bir başlık satırıyla başlar. Sınıflar dosyasında başlık satırı en az bir boşluk içermelidir (ör. "ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM"); aksi hâlde veri satırı olarak değerlendirilip hatalı bildirilir.',
+        body: 'Gerekli biçime uygun dört UTF-8 CSV (veya .txt) dosyası hazırlayın. Her dosya bir başlık satırıyla başlar. Sınıflar dosyasında başlık satırı en az bir boşluk içermelidir (ör. "ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM"); aksi hâlde veri satırı olarak değerlendirilip hatalı bildirilir.',
         bullets: [
           'Öğrenciler (AllStudents.csv): Bir başlık satırı ve ardından her satırda bir öğrenci numarası (ör. Std_ID_001).',
           'Dersler (AllCourses.csv): Bir başlık satırı ve ardından her satırda bir ders kodu (ör. CourseCode_01).',

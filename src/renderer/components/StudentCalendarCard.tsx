@@ -11,6 +11,7 @@
  */
 import { MAX_EXAMS_PER_DAY, summarizeDay, type StudentExam } from '../lib/studentSchedule'
 import { useLanguage } from './LanguageProvider'
+import { Badge } from './ui/Badge'
 
 const messages = {
   en: {
@@ -38,37 +39,40 @@ export function StudentCalendarCard({ dayIndex, slotLabels, exams }: StudentCale
   const limit = numbers.format(MAX_EXAMS_PER_DAY)
 
   return (
-    <div className="rounded border border-slate-200 bg-white p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="font-medium">{text.courseView.dayNumber(numbers.format(dayIndex + 1))}</h3>
-        <span
-          className={`rounded px-2 py-0.5 text-xs font-semibold ${
-            overLimit ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'
-          }`}
+    <div className="w-full min-w-0 rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] p-3.5">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-[var(--color-primary-900)]">
+          {text.courseView.dayNumber(numbers.format(dayIndex + 1))}
+        </h3>
+        <Badge
+          variant={overLimit ? 'error' : examCount > 0 ? 'info' : 'neutral'}
           title={copy.badge(count, limit)}
           aria-label={copy.badge(count, limit)}
         >
           {count} / {limit}
-        </span>
+        </Badge>
       </div>
-      <ul className="grid gap-1 text-sm">
+      <ul className="grid gap-1.5 text-xs">
         {slotLabels.map((label, slot) => {
           const assigned = exams.filter((exam) => exam.slotIndex === slot)
           const isGap = gapSlots.includes(slot)
 
-          let rowClass = 'px-2 py-1'
+          let rowClass =
+            'rounded-[var(--radius-control)] px-2.5 py-1.5 text-[var(--color-ink-muted)]'
           let content = text.freeSlot
           if (assigned.length > 0) {
-            rowClass = 'rounded bg-brand-50 px-2 py-1'
+            rowClass =
+              'rounded-[var(--radius-control)] border border-[var(--color-primary-200)] bg-[var(--color-primary-50)] px-2.5 py-1.5 font-medium text-[var(--color-primary-900)]'
             content = assigned.map((exam) => `${exam.courseId} (${exam.classroomId})`).join(', ')
           } else if (isGap) {
-            rowClass = 'rounded border border-dashed border-amber-400 bg-amber-50 px-2 py-1'
+            rowClass =
+              'rounded-[var(--radius-control)] border border-dashed border-[var(--color-warning-200)] bg-[var(--color-warning-50)] px-2.5 py-1.5 text-[var(--color-warning-800)]'
             content = copy.gap
           }
 
           return (
             <li key={slot} className={rowClass} data-gap={isGap || undefined}>
-              {label} · {content}
+              <span className="font-semibold tabular-nums">{label}</span> · {content}
             </li>
           )
         })}

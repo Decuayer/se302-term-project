@@ -1,21 +1,17 @@
 .page {
   display: grid;
+  width: 100%;
   min-width: 0;
-  gap: 24px;
-}
-
-:global(.exam-workspace):has(.page) > :global(.exam-page-header) h1 {
-  font-size: 32px;
-  font-weight: 700;
+  gap: 20px;
 }
 
 .matrixCard {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid rgb(0 52 96 / 8%);
-  border-radius: 20px;
-  background: white;
-  box-shadow: 0 10px 30px rgb(23 47 73 / 7%);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-card);
+  box-shadow: var(--shadow-card);
 }
 
 .matrixIntro {
@@ -48,15 +44,15 @@
 
 .printButton {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 40px;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
-  border: 1px solid rgb(0 52 96 / 18%);
-  border-radius: 9px;
-  background: white;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-card);
   color: var(--exam-navy);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 600;
   transition:
     border-color 150ms ease-out,
@@ -184,13 +180,13 @@
 
 .filter select {
   min-width: 144px;
-  min-height: 38px;
-  padding: 6px 32px 6px 10px;
-  border: 1px solid rgb(0 52 96 / 18%);
-  border-radius: 9px;
-  background: white;
+  min-height: 40px;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-card);
   color: var(--exam-navy);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 550;
 }
 
@@ -468,44 +464,8 @@
 }
 
 .page :is(button, select, [data-exam-slot-card], .tableScroller):focus-visible {
-  outline: 2px solid var(--exam-orange);
+  outline: 2px solid var(--color-primary-700);
   outline-offset: 2px;
-}
-
-/* The global banner remains unchanged elsewhere; only Daily Slots uses this compact treatment. */
-:global(.exam-workspace):has(.page) > :global(.sticky) {
-  position: relative;
-  top: auto;
-  min-height: 40px;
-  margin-bottom: 16px;
-  padding: 7px 10px 7px 13px;
-  border: 0;
-  border-inline-start: 3px solid var(--exam-orange);
-  border-radius: 8px;
-  background: rgb(255 242 230 / 88%);
-  box-shadow: none;
-}
-
-:global(.exam-workspace):has(.page) > :global(.sticky) > div:first-child > div:first-child {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-:global(.exam-workspace):has(.page) > :global(.sticky) p {
-  font-size: 13px;
-}
-
-:global(.exam-workspace):has(.page) > :global(.sticky) p:first-child {
-  font-size: 12px;
-}
-
-:global(.exam-workspace):has(.page) > :global(.sticky) button {
-  min-height: 32px;
-  padding: 4px 9px;
-  border-color: transparent;
-  background: transparent;
-  font-size: 12px;
 }
 
 @media (max-width: 1100px) {
@@ -570,7 +530,9 @@
 
   :global(.exam-shell):has(.printDocument)::before,
   :global(.exam-shell):has(.printDocument) > :not(:global(.exam-workspace)),
-  :global(.exam-workspace):has(.printDocument) > :not(.page) {
+  :global(.exam-workspace):has(.printDocument) > :not(:global(.exam-container)),
+  :global(.exam-container):has(.printDocument) > :not(:has(.printDocument)),
+  :global(.exam-container):has(.printDocument) :global(.exam-page-header) {
     display: none !important;
   }
 

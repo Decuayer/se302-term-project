@@ -1,5 +1,8 @@
 .page {
-  max-width: 1160px;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 20px;
 }
 
 @media print {
@@ -15,7 +18,8 @@
 
   :global(.exam-shell):has(.page)::before,
   :global(.exam-shell):has(.page) > :not(:global(.exam-workspace)),
-  :global(.exam-workspace):has(.page) > :not(.page) {
+  :global(.exam-workspace):has(.page) > :not(:global(.exam-container)),
+  :global(.exam-container):has(.page) > :not(.page) {
     display: none;
   }
 

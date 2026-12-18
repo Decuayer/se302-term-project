@@ -24,7 +24,7 @@ export function EmptyState({ title, message, action }: EmptyStateProps) {
   return (
     <section className="exam-panel exam-glass" data-empty-state="">
       <h2>{title}</h2>
-      <p>{message}</p>
+      <p className="type-small text-[var(--color-ink-secondary)]">{message}</p>
       {action ?? (
         <Link href="/import" className="exam-text-link justify-self-start">
           {text.importData}

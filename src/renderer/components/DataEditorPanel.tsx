@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { InputCategory } from '../../shared/ipcTypes'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
+import { Alert, Badge, Button, Card, CardHeader, Input, Tabs } from './ui'
 
 const copyByLang = {
   en: {
@@ -255,91 +256,69 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
     'min-h-10 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900'
 
   return (
-    <section
-      className="exam-panel exam-glass mt-6"
-      aria-labelledby="data-editor-heading"
-      data-testid="data-editor-panel"
-    >
-      <div className="exam-panel-heading">
-        <div>
-          <h2 id="data-editor-heading">{copy.title}</h2>
-          <p className="exam-muted">{copy.subtitle}</p>
-        </div>
-        <button
-          type="button"
-          className="exam-secondary-action"
-          disabled={
-            exporting ||
-            (studentIds.length === 0 && courses.length === 0 && classrooms.length === 0)
-          }
-          onClick={() => void handleExportDatasets()}
-        >
-          {copy.exportCsvs}
-        </button>
-      </div>
+    <Card aria-labelledby="data-editor-heading" data-testid="data-editor-panel">
+      <CardHeader
+        title={copy.title}
+        description={copy.subtitle}
+        headingId="data-editor-heading"
+        actions={
+          <Button
+            variant="secondary"
+            loading={exporting}
+            disabled={
+              exporting ||
+              (studentIds.length === 0 && courses.length === 0 && classrooms.length === 0)
+            }
+            onClick={() => void handleExportDatasets()}
+          >
+            {copy.exportCsvs}
+          </Button>
+        }
+      />
 
       {modifiedCategories.length > 0 && (
-        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900">
-          {copy.modifiedNote}
-        </p>
+        <Alert variant="warning" message={copy.modifiedNote} className="shadow-none" />
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-        >
-          {error}
-        </p>
-      )}
+      {error && <Alert variant="error" message={error} className="shadow-none" />}
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-2" role="tablist">
-          {(
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
+        <Tabs
+          ariaLabel={copy.title}
+          value={activeTab}
+          onChange={(cat) => {
+            setActiveTab(cat)
+            setSearch('')
+            setError(null)
+          }}
+          items={(
             [
               ['students', studentIds.length],
               ['courses', courses.length],
               ['classrooms', classrooms.length],
               ['attendance', courses.filter((c) => c.enrolledStudentIds.length > 0).length],
             ] as [InputCategory, number][]
-          ).map(([cat, count]) => (
-            <button
-              key={cat}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === cat}
-              onClick={() => {
-                setActiveTab(cat)
-                setSearch('')
-                setError(null)
-              }}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${
-                activeTab === cat
-                  ? 'bg-[var(--exam-navy)] text-white'
-                  : 'border border-slate-300 bg-white text-[var(--exam-navy)] hover:bg-slate-50'
-              }`}
-            >
-              <span>{copy.tabs[cat]}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  activeTab === cat ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-                }`}
-              >
+          ).map(([cat, count]) => ({
+            value: cat,
+            label: copy.tabs[cat],
+            badge: (
+              <Badge variant={activeTab === cat ? 'info' : 'neutral'}>
                 {numbers.format(count)}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.currentTarget.value)}
-          placeholder={copy.search}
-          className={`${fieldClass} w-full sm:w-64`}
-          aria-label={copy.search}
+              </Badge>
+            ),
+          }))}
         />
+
+        <div className="w-full sm:w-64">
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.currentTarget.value)}
+            placeholder={copy.search}
+            aria-label={copy.search}
+          />
+        </div>
       </div>
 
       {/* STUDENTS TAB */}
@@ -1032,6 +1011,6 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
           )}
         </div>
       )}
-    </section>
+    </Card>
   )
 }

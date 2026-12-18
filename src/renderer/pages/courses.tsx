@@ -16,7 +16,7 @@ import { EmptyState } from '../components/EmptyState'
 import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
-import { PageHeader } from '../components/PageHeader'
+import { Button, Card, CardHeader, FormField, Input, PageLayout, Select } from '../components/ui'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
 import { slotLabel } from '../lib/slotLabels'
@@ -66,6 +66,7 @@ export default function CoursesPage() {
   const fields: {
     key: string
     header: string
+    align?: 'left' | 'right'
     value: (row: CourseScheduleRow) => string
     sortValue: (row: CourseScheduleRow) => string | number
   }[] = [
@@ -95,6 +96,7 @@ export default function CoursesPage() {
     {
       key: 'students',
       header: copy.students,
+      align: 'right',
       value: ({ studentCount }: CourseScheduleRow) =>
         studentCount === null ? text.unavailable : numbers.format(studentCount),
       sortValue: ({ studentCount }) => studentCount ?? -1,
@@ -113,7 +115,7 @@ export default function CoursesPage() {
         return (
           <button
             type="button"
-            className="exam-text-link min-h-9 rounded px-2 aria-[current=true]:bg-orange-50"
+            className="exam-text-link rounded px-1.5 py-0.5 aria-[current=true]:bg-[var(--color-accent-100)]"
             aria-controls="course-details"
             aria-current={code === courseCode ? 'true' : undefined}
             onClick={() => {
@@ -126,9 +128,10 @@ export default function CoursesPage() {
         )
       },
     },
-    ...fields.map(({ key, header, value, sortValue }) => ({
+    ...fields.map(({ key, header, align, value, sortValue }) => ({
       key,
       header,
+      align,
       sortValue,
       render: (row: CourseScheduleRow) => {
         if (key === 'room' && row.classroom) {
@@ -136,7 +139,7 @@ export default function CoursesPage() {
           return (
             <button
               type="button"
-              className="font-medium text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
+              className="exam-text-link"
               onClick={() => openEntity({ kind: 'classroom', id: roomId })}
             >
               {roomId}
@@ -155,173 +158,185 @@ export default function CoursesPage() {
       <Head>
         <title>{`${text.courseSchedule} - Exam Scheduler`}</title>
       </Head>
-      <PageHeader title={text.courseSchedule} subtitle={text.courseSubtitle} />
-      {!schedule ? (
-        <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
-      ) : rows.length === 0 ? (
-        <p className="exam-panel exam-glass">{copy.noExams}</p>
-      ) : (
-        <div className="grid min-w-0 gap-4">
-          {selectedExams && courseCode ? (
-            <section className="exam-panel exam-glass" aria-labelledby="course-details-heading">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="max-w-72">
-                  <label htmlFor="course-select" className="mb-1 block font-medium">
-                    {copy.selectCourse}
-                  </label>
-                  <select
-                    id="course-select"
-                    aria-controls="course-details"
-                    className="min-h-11 w-full rounded-md border border-slate-500 bg-white px-3 py-2"
-                    value={courseCode}
-                    onChange={(event) => setSelectedCode(event.currentTarget.value)}
-                  >
-                    {courseCodes.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
+      <PageLayout title={text.courseSchedule} description={text.courseSubtitle}>
+        {!schedule ? (
+          <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
+        ) : rows.length === 0 ? (
+          <Card>{copy.noExams}</Card>
+        ) : (
+          <div className="grid w-full min-w-0 gap-5">
+            {selectedExams && courseCode ? (
+              <Card aria-labelledby="course-details-heading">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <FormField label={copy.selectCourse} htmlFor="course-select" className="w-64">
+                    <Select
+                      id="course-select"
+                      aria-controls="course-details"
+                      value={courseCode}
+                      onChange={(event) => setSelectedCode(event.currentTarget.value)}
+                    >
+                      {courseCodes.map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => openEntity({ kind: 'course', id: courseCode })}
+                    >
+                      {language === 'tr' ? 'Detay Panelinde Aç' : 'Open Full Inspector'}
+                    </Button>
+                    <ExportMenuButton
+                      scope="course"
+                      targetId={courseCode}
+                      label={language === 'tr' ? 'Bu Dersi Aktar' : 'Export Course'}
+                    />
+                    <ExportMenuButton
+                      scope="courses"
+                      label={language === 'tr' ? 'Tüm Dersleri Aktar' : 'Export All Courses'}
+                    />
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    className="exam-secondary-action"
-                    onClick={() => openEntity({ kind: 'course', id: courseCode })}
-                  >
-                    {language === 'tr' ? 'Detay Panelinde Aç' : 'Open Full Inspector'}
-                  </button>
-                  <ExportMenuButton
-                    scope="course"
-                    targetId={courseCode}
-                    label={language === 'tr' ? 'Bu Dersi Aktar' : 'Export Course'}
-                  />
-                  <ExportMenuButton
-                    scope="courses"
-                    label={language === 'tr' ? 'Tüm Dersleri Aktar' : 'Export All Courses'}
-                  />
-                </div>
-              </div>
+                <div
+                  id="course-details"
+                  className="border-t border-[var(--color-border-subtle)] pt-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2
+                      id="course-details-heading"
+                      ref={detailHeading}
+                      tabIndex={-1}
+                      className="type-card-title"
+                    >
+                      {copy.details}
+                    </h2>
+                    <div className="w-60">
+                      <Input
+                        type="search"
+                        value={studentQuery}
+                        onChange={(e) => setStudentQuery(e.currentTarget.value)}
+                        placeholder={
+                          language === 'tr'
+                            ? 'Sınava giren öğrenci ara…'
+                            : 'Filter seated students…'
+                        }
+                        aria-label={
+                          language === 'tr' ? 'Sınava giren öğrenci ara' : 'Filter seated students'
+                        }
+                      />
+                    </div>
+                  </div>
 
-              <div id="course-details" className="mt-2 border-t border-slate-200 pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 id="course-details-heading" ref={detailHeading} tabIndex={-1}>
-                    {copy.details}
-                  </h2>
-                  <input
-                    type="search"
-                    value={studentQuery}
-                    onChange={(e) => setStudentQuery(e.currentTarget.value)}
-                    placeholder={
-                      language === 'tr' ? 'Sınava giren öğrenci ara…' : 'Filter seated students…'
-                    }
-                    className="w-56 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                  />
-                </div>
+                  <div aria-live="polite" className="mt-3 grid gap-3">
+                    {selectedExams.map((exam, index) => {
+                      const matchedAssignment = selectedAssignments[index]
+                      const cap = exam.classroom ? capacityMap.get(exam.classroom) : undefined
+                      const sortedStudents = matchedAssignment
+                        ? [...matchedAssignment.studentIds].sort(naturalCompare)
+                        : []
+                      const shownStudents = studentNeedle
+                        ? sortedStudents.filter((sid) => sid.toLowerCase().includes(studentNeedle))
+                        : sortedStudents
 
-                <div aria-live="polite">
-                  {selectedExams.map((exam, index) => {
-                    const matchedAssignment = selectedAssignments[index]
-                    const cap = exam.classroom ? capacityMap.get(exam.classroom) : undefined
-                    const sortedStudents = matchedAssignment
-                      ? [...matchedAssignment.studentIds].sort(naturalCompare)
-                      : []
-                    const shownStudents = studentNeedle
-                      ? sortedStudents.filter((sid) => sid.toLowerCase().includes(studentNeedle))
-                      : sortedStudents
-
-                    return (
-                      <div
-                        key={exam.key}
-                        className="mt-3 rounded-md border-s-2 border-[var(--exam-orange)] bg-brand-50 p-3"
-                      >
-                        {selectedExams.length > 1 && (
-                          <h3>{copy.examNumber(numbers.format(index + 1))}</h3>
-                        )}
-                        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                          <div>
-                            <dt className="text-sm text-slate-600">{copy.code}</dt>
-                            <dd className="font-semibold wrap-break-word">{exam.courseCode}</dd>
-                          </div>
-                          {fields.map(({ key, header, value }) => (
-                            <div key={key}>
-                              <dt className="text-sm text-slate-600">{header}</dt>
-                              <dd className="font-medium wrap-break-word">
-                                {key === 'room' && exam.classroom ? (
-                                  <button
-                                    type="button"
-                                    className="text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
-                                    onClick={() =>
-                                      openEntity({ kind: 'classroom', id: exam.classroom! })
-                                    }
-                                  >
-                                    {exam.classroom}
-                                  </button>
-                                ) : key === 'students' &&
-                                  cap !== undefined &&
-                                  exam.studentCount !== null ? (
-                                  `${numbers.format(exam.studentCount)} / ${numbers.format(cap)}`
-                                ) : (
-                                  value(exam)
-                                )}
+                      return (
+                        <div
+                          key={exam.key}
+                          className="rounded-[12px] border border-[var(--color-primary-200)] border-s-4 border-s-[var(--color-accent-500)] bg-[var(--color-primary-50)] p-4"
+                        >
+                          {selectedExams.length > 1 && (
+                            <h3 className="mb-2 text-sm font-semibold text-[var(--color-primary-900)]">
+                              {copy.examNumber(numbers.format(index + 1))}
+                            </h3>
+                          )}
+                          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                            <div>
+                              <dt className="type-caption">{copy.code}</dt>
+                              <dd className="mt-0.5 text-sm font-semibold text-[var(--color-primary-900)] wrap-break-word">
+                                {exam.courseCode}
                               </dd>
                             </div>
-                          ))}
-                        </dl>
+                            {fields.map(({ key, header, value }) => (
+                              <div key={key}>
+                                <dt className="type-caption">{header}</dt>
+                                <dd className="mt-0.5 text-sm font-medium text-[var(--color-ink-primary)] wrap-break-word tabular-nums">
+                                  {key === 'room' && exam.classroom ? (
+                                    <button
+                                      type="button"
+                                      className="exam-text-link"
+                                      onClick={() =>
+                                        openEntity({ kind: 'classroom', id: exam.classroom! })
+                                      }
+                                    >
+                                      {exam.classroom}
+                                    </button>
+                                  ) : key === 'students' &&
+                                    cap !== undefined &&
+                                    exam.studentCount !== null ? (
+                                    `${numbers.format(exam.studentCount)} / ${numbers.format(cap)}`
+                                  ) : (
+                                    value(exam)
+                                  )}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
 
-                        {sortedStudents.length > 0 && (
-                          <div className="mt-3 border-t border-slate-200/80 pt-2.5">
-                            <p className="mb-1.5 text-xs font-semibold text-slate-700">
-                              {language === 'tr'
-                                ? `Bu sınıftaki öğrenciler (${numbers.format(shownStudents.length)} / ${numbers.format(sortedStudents.length)})`
-                                : `Seated students in ${exam.classroom ?? ''} (${numbers.format(shownStudents.length)} of ${numbers.format(sortedStudents.length)})`}
-                            </p>
-                            <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
-                              {shownStudents.map((sid) => {
-                                const seat = sortedStudents.indexOf(sid) + 1
-                                return (
-                                  <button
-                                    key={sid}
-                                    type="button"
-                                    onClick={() => openEntity({ kind: 'student', id: sid })}
-                                    className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-[var(--exam-navy)] hover:border-[var(--exam-orange)] hover:bg-orange-50"
-                                  >
-                                    <span className="me-1 font-mono text-[10px] text-slate-400">
-                                      #{seat}
-                                    </span>
-                                    {sid}
-                                  </button>
-                                )
-                              })}
+                          {sortedStudents.length > 0 && (
+                            <div className="mt-3 border-t border-[var(--color-primary-200)] pt-3">
+                              <p className="type-caption mb-2 font-semibold text-[var(--color-primary-900)]">
+                                {language === 'tr'
+                                  ? `Bu sınıftaki öğrenciler (${numbers.format(shownStudents.length)} / ${numbers.format(sortedStudents.length)})`
+                                  : `Seated students in ${exam.classroom ?? ''} (${numbers.format(shownStudents.length)} of ${numbers.format(sortedStudents.length)})`}
+                              </p>
+                              <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto py-1 pe-1">
+                                {shownStudents.map((sid) => {
+                                  const seat = sortedStudents.indexOf(sid) + 1
+                                  return (
+                                    <button
+                                      key={sid}
+                                      type="button"
+                                      onClick={() => openEntity({ kind: 'student', id: sid })}
+                                      className="rounded-[var(--radius-control)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--color-primary-900)] transition-colors hover:border-[var(--color-accent-500)] hover:bg-[var(--color-accent-50)]"
+                                    >
+                                      <span className="me-1 font-mono text-[11px] text-[var(--color-ink-muted)]">
+                                        #{seat}
+                                      </span>
+                                      {sid}
+                                    </button>
+                                  )
+                                })}
+                              </div>
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
-            </section>
-          ) : (
-            <p className="exam-panel exam-glass">{copy.noCourseCodes}</p>
-          )}
-          <div
-            className="overflow-x-auto rounded-lg border border-slate-200 [&_table]:min-w-[36rem] [&_table]:text-base [&_th]:bg-brand-50 [&_th]:whitespace-nowrap [&_th]:text-[var(--exam-navy)]"
-            role="region"
-            aria-label={text.courseSchedule}
-            tabIndex={0}
-          >
-            <DataTable
-              columns={columns}
-              rows={rows}
-              getRowKey={({ key }) => String(key)}
-              searchPlaceholder={copy.searchPlaceholder}
-              pageSize={defaultPageSize > 0 ? defaultPageSize : undefined}
-            />
+              </Card>
+            ) : (
+              <Card>{copy.noCourseCodes}</Card>
+            )}
+
+            <Card>
+              <CardHeader title={language === 'tr' ? 'Tüm Dersler' : 'All Courses'} />
+              <DataTable
+                columns={columns}
+                rows={rows}
+                getRowKey={({ key }) => String(key)}
+                searchPlaceholder={copy.searchPlaceholder}
+                pageSize={defaultPageSize > 0 ? defaultPageSize : undefined}
+                ariaLabel={text.courseSchedule}
+              />
+            </Card>
           </div>
-        </div>
-      )}
+        )}
+      </PageLayout>
     </>
   )
 }

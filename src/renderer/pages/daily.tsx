@@ -11,7 +11,7 @@
 import Head from 'next/head'
 import { DailyScheduleView } from '../components/DailyScheduleView'
 import { useLanguage } from '../components/LanguageProvider'
-import { PageHeader } from '../components/PageHeader'
+import { PageLayout } from '../components/ui'
 
 export default function DailyPage() {
   const { text } = useLanguage()
@@ -20,8 +20,9 @@ export default function DailyPage() {
       <Head>
         <title>{`${text.dailySchedule} - Exam Scheduler`}</title>
       </Head>
-      <PageHeader title={text.dailySchedule} subtitle={text.dailySubtitle} />
-      <DailyScheduleView />
+      <PageLayout title={text.dailySchedule} description={text.dailySubtitle}>
+        <DailyScheduleView />
+      </PageLayout>
     </>
   )
 }

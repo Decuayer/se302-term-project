@@ -3,6 +3,7 @@ import type { ImportFileState } from '../../shared/ipcTypes'
 import { localizeBackendMessage } from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
+import { Alert, Badge, Button } from './ui'
 
 interface FileStatusCardProps {
   category: ImportFileState['category']
@@ -32,6 +33,7 @@ export function FileStatusCard({
   const ipcBusy = useAppStore((store) => store.running || store.importing)
   const fileInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
   const accepted = state?.status === 'accepted'
   const disabled = demoActions ? demoActions.busy : ipcBusy
 
@@ -39,8 +41,8 @@ export function FileStatusCard({
     setError(null)
     try {
       await action()
-    } catch (error) {
-      setError(error instanceof Error ? `${failure} ${error.message}` : failure)
+    } catch (err) {
+      setError(err instanceof Error ? `${failure} ${err.message}` : failure)
     }
   }
 
@@ -62,39 +64,74 @@ export function FileStatusCard({
     await perform(() => removeFile(category), text.removeFailed)
   }
 
+  const fileName = state?.filePath ? state.filePath.split(/[/\\]/).at(-1) : null
+  const hasErrors = state?.issues.some((issue) => issue.severity === 'error') ?? false
+
   return (
     <div
-      className="exam-file-card"
+      className={[
+        'exam-file-card transition-colors',
+        dragging ? 'border-[var(--color-accent-500)] bg-[var(--color-accent-50)]' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       data-category={category}
       onDragOver={(event) => {
-        if (!demoActions && event.dataTransfer.types.includes('Files')) event.preventDefault()
+        if (!demoActions && event.dataTransfer.types.includes('Files')) {
+          event.preventDefault()
+          setDragging(true)
+        }
       }}
+      onDragLeave={() => setDragging(false)}
       onDrop={(event) => {
+        setDragging(false)
         if (demoActions || !event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
         if (event.dataTransfer.files.length === 1) select(event.dataTransfer.files[0])
         else if (!disabled) setError(text.chooseOneFile)
       }}
     >
-      {showHeading && <h2>{text[category]}</h2>}
-      <p className="exam-muted">{text.formatHints[category]}</p>
-      <p className="exam-status" role="status" data-status={state?.status}>
-        {demoActions?.statusLabel ?? (state ? text.status[state.status] : text.statusUnavailable)}
-        {accepted && ` · ${numbers.format(state.recordCount)} ${text.records}`}
-      </p>
-      {state?.filePath && <p className="exam-muted">{state.filePath.split(/[/\\]/).at(-1)}</p>}
-      {state && state.issues.length > 0 && (
-        <ul className="exam-file-issues">
-          {state.issues.map((issue, index) => (
-            <li key={index} className="text-sm" data-severity={issue.severity}>
-              {issue.fileName}
-              {issue.lineNumber !== null && `:${issue.lineNumber}`} ·{' '}
-              {localizeBackendMessage(issue.message, language)}
-            </li>
-          ))}
-        </ul>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        {showHeading && <h2 className="type-card-title">{text[category]}</h2>}
+        <Badge status={state?.status} dot role="status">
+          {demoActions?.statusLabel ?? (state ? text.status[state.status] : text.statusUnavailable)}
+          {accepted && ` · ${numbers.format(state.recordCount)} ${text.records}`}
+        </Badge>
+      </div>
+
+      <p className="type-small text-[var(--color-ink-muted)]">{text.formatHints[category]}</p>
+
+      {fileName && (
+        <p
+          className="type-caption truncate rounded-[var(--radius-control)] bg-[var(--color-surface-subtle)] px-2.5 py-1.5 font-mono text-[var(--color-ink-secondary)]"
+          title={fileName}
+        >
+          {fileName}
+        </p>
       )}
-      <div className="exam-file-actions">
+
+      {state && state.issues.length > 0 && (
+        <Alert variant={hasErrors ? 'error' : 'warning'} className="shadow-none">
+          <ul className="exam-file-issues list-disc ps-4">
+            {state.issues.map((issue, index) => (
+              <li
+                key={index}
+                className="text-xs leading-relaxed text-[var(--color-ink-primary)]"
+                data-severity={issue.severity}
+              >
+                <span className="font-mono font-semibold">
+                  {issue.fileName}
+                  {issue.lineNumber !== null && `:${issue.lineNumber}`}
+                </span>
+                {' · '}
+                {localizeBackendMessage(issue.message, language)}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
+      <div className="exam-file-actions pt-1">
         {!demoActions && (
           <input
             ref={fileInput}
@@ -107,37 +144,28 @@ export function FileStatusCard({
             }}
           />
         )}
-        <button
-          type="button"
-          className="exam-secondary-action"
+        <Button
+          variant="secondary"
+          size="md"
           aria-describedby={availabilityId}
           disabled={disabled}
           onClick={demoActions?.choose ?? (() => fileInput.current?.click())}
         >
           {state?.filePath ? text.replace : text.choose}
-        </button>
+        </Button>
         {accepted && onEditData && !demoActions && (
-          <button
-            type="button"
-            className="exam-secondary-action"
-            onClick={onEditData}
-            disabled={disabled}
-          >
+          <Button variant="ghost" size="md" onClick={onEditData} disabled={disabled}>
             {language === 'tr' ? 'Verileri Düzenle' : 'Edit Data'}
-          </button>
+          </Button>
         )}
         {state?.filePath && (
-          <button
-            className="exam-secondary-action"
-            type="button"
-            onClick={() => void remove()}
-            disabled={disabled}
-          >
+          <Button variant="danger" size="md" onClick={() => void remove()} disabled={disabled}>
             {text.remove}
-          </button>
+          </Button>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+
+      {error && <Alert variant="error" message={error} className="shadow-none" />}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FileStatusCard } from '../components/FileStatusCard'
 import { useLanguage } from '../components/LanguageProvider'
+import { Alert } from '../components/ui'
 import { importCategories } from '../content/messages'
 import { useDemo } from './DemoProvider'
 import { demoMessages } from './messages'
@@ -203,17 +204,18 @@ export function DemoImportPage() {
           </p>
         )}
         {demo.progress.phase === 'failed' && (
-          <div role="alert">
-            <p className="exam-status" data-status="rejected">
-              {copy.scenarios.failed}
-            </p>
-            <p>{copy.failure}</p>
+          <Alert
+            variant="error"
+            title={copy.scenarios.failed}
+            message={copy.failure}
+            className="shadow-none"
+          >
             {blockedCourse && (
-              <p>
+              <p className="text-xs font-semibold text-[var(--color-error-700)]">
                 {copy.blocked} · {blockedCourse}
               </p>
             )}
-          </div>
+          </Alert>
         )}
         {demo.progress.phase === 'cancelled' && <p role="status">{text.phase.cancelled}</p>}
       </section>
