@@ -44,6 +44,9 @@ test.describe('Exam Scheduler', () => {
       window.on('pageerror', (error) => pageErrors.push(error.message))
       const sidebar = window.locator('.exam-sidebar')
       await expect(window.getByRole('heading', { name: 'Exam Scheduler' })).toBeVisible()
+      await expect(window.getByTestId('onboarding-welcome-modal')).toBeVisible()
+      await window.getByTestId('onboarding-skip').click()
+      await expect(window.getByTestId('onboarding-welcome-modal')).toBeHidden()
       await expect(sidebar).toHaveCSS('width', '260px')
       await sidebar.locator('label').filter({ hasText: /^EN$/ }).click()
       await expect(window.locator('html')).toHaveAttribute('lang', 'en')
@@ -111,6 +114,10 @@ async function launchApp(profileDir: string): Promise<AppSession> {
   const page = await app.firstWindow()
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
+  const skipOnboarding = page.getByTestId('onboarding-skip')
+  await expect(skipOnboarding).toBeVisible()
+  await skipOnboarding.click()
+  await expect(skipOnboarding).toBeHidden()
   await page.locator('.exam-sidebar label').filter({ hasText: /^EN$/ }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   return { app, page, pageErrors }
@@ -475,6 +482,82 @@ test('SRS 7.6: the interface stays usable while scheduling, and Cancel stops a r
     await expect(progressStatus(page, 'Cancelled')).toBeVisible({ timeout: 5_000 })
     await expect(generate).toBeEnabled()
     await openPage(page, 'Dashboard')
+    expect(pageErrors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('first-run onboarding tour previews DEMO DATA safely, persists completion, and replays from Help and menu', async () => {
+  const app = await electron.launch({
+    args: [
+      ...SANDBOX_ARGS,
+      PROJECT_ROOT,
+      `--user-data-dir=${test.info().outputPath('electron-profile-onboarding')}`,
+    ],
+    env: { ...process.env, NODE_ENV: 'production' },
+  })
+  try {
+    const page = await app.firstWindow()
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+
+    // First run opens the welcome modal automatically.
+    await expect(page.getByTestId('onboarding-welcome-modal')).toBeVisible()
+    await page.getByTestId('onboarding-start').click()
+
+    // Guided 7-step tour activates clearly labelled DEMO DATA preview.
+    const popover = page.getByTestId('onboarding-popover')
+    await expect(popover).toBeVisible()
+    await expect(page.getByText('DEMO DATA', { exact: true }).first()).toBeVisible()
+    await expect(page.getByTestId('onboarding-step-indicator')).toContainText('1 / 7')
+    await expect(page.getByTestId('onboarding-back')).toBeDisabled()
+
+    // Step forward through all 7 steps, verifying Back works and DEMO DATA stays visible.
+    await page.getByTestId('onboarding-next').click()
+    await expect(page.getByTestId('onboarding-step-indicator')).toContainText('2 / 7')
+    await expect(page.getByTestId('onboarding-back')).toBeEnabled()
+    await page.getByTestId('onboarding-back').click()
+    await expect(page.getByTestId('onboarding-step-indicator')).toContainText('1 / 7')
+
+    for (let step = 2; step <= 7; step += 1) {
+      await page.getByTestId('onboarding-next').click()
+      await expect(page.getByTestId('onboarding-step-indicator')).toContainText(`${step} / 7`)
+    }
+
+    // Finishing the tour exits Demo Mode, returns to Real Mode, and persists completion.
+    await page.getByTestId('onboarding-next').click()
+    await expect(popover).toBeHidden()
+    await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0)
+    const completed = await page.evaluate(() =>
+      window.localStorage.getItem('exam-scheduler.onboardingCompleted'),
+    )
+    expect(completed).toBe('true')
+
+    // Real import data was never overwritten by the tour.
+    const status = await page.evaluate(() => globalThis.window.api.getImportStatus())
+    expect(status.ok).toBe(true)
+    if (status.ok) {
+      expect(status.data.students.status).toBe('missing')
+    }
+
+    // Replay from the Help page button and exit with Escape.
+    await page.locator('.exam-sidebar').getByRole('link', { name: 'Yardım', exact: true }).click()
+    await expect(page.getByTestId('replay-tour-button')).toBeVisible()
+    await page.getByTestId('replay-tour-button').click()
+    await expect(popover).toBeVisible()
+    await expect(page.getByText('DEMO DATA', { exact: true }).first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+    await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0)
+
+    // Replay from the native Help > Show Product Tour menu command.
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'show-tour')
+    })
+    await expect(popover).toBeVisible()
+    await page.getByTestId('onboarding-popover-skip').click()
+    await expect(popover).toBeHidden()
     expect(pageErrors).toEqual([])
   } finally {
     await app.close()

@@ -330,7 +330,7 @@ export interface ExportResult {
 // Menu events (D1-2)
 // ---------------------------------------------------------------------------
 
-export type MenuCommand = 'open-import' | 'open-help' | 'open-about' | 'open-settings'
+export type MenuCommand = 'open-import' | 'open-help' | 'open-about' | 'open-settings' | 'show-tour'
 
 // ---------------------------------------------------------------------------
 // Results and errors across IPC (D1-3)

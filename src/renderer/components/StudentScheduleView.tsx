@@ -149,7 +149,7 @@ function StudentTimetable({
 
   return (
     <div className="grid w-full min-w-0 gap-5">
-      <Card aria-label={copy.studentId} className="print:hidden">
+      <Card aria-label={copy.studentId} data-tour="student-view" className="print:hidden">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             label={copy.search}

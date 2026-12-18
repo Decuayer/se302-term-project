@@ -1,10 +1,19 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useAppStore } from '../store/useAppStore'
 import {
   createDemoState,
   updateDemoState,
   type DemoAction,
   type DemoFixtures,
+  type DemoScenario,
   type DemoState,
 } from './model'
 
@@ -12,7 +21,7 @@ const available = process.env.NODE_ENV === 'development'
 
 type DemoSession =
   | { phase: 'real' | 'loading' | 'error' }
-  | { phase: 'demo'; fixtures: DemoFixtures; state: DemoState }
+  | { phase: 'demo'; fixtures: DemoFixtures; state: DemoState; fromTour?: boolean }
 
 interface DemoContextValue {
   available: boolean
@@ -23,6 +32,13 @@ interface DemoContextValue {
   loadFailed: boolean
   enterDemo: () => void
   exitDemo: () => void
+  /**
+   * Enters a temporary Demo Mode preview specifically for the guided onboarding tour
+   * (available in both development and production builds, clearly labelled DEMO DATA).
+   * Restores the exact previous session when `exitTourDemo` is called without touching real data.
+   */
+  enterTourDemo: (scenario?: DemoScenario) => Promise<void>
+  exitTourDemo: () => void
   dispatch: (action: DemoAction) => void
 }
 
@@ -30,14 +46,20 @@ const DemoContext = createContext<DemoContextValue | null>(null)
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<DemoSession>({ phase: 'real' })
+  const sessionRef = useRef<DemoSession>(session)
+  useEffect(() => {
+    sessionRef.current = session
+  }, [session])
+  const priorSessionRef = useRef<DemoSession | null>(null)
   const realRunActive = useAppStore((state) => state.running)
 
-  function enterDemo() {
+  const enterDemo = useCallback(() => {
+    const current = sessionRef.current
     if (
       process.env.NODE_ENV !== 'development' ||
       useAppStore.getState().running ||
-      session.phase === 'loading' ||
-      session.phase === 'demo'
+      current.phase === 'loading' ||
+      current.phase === 'demo'
     )
       return
 
@@ -45,28 +67,64 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     // Load the fixture only in a development build and only after explicit opt-in.
     void import('./fixtures.json')
       .then(({ default: fixtures }) => {
-        setSession((current) =>
-          current.phase === 'loading'
+        setSession((prev) =>
+          prev.phase === 'loading'
             ? { phase: 'demo', fixtures, state: createDemoState(fixtures) }
-            : current,
+            : prev,
         )
       })
       .catch(() => {
-        setSession((current) => (current.phase === 'loading' ? { phase: 'error' } : current))
+        setSession((prev) => (prev.phase === 'loading' ? { phase: 'error' } : prev))
       })
-  }
+  }, [])
 
-  function exitDemo() {
+  const exitDemo = useCallback(() => {
+    priorSessionRef.current = null
     setSession({ phase: 'real' })
-  }
+  }, [])
 
-  function dispatch(action: DemoAction) {
+  const enterTourDemo = useCallback(async (scenario: DemoScenario = 'generated') => {
+    if (useAppStore.getState().running) return
+    const current = sessionRef.current
+    if (priorSessionRef.current === null) {
+      priorSessionRef.current = current
+    }
+    if (current.phase === 'demo') {
+      setSession({
+        ...current,
+        state: updateDemoState(current.state, { type: 'load', scenario }, current.fixtures),
+        fromTour: current.fromTour ?? false,
+      })
+      return
+    }
+    setSession({ phase: 'loading' })
+    try {
+      const { default: fixtures } = await import('./fixtures.json')
+      const base = createDemoState(fixtures)
+      const populated = updateDemoState(base, { type: 'load', scenario }, fixtures)
+      setSession({ phase: 'demo', fixtures, state: populated, fromTour: true })
+    } catch {
+      setSession({ phase: 'error' })
+    }
+  }, [])
+
+  const exitTourDemo = useCallback(() => {
+    const previous = priorSessionRef.current
+    priorSessionRef.current = null
+    if (previous && previous.phase === 'demo') {
+      setSession(previous)
+    } else {
+      setSession({ phase: 'real' })
+    }
+  }, [])
+
+  const dispatch = useCallback((action: DemoAction) => {
     setSession((current) =>
       current.phase === 'demo'
         ? { ...current, state: updateDemoState(current.state, action, current.fixtures) }
         : current,
     )
-  }
+  }, [])
 
   return (
     <DemoContext.Provider
@@ -78,6 +136,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         loadFailed: session.phase === 'error',
         enterDemo,
         exitDemo,
+        enterTourDemo,
+        exitTourDemo,
         dispatch,
       }}
     >

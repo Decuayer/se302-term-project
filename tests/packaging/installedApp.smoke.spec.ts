@@ -85,6 +85,12 @@ test('opens the window with the product name in the title', async () => {
   await expect(page.getByRole('heading', { name: PRODUCT_NAME, level: 1 })).toBeVisible()
   await expect(page).toHaveTitle(new RegExp(` - ${PRODUCT_NAME}$`))
 
+  // Dismiss the first-run onboarding welcome modal if shown on a clean user profile.
+  const onboardingSkip = page.getByTestId('onboarding-skip')
+  await expect(onboardingSkip).toBeVisible({ timeout: 15_000 })
+  await onboardingSkip.click()
+  await expect(onboardingSkip).toBeHidden()
+
   // The static HTML is visible before React handles clicks, so repeat the click until the
   // language really changes (a likely source of flaky runs, see #25).
   await expect(async () => {
@@ -147,7 +153,12 @@ test('has the File, View and Help menus without development items', async () => 
   expect(file.items).toEqual(['Import Data…', 'Settings…', 'separator', 'Exit'])
   expect(view.roles).not.toContain('reload')
   expect(view.roles).not.toContain('toggledevtools')
-  expect(help.items).toEqual(['User Guide', 'separator', `About ${PRODUCT_NAME}`])
+  expect(help.items).toEqual([
+    'User Guide',
+    'Show Product Tour',
+    'separator',
+    `About ${PRODUCT_NAME}`,
+  ])
 })
 
 test('opens the user guide and the About dialog from the Help menu', async () => {

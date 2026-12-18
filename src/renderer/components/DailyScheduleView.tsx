@@ -180,7 +180,11 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
   }
 
   return (
-    <section className={styles.matrixCard} aria-labelledby="daily-matrix-heading">
+    <section
+      className={styles.matrixCard}
+      aria-labelledby="daily-matrix-heading"
+      data-tour="daily-view"
+    >
       <div className={styles.matrixIntro}>
         <div>
           <h2 id="daily-matrix-heading">{copy.matrix}</h2>

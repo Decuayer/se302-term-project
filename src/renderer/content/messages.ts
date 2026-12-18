@@ -472,6 +472,51 @@ export const messages = {
       toc: 'Table of Contents',
       offlineBadge: 'Available offline',
       referenceLabel: 'Ref',
+      replayTour: 'Show the tour again',
+    },
+    onboarding: {
+      welcomeTitle: 'Welcome to Exam Scheduler',
+      welcomeDescription:
+        'Import your four CSV lists, generate a conflict-free exam timetable, and inspect or export every schedule offline.',
+      welcomeBody:
+        'Take a quick 7-step tour to see where each workflow lives. The tour previews clearly labelled sample data (DEMO DATA) so your own files are never touched.',
+      startTour: 'Start tour',
+      skipTour: 'Skip for now',
+      skip: 'Skip',
+      back: 'Back',
+      next: 'Next',
+      finish: 'Finish tour',
+      stepOf: (current: string, total: string) => `${current} of ${total}`,
+      steps: {
+        sidebar: {
+          title: 'Navigation sidebar',
+          body: 'Switch between Home, Dashboard, Import Data, the four result views, Settings, and the offline Help guide. You can collapse the sidebar to icons on narrower windows.',
+        },
+        importCards: {
+          title: 'Import your four datasets',
+          body: 'Drop or choose CSV files for Students, Courses, Classrooms, and Attendance Lists. Each card shows accepted counts or pinpoints validation errors with the exact line number.',
+        },
+        generateSchedule: {
+          title: 'Configure period & generate',
+          body: 'Set the exam days and daily slots, then click Generate Schedule. The scheduler checks every mandatory student and capacity rule automatically.',
+        },
+        studentView: {
+          title: 'Student & Course result views',
+          body: 'Search any student to inspect their daily exam calendar, or open Courses to review assigned rooms, seated rosters, and export options.',
+        },
+        dailyView: {
+          title: 'Daily Slots & Classrooms views',
+          body: 'Review the full exam timetable by day and time slot, filter by day, check classroom seat usage, and print or export attendance rosters.',
+        },
+        settings: {
+          title: 'Tailor algorithm & export settings',
+          body: 'Adjust priority presets, slot time labels, automatic period extension, interface language, and CSV/Excel/PDF preferences—then save from the bottom bar.',
+        },
+        help: {
+          title: 'Offline user guide & replay',
+          body: 'Find CSV format examples, plain-language scheduling rules, troubleshooting tips, and FAQs anytime without internet—or restart this tour from here or the Help menu.',
+        },
+      },
     },
     scheduling: 'Scheduling',
     phase: {
@@ -1038,6 +1083,51 @@ export const messages = {
       toc: 'İçindekiler',
       offlineBadge: 'Çevrimdışı kullanılabilir',
       referenceLabel: 'Ref',
+      replayTour: 'Turu tekrar göster',
+    },
+    onboarding: {
+      welcomeTitle: 'Exam Scheduler’a Hoş Geldiniz',
+      welcomeDescription:
+        'Dört CSV listenizi içe aktarın, çakışmasız sınav çizelgesi oluşturun ve tüm programları çevrimdışı inceleyip dışa aktarın.',
+      welcomeBody:
+        'Her ekranın ne işe yaradığını görmek için kısa 7 adımlık tura katılabilirsiniz. Tur, açıkça DEMO DATA olarak etiketlenen örnek verileri kullanır ve kendi dosyalarınıza dokunmaz.',
+      startTour: 'Turu başlat',
+      skipTour: 'Şimdilik atla',
+      skip: 'Atla',
+      back: 'Geri',
+      next: 'İleri',
+      finish: 'Turu bitir',
+      stepOf: (current: string, total: string) => `${current} / ${total}`,
+      steps: {
+        sidebar: {
+          title: 'Gezinme yan menüsü',
+          body: 'Ana Sayfa, Kontrol Paneli, Veri İçe Aktar, dört sonuç görünümü, Ayarlar ve çevrimdışı Yardım kılavuzu arasında geçiş yapın. Dar pencerelerde menüyü simge moduna daraltabilirsiniz.',
+        },
+        importCards: {
+          title: 'Dört veri setini içe aktarın',
+          body: 'Öğrenciler, Dersler, Derslikler ve Devam Listeleri için CSV dosyalarını seçin veya sürükleyin. Her kart kabul edilen kayıt sayısını ya da satır numaralı doğrulama hatalarını gösterir.',
+        },
+        generateSchedule: {
+          title: 'Sınav dönemini ayarlayın ve oluşturun',
+          body: 'Sınav günü ile günlük oturum sayısını belirleyip Çizelge Oluştur’a tıklayın. Planlayıcı tüm zorunlu öğrenci ve kapasite kurallarını otomatik doğrular.',
+        },
+        studentView: {
+          title: 'Öğrenci ve Ders görünümleri',
+          body: 'Herhangi bir öğrenciyi arayıp günlük sınav takvimini inceleyin veya Dersler ekranından atanan derslikleri, oturma listelerini ve dışa aktarma seçeneklerini görüntüleyin.',
+        },
+        dailyView: {
+          title: 'Günlük Oturum ve Derslik görünümleri',
+          body: 'Tüm sınav çizelgesini gün ve oturum bazında inceleyin, güne göre filtreleyin, derslik doluluğunu kontrol edin ve yoklama listelerini yazdırıp dışa aktarın.',
+        },
+        settings: {
+          title: 'Algoritma ve dışa aktarma ayarları',
+          body: 'Öncelik profillerini, oturum saatlerini, otomatik dönem genişletmeyi, arayüz dilini ve CSV/Excel/PDF tercihlerini düzenleyip alt çubuktan kaydedin.',
+        },
+        help: {
+          title: 'Çevrimdışı kullanıcı kılavuzu',
+          body: 'İnternet gerekmeden CSV örneklerine, sadeleştirilmiş planlama kurallarına, sorun giderme tablosuna ve SSS bölümüne ulaşın; turu buradan veya Yardım menüsünden yeniden başlatın.',
+        },
+      },
     },
     scheduling: 'Sınav planlama',
     phase: {

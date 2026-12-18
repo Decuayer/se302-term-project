@@ -145,7 +145,10 @@ export default function SettingsPage() {
       </Head>
       <PageLayout title={text.settings} description={text.settingsSubtitle}>
         {/* Dedicated In-Page Section Navigation (separated from actions) */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="flex flex-wrap items-center justify-between gap-3"
+          data-tour="settings-tabs"
+        >
           <Tabs
             ariaLabel={copy.tabsLabel}
             variant="segmented"

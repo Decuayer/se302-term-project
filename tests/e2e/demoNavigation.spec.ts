@@ -7,6 +7,7 @@ test.describe('Demo navigation', () => {
   test('keeps Demo Mode active and opens demo-compatible result pages', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('exam-studio.language', 'en')
+      localStorage.setItem('exam-scheduler.onboardingCompleted', 'true')
       const printWindow = globalThis as typeof globalThis & {
         __printCalls: number
         print: () => void
