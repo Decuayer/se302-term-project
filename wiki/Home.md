@@ -1,91 +1,90 @@
-# Exam Scheduler
+<!--
+Source of the GitHub Wiki (D6-5). Each .md file in wiki/ is one Wiki page with the same name;
+_Sidebar.md and _Footer.md appear on every page. Images use absolute raw.githubusercontent.com
+links to main, because the Wiki is a separate repository; the screenshots live in wiki/images/.
+-->
 
-**Automated University Examination Scheduling System**  
-_SE302 Software Engineering — Section 1, Team 11 · İzmir University of Economics (2026–2027 Fall)_
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Decuayer/se302-term-project/main/resources/icon.svg" alt="Exam Scheduler" width="96" />
+</p>
 
-Exam Scheduler is a standalone Windows desktop application designed for Student Affairs offices. It imports student, course, classroom capacity, and attendance list files, generates a conflict-free examination timetable that strictly satisfies all mandatory institutional rules, allows direct post-import editing and configurable optimization priorities, and exports formatted schedules and attendance rosters to Excel, CSV, and PDF.
+<h1 align="center">Exam Scheduler</h1>
 
----
+<p align="center">
+  <b>Automated university exam scheduling for Student Affairs, as an offline Windows desktop app.</b><br />
+  SE302 Software Engineering · Section 1 · Team 11 · İzmir University of Economics · 2026–2027 Fall
+</p>
 
-## Key Features
+<p align="center">
+  <a href="https://github.com/Decuayer/se302-term-project/releases/latest"><img src="https://img.shields.io/github/v/release/Decuayer/se302-term-project?label=download&color=f97316" alt="Latest release" /></a>
+  <a href="https://github.com/Decuayer/se302-term-project/actions/workflows/ci.yml"><img src="https://github.com/Decuayer/se302-term-project/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(64--bit)-0078D6" alt="Windows 10 and 11" />
+  <img src="https://img.shields.io/badge/interface-English%20%7C%20T%C3%BCrk%C3%A7e-0f2d52" alt="English and Turkish" />
+  <img src="https://img.shields.io/badge/offline-no%20server%20%C2%B7%20no%20database-16a34a" alt="Offline" />
+</p>
 
-- **Zero-dependency Windows Desktop App:** Built with Electron 45, Next.js 16, and TypeScript 6. Runs completely offline (NFR-05) with no external database, Node.js, or administrator rights required.
-- **Strict Hard-Constraint Enforcement (SR-01 – SR-05, SR-08):**
-  - At most **2 exams per student per day** (SR-01) — never relaxed.
-  - **No consecutive exams** for any student on the same day (SR-02) — never relaxed.
-  - **Classroom capacity compliance** (SR-03), with automatic multi-room splitting in the same slot when no single classroom fits (D-04).
-  - **No overlapping exams** for any student (SR-04) or classroom (SR-05).
-  - **Full post-generation audit (SR-08):** An invalid schedule is never shown; when no valid timetable exists, a structured Conflict Report names the blocked courses, affected students, and violated rules (D3-6).
-- **Configurable Lexicographic Algorithm & System Settings:**
-  - Reorder the 5 lexicographic optimization criteria (`Room Capacity Fit`, `Daily Load Balance`, `Chronological Order`, `Per-Day Room Balance`, `Overall Room Balance`) or choose from 4 built-in presets.
-  - Configure course/room/slot strategies, editable slot time labels, optional exam start calendar date (with weekend skipping), automatic relaxation limits (D-03), solver timeout (D-05), and institution/term report headers.
-- **Post-Import Data Editor:**
-  - Add, rename, update capacities, or remove students, courses, classrooms, and course enrollments directly inside the app with automatic referential integrity, then export edited datasets back to CSV.
-- **Interactive Views & Entity Detail Drawer:**
-  - **Students:** Search every imported student (including those with no exams), view personal timetable, daily calendar card, and rule checks.
-  - **Courses:** Searchable, sortable table with seated student pills.
-  - **Classrooms:** Room timetable showing real `students / capacity` occupancy and quick-select room cards.
-  - **Daily Slots:** Full day × time-slot matrix with day filtering and print modes.
-  - Click any **Student**, **Course**, or **Classroom** anywhere in the app to open the **Entity Detail Drawer** with seat-numbered student lists and one-click cross-navigation.
-- **Comprehensive Exports (CSV, Excel `.xlsx`, PDF):**
-  - Export the full timetable package, per-course breakdowns with seated students, per-classroom attendance/sign-in sheets (with optional blank signature column), per-student personal schedules, daily matrices, and proctor attendance rosters.
-- **Bilingual Offline Interface:** Full Turkish (`TR`) and English (`EN`) interface with built-in offline User Guide (`F1` / `Help > User Guide`).
+<p align="center">
+  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.0.0/Exam-Scheduler-Setup-1.0.0.exe"><b>⬇ Download the installer (v1.0.0)</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.0.0/Exam-Scheduler-1.0.0-portable.exe">Portable .exe</a>
+  &nbsp;·&nbsp;
+  <a href="Installation">Installation guide</a>
+  &nbsp;·&nbsp;
+  <a href="User-Guide">User guide</a>
+</p>
 
----
+![Daily Slot Matrix](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/10-daily.png)
 
-## Download & Installation (Windows 10 / 11, 64-bit)
+## What it does
 
-Download the latest release from the **[GitHub Releases](https://github.com/Decuayer/se302-term-project/releases)** page:
+Exam Scheduler takes the four files Student Affairs already has (students, courses, classrooms with capacities, and attendance lists), checks them, and builds an exam timetable that **never breaks a mandatory rule**: no student sits more than two exams a day, no student has back-to-back exams, no exam overflows its classroom, and nobody is in two places at once. If the requested exam period is too short, the app enlarges it step by step and tells you exactly what it changed. If no valid timetable exists at all, it explains why instead of showing a broken one.
 
-| Package                                 | Description                                                                                                            |
-| :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `Exam-Scheduler-Setup-<version>.exe`    | One-click installer for the current user (no administrator rights required); creates Start Menu and Desktop shortcuts. |
-| `Exam-Scheduler-<version>-portable.exe` | Portable executable that runs directly without installation.                                                           |
+The result can be read per **student**, **course**, **classroom** and **day**, and exported to **Excel, CSV and PDF**, including attendance sheets for proctors.
 
-> **SmartScreen Notice:** Because academic release binaries are not code-signed, Windows SmartScreen may display _"Windows protected your PC"_. Click **More info** → **Run anyway** to proceed.
+## Highlights
 
-### Quick Start
+| Feature                     | What it means                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 📥 **Import and validate**  | Drag and drop the four CSV files. Every file and the links between them are checked, with errors in plain English or Turkish.     |
+| ✏️ **Edit in the app**      | Add, rename or remove students, courses and classrooms, change capacities and enrollments, and save the edited files back to CSV. |
+| ⚙️ **Scheduling engine**    | Conflict graph and backtracking search in a background worker; live progress, a Cancel button and a 60 s limit.                   |
+| ✅ **Hard rules, always**   | SR-01 to SR-05 are verified on every result. An invalid timetable is never shown (SR-08).                                         |
+| 📏 **Automatic relaxation** | Too few slots? The engine adds slots per day (up to 6), then days (up to 10), and lists every step on the Dashboard.              |
+| ⚖️ **Fair timetables**      | Smallest fitting room first, exams spread over the days and the rooms; five priorities and four presets in Settings.              |
+| 🔎 **Four result views**    | Students, Courses, Classrooms and the Daily Slot Matrix, with search, sorting, a detail drawer and print views.                   |
+| 📤 **Exports**              | Full schedule package, single course, classroom attendance sheets, student timetables and the daily matrix as .xlsx, .csv, .pdf.  |
+| 🌐 **Offline, bilingual**   | No internet, account, server or database. English and Turkish interface, built-in user guide (F1).                                |
 
-1. Launch **Exam Scheduler** (starts in Turkish; switch between **TR / EN** at the bottom of the sidebar at any time).
-2. Click **Get Started** on Home (or open **Import Data** / `Ctrl+O`) and import the four CSV files (drag-and-drop or file picker).
-3. _(Optional)_ Click **Edit Imported Data** to adjust capacities, courses, or enrollments, or open **Settings** (`Ctrl+,`) to customize algorithm priorities and slot labels.
-4. Choose the desired number of exam days and slots per day, then click **Generate Schedule**.
-5. Inspect the result across **Dashboard**, **Students**, **Courses**, **Classrooms**, and **Daily Slots**, click any entity for full details, and export to **Excel**, **CSV**, or **PDF**.
+## At a glance
 
----
+| Import Data                                                                                                     | Student Schedules                                                                                           |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| ![Import Data](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/02-import.png)    | ![Students](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/06-students.png) |
+| **Classroom Schedule**                                                                                          | **Settings**                                                                                                |
+| ![Classrooms](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/09-classrooms.png) | ![Settings](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/04-settings.png) |
 
-## Input File Formats (SRS Section 5)
+Every screen is explained step by step in the **[User Guide](User-Guide)**.
 
-Sample datasets (250 students, 20 courses, 10 classrooms of 40 seats) are included in the repository under [`data/`](https://github.com/Decuayer/se302-term-project/tree/main/data).
+## Get started in five steps
 
-| Dataset                                                | Required Format                                                                                                      | Example                                           |
-| :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
-| **Students** (`AllStudents.csv`)                       | Heading line, then one student ID per line                                                                           | `Std_ID_001`                                      |
-| **Courses** (`AllCourses.csv`)                         | Heading line, then one course code per line                                                                          | `CourseCode_01`                                   |
-| **Classrooms** (`AllClassroomsAndTheirCapacities.csv`) | Heading line containing at least one space, then `room;capacity` (positive integer)                                  | `Classroom_01;40`                                 |
-| **Attendance Lists** (`AllAttendanceLists.csv`)        | Course code line followed by bracketed student IDs separated by `,`, `;`, or spaces, and a blank line between blocks | `CourseCode_01`<br>`['Std_ID_001', 'Std_ID_002']` |
+1. **[Install](Installation)** `Exam-Scheduler-Setup-1.0.0.exe` and open **Exam Scheduler**.
+2. Pick **TR** or **EN** at the bottom of the sidebar.
+3. Open **Import Data** (`Ctrl+O`) and add the four files. The [sample files](https://github.com/Decuayer/se302-term-project/tree/main/data) work out of the box.
+4. Choose the exam days and slots per day (default 5 × 4) and click **Generate Schedule**.
+5. Read the timetable in **Students**, **Courses**, **Classrooms** and **Daily Slots**, and export what you need.
 
----
+## Documentation
 
-## Architecture & Design Diagrams
+| Page                                     | Contents                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------ |
+| **[Installation](Installation)**         | Requirements, installer and portable version, SmartScreen, uninstalling  |
+| **[User Guide](User-Guide)**             | Every screen with screenshots, from import to export                     |
+| **[Input Files](Input-Files)**           | The four file formats, examples and common validation errors             |
+| **[Scheduling Rules](Scheduling-Rules)** | Hard and soft rules, the exam period, relaxation and the conflict report |
+| **[Architecture](Architecture)**         | System architecture, process model, UML diagrams and technology          |
+| **[Development](Development)**           | Building from source, tests, CI and the release pipeline                 |
+| **[Team](Team)**                         | Team members, roles and project management                               |
 
-Exam Scheduler separates pure domain logic (`src/core`), Electron IPC/worker orchestration (`src/main`), shared DTO contracts (`src/shared`), and the Next.js UI (`src/renderer`). Heavy CSP scheduling executes inside a Node.js `worker_threads` worker so the UI remains responsive and cancellable (NFR-02).
+## Project links
 
-- **[System Architecture Diagram](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/architecture.png)**
-- **[Full UML Class Overview](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/uml.png)**
-- **Module UML Diagrams:** [Domain](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/uml-domain.png) · [Parser & Store](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/uml-parser.png) · [Constraints](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/uml-constraints.png) · [CSP Engine](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/uml-engine.png) · [Worker & IPC](https://github.com/Decuayer/se302-term-project/blob/main/docs/diagram/uml-worker.png)
-- **Performance Benchmark Report:** [`docs/benchmark.md`](https://github.com/Decuayer/se302-term-project/blob/main/docs/benchmark.md)
-- **Team Decisions Record (D-01 – D-10):** [`docs/md/decisions.md`](https://github.com/Decuayer/se302-term-project/blob/main/docs/md/decisions.md)
-
----
-
-## Team — SE302 Section 1, Team 11
-
-| Member                   | Role                                      | Owned Modules                                                                      |
-| :----------------------- | :---------------------------------------- | :--------------------------------------------------------------------------------- |
-| **Demir Cücü**           | Electron Platform & IPC (Project Manager) | `src/main/*`, `src/shared/ipcTypes.ts`, packaging & release pipeline (D1-1 – D1-6) |
-| **Mehmet Çağan Karataş** | Data Parsing & I/O                        | `src/core/parser`, `src/core/store`, `src/core/export` (D2-1 – D2-6)               |
-| **Çağrı Taşöz**          | Constraint Validation                     | `src/core/constraints` — hard rules, audit, conflict reports (D3-1 – D3-6)         |
-| **Alp Salın**            | CSP Engine                                | `src/core/engine`, relaxation, scoring, benchmarks (D4-1 – D4-6)                   |
-| **Kutluay Aydın**        | Frontend — Import & Dashboard             | Home, Import, Courses, Classrooms, Settings, Help & Layout (D5-1 – D5-6)           |
-| **Utku Durmaz**          | Frontend — Matrix & Student, QA           | Students, Daily Slots, DataTable, E2E CI & Wiki (D6-1 – D6-6)                      |
+[Source code](https://github.com/Decuayer/se302-term-project) · [Releases](https://github.com/Decuayer/se302-term-project/releases) · [Changelog](https://github.com/Decuayer/se302-term-project/blob/main/CHANGELOG.md) · [Requirements (SRS)](https://github.com/Decuayer/se302-term-project/blob/main/docs/Software_Requirements_Specification.pdf) · [Design document](https://github.com/Decuayer/se302-term-project/blob/main/docs/SE302_DesignDocument_1_11.pdf) · [Issues](https://github.com/Decuayer/se302-term-project/issues)
