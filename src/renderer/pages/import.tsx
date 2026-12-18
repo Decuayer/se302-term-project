@@ -31,7 +31,7 @@ export default function ImportPage() {
 }
 
 function RealImportData() {
-  const { language, text } = useLanguage()
+  const { text } = useLanguage()
   const { status, failure } = useImportStatus()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorTab, setEditorTab] = useState<InputCategory>('students')
@@ -74,16 +74,10 @@ function RealImportData() {
           }}
         >
           {editorOpen
-            ? language === 'tr'
-              ? 'Veri Düzenleyiciyi Gizle'
-              : 'Hide Data Editor'
+            ? text.importActions.hideEditor
             : hasAnyAccepted
-              ? language === 'tr'
-                ? 'İçe Aktarılan Verileri Düzenle'
-                : 'Edit Imported Data'
-              : language === 'tr'
-                ? 'Manuel Veri Düzenleyiciyi Aç'
-                : 'Open Manual Data Editor'}
+              ? text.importActions.editImportedData
+              : text.importActions.openManualEditor}
         </Button>
       </div>
       <div ref={editorAnchor}>{editorOpen && <DataEditorPanel initialTab={editorTab} />}</div>

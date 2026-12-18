@@ -16,22 +16,9 @@ import { useLanguage } from '../components/LanguageProvider'
 import { Badge, Card, CardHeader, PageLayout } from '../components/ui'
 import { USER_GUIDE_SECTIONS } from '../content/userGuide'
 
-const helpCopy = {
-  en: {
-    toc: 'Table of Contents',
-    offlineBadge: 'Available offline',
-    referenceLabel: 'Ref',
-  },
-  tr: {
-    toc: 'İçindekiler',
-    offlineBadge: 'Çevrimdışı kullanılabilir',
-    referenceLabel: 'Ref',
-  },
-}
-
 export default function HelpPage() {
   const { language, text } = useLanguage()
-  const ui = helpCopy[language]
+  const ui = text.helpPage
   const [activeId, setActiveId] = useState<string>(USER_GUIDE_SECTIONS[0].id)
 
   const jumpToSection = (id: string) => {

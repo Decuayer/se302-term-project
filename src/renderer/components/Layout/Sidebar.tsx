@@ -33,15 +33,9 @@ export function Sidebar({ collapsed = false, onToggleCollapse }: SidebarProps) {
   const { pathname } = useRouter()
   const { demo } = useDemo()
   const schedule = useDisplayedSchedule()
-  const { language, text } = useLanguage()
+  const { text } = useLanguage()
 
-  const toggleLabel = collapsed
-    ? language === 'tr'
-      ? 'Yan menüyü genişlet'
-      : 'Expand sidebar'
-    : language === 'tr'
-      ? 'Yan menüyü daralt'
-      : 'Collapse sidebar'
+  const toggleLabel = collapsed ? text.sidebar.expand : text.sidebar.collapse
 
   function renderItem(item: NavigationItem) {
     const current = item.href === pathname ? 'page' : undefined

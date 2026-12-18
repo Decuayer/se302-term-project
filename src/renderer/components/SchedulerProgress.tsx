@@ -9,7 +9,7 @@
  * References: SRS FR-09, NFR-02, Sec. 7 (interface remains usable during scheduling)
  */
 import Link from 'next/link'
-import { localizeBackendMessage } from '../lib/localizeError'
+import { localizeBackendMessage, stripInternalCodes } from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 import { Alert, type AlertVariant } from './ui/Alert'
@@ -28,9 +28,14 @@ export function SchedulerProgress() {
   }
 
   const label = progress.phase === 'failed' ? text.noValidSchedule : text.phase[progress.phase]
-  const localizedMessage = progress.message
-    ? localizeBackendMessage(progress.message, language)
+  const rawMessage = progress.message.trim()
+  const localizedMessage = rawMessage
+    ? stripInternalCodes(localizeBackendMessage(rawMessage, language))
     : ''
+  const technicalDetails =
+    progress.phase === 'failed' && rawMessage && localizedMessage !== rawMessage
+      ? rawMessage
+      : undefined
 
   const variant: AlertVariant =
     progress.phase === 'completed'
@@ -47,6 +52,8 @@ export function SchedulerProgress() {
       role="status"
       title={`${text.scheduling} · ${label}`}
       message={localizedMessage || undefined}
+      technicalDetails={technicalDetails}
+      technicalDetailsLabel={text.common.technicalDetails}
       onDismiss={!running ? dismiss : undefined}
       dismissLabel={text.close}
       className="print:hidden"

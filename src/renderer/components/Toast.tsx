@@ -10,7 +10,7 @@
  * References: SRS FR-06, FR-09, SR-08, NFR-03
  */
 import Link from 'next/link'
-import { localizeBackendMessage, localizeIpcError } from '../lib/localizeError'
+import { localizeBackendMessage, localizeIpcErrorStructured } from '../lib/localizeError'
 import { useAppStore, type ToastMessage } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 
@@ -112,7 +112,7 @@ export function ToastContainer() {
         numbers.format(notice.slotsPerDay),
       )
     }
-    if (errorCode) return localizeIpcError(errorCode, plain, language)
+    if (errorCode) return localizeIpcErrorStructured(errorCode, plain, language).summary
     return localizeBackendMessage(plain, language)
   }
 

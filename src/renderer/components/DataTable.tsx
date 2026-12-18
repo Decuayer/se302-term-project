@@ -36,31 +36,6 @@ export {
   type SortState,
 }
 
-const messages = {
-  en: {
-    noData: 'No data.',
-    noMatches: 'No rows match the search.',
-    search: 'Search the table',
-    sortBy: (header: string) => `Sort by ${header}`,
-    previous: 'Previous',
-    next: 'Next',
-    pagination: 'Table pages',
-    page: (page: string, count: string) => `Page ${page} of ${count}`,
-    showing: (count: string) => `${count} rows`,
-  },
-  tr: {
-    noData: 'Veri yok.',
-    noMatches: 'Aramayla eşleşen satır yok.',
-    search: 'Tabloda ara',
-    sortBy: (header: string) => `${header} sütununa göre sırala`,
-    previous: 'Önceki',
-    next: 'Sonraki',
-    pagination: 'Tablo sayfaları',
-    page: (page: string, count: string) => `Sayfa ${page} / ${count}`,
-    showing: (count: string) => `${count} satır`,
-  },
-}
-
 export interface DataTableColumn<Row> {
   key: string
   header: string
@@ -93,8 +68,8 @@ export function DataTable<Row>({
   ariaLabel,
   maxHeightClass,
 }: DataTableProps<Row>) {
-  const { language, numbers } = useLanguage()
-  const copy = messages[language]
+  const { text, numbers } = useLanguage()
+  const copy = text.dataTable
   const searchId = useId()
   const [sort, setSort] = useState<SortState | null>(null)
   const [query, setQuery] = useState('')

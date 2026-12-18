@@ -46,85 +46,6 @@ export function useEntityDetail() {
 
 const naturalCompare = new Intl.Collator('en', { numeric: true }).compare
 
-const copyByLang = {
-  en: {
-    back: 'Back',
-    close: 'Close details',
-    kindLabel: {
-      student: 'Student Details',
-      course: 'Course Details',
-      classroom: 'Classroom Details',
-    },
-    noSchedule: 'Generate a schedule to inspect detailed assignments.',
-    searchStudents: 'Filter students…',
-    seat: 'Seat',
-    studentId: 'Student ID',
-    course: 'Course',
-    classroom: 'Classroom',
-    day: 'Day',
-    time: 'Time Slot',
-    capacity: 'Capacity',
-    studentsCount: 'Students',
-    examsCount: 'Exams',
-    examDays: 'Exam Days',
-    utilization: 'Slot Utilization',
-    splitCourse: 'Multi-room split',
-    singleRoom: 'Single classroom',
-    conflictingCourses: 'Conflicting courses',
-    assignedClassrooms: 'Assigned Classrooms & Seated Students',
-    hostedExams: 'Scheduled Exams & Attendance Rosters',
-    personalTimetable: 'Personal Exam Timetable',
-    ruleChecks: 'Mandatory Rule Checks',
-    allRulesPassed: 'All scheduling rules satisfied',
-    noExamsStudent: 'No exams scheduled for this student.',
-    noExamsClassroom: 'No exams scheduled in this classroom.',
-    noExamsCourse: 'No exam assignment found for this course.',
-    exportCourse: 'Export Course Roster',
-    exportClassroom: 'Export Classroom Roster',
-    exportStudent: 'Export Student Schedule',
-    dayNum: (n: string) => `Day ${n}`,
-    occupancyText: (seated: string, cap: string) => `${seated} / ${cap}`,
-  },
-  tr: {
-    back: 'Geri',
-    close: 'Detayı kapat',
-    kindLabel: {
-      student: 'Öğrenci Detayları',
-      course: 'Ders Detayları',
-      classroom: 'Sınıf Detayları',
-    },
-    noSchedule: 'Ayrıntılı atamaları incelemek için önce bir çizelge oluşturun.',
-    searchStudents: 'Öğrenci filtrele…',
-    seat: 'Sıra',
-    studentId: 'Öğrenci No',
-    course: 'Ders',
-    classroom: 'Sınıf',
-    day: 'Gün',
-    time: 'Oturum',
-    capacity: 'Kapasite',
-    studentsCount: 'Öğrenci',
-    examsCount: 'Sınav',
-    examDays: 'Sınav Günü',
-    utilization: 'Oturum Doluluğu',
-    splitCourse: 'Çoklu sınıf bölünmesi',
-    singleRoom: 'Tek sınıf',
-    conflictingCourses: 'Ortak öğrencili dersler',
-    assignedClassrooms: 'Atanan Derslikler ve Sınava Giren Öğrenciler',
-    hostedExams: 'Planlanan Sınavlar ve Yoklama Listeleri',
-    personalTimetable: 'Kişisel Sınav Programı',
-    ruleChecks: 'Zorunlu Kural Kontrolleri',
-    allRulesPassed: 'Tüm sınav planlama kuralları sağlandı',
-    noExamsStudent: 'Bu öğrenci için planlanmış sınav yok.',
-    noExamsClassroom: 'Bu sınıfta planlanmış sınav yok.',
-    noExamsCourse: 'Bu ders için sınav ataması bulunamadı.',
-    exportCourse: 'Ders Listesini Dışa Aktar',
-    exportClassroom: 'Sınıf Yoklamasını Dışa Aktar',
-    exportStudent: 'Öğrenci Programını Dışa Aktar',
-    dayNum: (n: string) => `${n}. gün`,
-    occupancyText: (seated: string, cap: string) => `${seated} / ${cap}`,
-  },
-}
-
 export function EntityDetailProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<InspectedEntity[]>([])
 
@@ -176,8 +97,8 @@ function EntityDetailDrawer({
   onClose: () => void
   onNavigate: (next: InspectedEntity) => void
 }) {
-  const { language, numbers } = useLanguage()
-  const copy = copyByLang[language]
+  const { language, numbers, text } = useLanguage()
+  const copy = text.entityDrawer
   const { demo } = useDemo()
   const schedule = useDisplayedSchedule()
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
@@ -328,8 +249,8 @@ function CourseDetailBody({
   setStudentFilter: (q: string) => void
   onNavigate: (next: InspectedEntity) => void
 }) {
-  const { language, numbers } = useLanguage()
-  const copy = copyByLang[language]
+  const { language, numbers, text } = useLanguage()
+  const copy = text.entityDrawer
   const parts = useMemo(
     () =>
       assignments
@@ -495,8 +416,8 @@ function ClassroomDetailBody({
   setStudentFilter: (q: string) => void
   onNavigate: (next: InspectedEntity) => void
 }) {
-  const { language, numbers } = useLanguage()
-  const copy = copyByLang[language]
+  const { language, numbers, text } = useLanguage()
+  const copy = text.entityDrawer
   const exams = useMemo(
     () =>
       assignments
@@ -641,8 +562,8 @@ function StudentDetailBody({
   formatDay: (dayIndex: number) => string
   onNavigate: (next: InspectedEntity) => void
 }) {
-  const { language, numbers } = useLanguage()
-  const copy = copyByLang[language]
+  const { language, numbers, text } = useLanguage()
+  const copy = text.entityDrawer
   const byStudent = useMemo(() => indexStudentExams(schedule), [schedule])
   const summary = useMemo(
     () => summarizeStudentExams(byStudent.get(studentId) ?? []),

@@ -13,27 +13,6 @@ import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 import { Badge, Button } from './ui'
 
-const copyByLang = {
-  en: {
-    export: 'Export',
-    exporting: 'Exporting…',
-    xlsx: 'Excel Workbook (.xlsx)',
-    csv: 'CSV File(s) (.csv)',
-    pdf: 'PDF Document (.pdf)',
-    demoHint: 'Switch to Real Mode with a generated schedule to export files.',
-    defaultTag: 'Default',
-  },
-  tr: {
-    export: 'Dışa Aktar',
-    exporting: 'Aktarılıyor…',
-    xlsx: 'Excel Çalışma Kitabı (.xlsx)',
-    csv: 'CSV Dosyası (.csv)',
-    pdf: 'PDF Belgesi (.pdf)',
-    demoHint: 'Dosya dışa aktarmak için gerçek modda oluşturulmuş bir çizelge gerekir.',
-    defaultTag: 'Varsayılan',
-  },
-}
-
 export interface ExportMenuButtonProps {
   scope: ExportScope
   targetId?: string
@@ -49,8 +28,8 @@ export function ExportMenuButton({
   label,
   variant = 'secondary',
 }: ExportMenuButtonProps) {
-  const { language } = useLanguage()
-  const copy = copyByLang[language]
+  const { language, text } = useLanguage()
+  const copy = text.exportMenu
   const { demo } = useDemo()
   const exporting = useAppStore((state) => state.exporting)
   const defaultFormat = useAppStore((state) => state.settings.export.defaultFormat)

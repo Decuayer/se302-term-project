@@ -96,6 +96,12 @@ export default function DashboardPage() {
                 <Alert
                   variant={lastResult.success ? 'info' : 'error'}
                   message={resultMessage}
+                  technicalDetails={
+                    !demo && lastResult.errorMessage && lastResult.errorMessage !== resultMessage
+                      ? lastResult.errorMessage
+                      : undefined
+                  }
+                  technicalDetailsLabel={text.common.technicalDetails}
                   className="shadow-none"
                 />
               )}
@@ -177,26 +183,12 @@ export default function DashboardPage() {
                 <ExportMenuButton
                   scope="full"
                   variant="primary"
-                  label={language === 'tr' ? 'Tam Çizelgeyi Dışa Aktar' : 'Export Full Schedule'}
+                  label={text.dashboardExports.full}
                 />
-                <ExportMenuButton
-                  scope="rosters"
-                  label={
-                    language === 'tr' ? 'Sınıf Yoklama Listeleri' : 'Classroom Attendance Rosters'
-                  }
-                />
-                <ExportMenuButton
-                  scope="courses"
-                  label={language === 'tr' ? 'Ders Çizelgesi' : 'Courses'}
-                />
-                <ExportMenuButton
-                  scope="classrooms"
-                  label={language === 'tr' ? 'Derslik Çizelgesi' : 'Classrooms'}
-                />
-                <ExportMenuButton
-                  scope="students"
-                  label={language === 'tr' ? 'Öğrenci Çizelgeleri' : 'Students'}
-                />
+                <ExportMenuButton scope="rosters" label={text.dashboardExports.rosters} />
+                <ExportMenuButton scope="courses" label={text.dashboardExports.courses} />
+                <ExportMenuButton scope="classrooms" label={text.dashboardExports.classrooms} />
+                <ExportMenuButton scope="students" label={text.dashboardExports.students} />
               </div>
             </>
           )}

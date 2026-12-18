@@ -112,6 +112,7 @@ export class DataStore {
           fileName,
           lineNumber: null,
           message: 'The file could not be read. Check that it is a valid input file.',
+          code: 'UNEXPECTED_PARSE_ERROR',
         },
       ])
     }

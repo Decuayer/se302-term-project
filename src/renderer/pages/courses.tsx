@@ -188,17 +188,14 @@ export default function CoursesPage() {
                       variant="secondary"
                       onClick={() => openEntity({ kind: 'course', id: courseCode })}
                     >
-                      {language === 'tr' ? 'Detay Panelinde Aç' : 'Open Full Inspector'}
+                      {copy.openInspector}
                     </Button>
                     <ExportMenuButton
                       scope="course"
                       targetId={courseCode}
-                      label={language === 'tr' ? 'Bu Dersi Aktar' : 'Export Course'}
+                      label={copy.exportCourse}
                     />
-                    <ExportMenuButton
-                      scope="courses"
-                      label={language === 'tr' ? 'Tüm Dersleri Aktar' : 'Export All Courses'}
-                    />
+                    <ExportMenuButton scope="courses" label={copy.exportAllCourses} />
                   </div>
                 </div>
 
@@ -220,14 +217,8 @@ export default function CoursesPage() {
                         type="search"
                         value={studentQuery}
                         onChange={(e) => setStudentQuery(e.currentTarget.value)}
-                        placeholder={
-                          language === 'tr'
-                            ? 'Sınava giren öğrenci ara…'
-                            : 'Filter seated students…'
-                        }
-                        aria-label={
-                          language === 'tr' ? 'Sınava giren öğrenci ara' : 'Filter seated students'
-                        }
+                        placeholder={copy.filterSeatedPlaceholder}
+                        aria-label={copy.filterSeatedLabel}
                       />
                     </div>
                   </div>
@@ -289,9 +280,11 @@ export default function CoursesPage() {
                           {sortedStudents.length > 0 && (
                             <div className="mt-3 border-t border-[var(--color-primary-200)] pt-3">
                               <p className="type-caption mb-2 font-semibold text-[var(--color-primary-900)]">
-                                {language === 'tr'
-                                  ? `Bu sınıftaki öğrenciler (${numbers.format(shownStudents.length)} / ${numbers.format(sortedStudents.length)})`
-                                  : `Seated students in ${exam.classroom ?? ''} (${numbers.format(shownStudents.length)} of ${numbers.format(sortedStudents.length)})`}
+                                {copy.seatedStudents(
+                                  exam.classroom ?? '',
+                                  numbers.format(shownStudents.length),
+                                  numbers.format(sortedStudents.length),
+                                )}
                               </p>
                               <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto py-1 pe-1">
                                 {shownStudents.map((sid) => {
@@ -324,7 +317,7 @@ export default function CoursesPage() {
             )}
 
             <Card>
-              <CardHeader title={language === 'tr' ? 'Tüm Dersler' : 'All Courses'} />
+              <CardHeader title={copy.allCourses} />
               <DataTable
                 columns={columns}
                 rows={rows}
