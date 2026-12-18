@@ -1,21 +1,61 @@
+/**
+ * @file userGuide.ts
+ * @module renderer/content
+ *
+ * Responsibility: Complete offline bilingual (EN/TR) user guide data for the Help page:
+ * 10 structured sections with tables, CSV code examples, localized screenshot references,
+ * a plain-language glossary (with muted internal reference codes), troubleshooting guide,
+ * 10 FAQs, and keyboard shortcuts.
+ *
+ * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-6 (#21)
+ */
 import type { Language } from './messages'
+
+export interface GuideTable {
+  caption?: string
+  headers: string[]
+  rows: string[][]
+}
+
+export interface GuideCodeExample {
+  title: string
+  filename: string
+  code: string
+  note?: string
+}
+
+export interface GuideScreenshot {
+  slug:
+    'home' | 'dashboard' | 'import' | 'students' | 'courses' | 'classrooms' | 'daily' | 'settings'
+  alt: string
+  caption: string
+}
+
+export interface GuideGlossaryItem {
+  term: string
+  description: string
+  referenceCode?: string
+}
 
 export interface GuideFaqItem {
   question: string
   answer: string
 }
 
+export interface GuideSectionCopy {
+  title: string
+  body: string
+  bullets?: string[]
+  tables?: GuideTable[]
+  examples?: GuideCodeExample[]
+  screenshots?: GuideScreenshot[]
+  glossary?: GuideGlossaryItem[]
+  faqs?: GuideFaqItem[]
+}
+
 export interface GuideSection {
   id: string
-  copy: Record<
-    Language,
-    {
-      title: string
-      body: string
-      bullets?: string[]
-      faqs?: GuideFaqItem[]
-    }
-  >
+  copy: Record<Language, GuideSectionCopy>
 }
 
 export const USER_GUIDE_SECTIONS: GuideSection[] = [
@@ -24,11 +64,37 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Getting Started',
-        body: 'Select Get Started on Home to step through the four required datasets in order, or open Import Data directly from the sidebar. Use Back to revisit any earlier step. The application works completely offline on Windows with no external database or runtime required.',
+        body: 'Exam Scheduler helps Student Affairs import student, course, classroom, and attendance lists, generate a conflict-free exam timetable, inspect every view, and export ready-to-share documents. The desktop application runs 100% offline—no internet connection, external database, or runtime setup is required.',
+        bullets: [
+          'Start from Home and select Get Started for a step-by-step import wizard, or jump directly to Import Data in the sidebar.',
+          'Open Dashboard from Home at any time to monitor file readiness, scheduling statistics, automatic period adjustments, and quick export links.',
+          'Switch between Turkish (TR) and English (EN) at the bottom of the sidebar. You can also collapse the sidebar to icon-only mode for extra table width on compact screens.',
+        ],
+        screenshots: [
+          {
+            slug: 'home',
+            alt: 'Exam Scheduler Home screen with guided setup checklist',
+            caption:
+              'Home screen showing the 4-step dataset checklist and quick navigation to the Dashboard.',
+          },
+        ],
       },
       tr: {
         title: 'Başlangıç',
-        body: 'Gerekli dört veri dosyasını sırayla yüklemek için Ana Sayfa’da Başlayalım’ı seçin veya yan menüden doğrudan Veri İçe Aktar ekranına geçin. Önceki adımlara Geri ile dönebilirsiniz. Uygulama tamamen çevrimdışı çalışır ve harici bir veritabanı veya kurulum gerektirmez.',
+        body: 'Exam Scheduler, Öğrenci İşleri ekiplerinin öğrenci, ders, derslik ve devam listelerini içe aktarmasına, çakışmasız sınav çizelgesi üretmesine, tüm görünümleri incelemesine ve paylaşıma hazır belgeler dışa aktarmasına yardımcı olur. Masaüstü uygulaması tamamen çevrimdışı çalışır; internet bağlantısı, harici veritabanı veya ek kurulum gerektirmez.',
+        bullets: [
+          'Dört veri dosyasını adım adım yüklemek için Ana Sayfa’da Başlayalım’ı seçin veya yan menüden doğrudan Veri İçe Aktar ekranına geçin.',
+          'Dosya hazırlık durumunu, planlama istatistiklerini, dönem genişletmelerini ve hızlı dışa aktarma seçeneklerini görmek için Ana Sayfa’dan Kontrol Paneli’ni açın.',
+          'Yan menünün altından Türkçe (TR) ve İngilizce (EN) arasında geçiş yapabilirsiniz. Küçük ekranlarda tablolara daha fazla yer açmak için yan menüyü simge moduna daraltabilirsiniz.',
+        ],
+        screenshots: [
+          {
+            slug: 'home',
+            alt: 'Adım adım kurulum listesini gösteren Exam Scheduler Ana Sayfası',
+            caption:
+              'Dört adımlı veri kontrol listesini ve Kontrol Paneli bağlantısını gösteren Ana Sayfa.',
+          },
+        ],
       },
     },
   },
@@ -37,49 +103,159 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Preparing Input Files',
-        body: 'Prepare four UTF-8 CSV (or .txt) files in the required format. Every file starts with a heading line. For classrooms, the heading line must contain at least one space (for example "ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM") so it is recognized as a header rather than a data row.',
-        bullets: [
-          'Students (AllStudents.csv): A heading line followed by one student ID per line (e.g. Std_ID_001).',
-          'Courses (AllCourses.csv): A heading line followed by one course code per line (e.g. CourseCode_01).',
-          'Classrooms (AllClassroomsAndTheirCapacities.csv): A heading line containing a space, followed by room;capacity rows with a positive integer capacity (e.g. Classroom_01;40).',
-          "Attendance Lists (AllAttendanceLists.csv): Blocks of a course code line followed by a bracketed student ID list separated by commas, semicolons, or spaces (e.g. ['Std_ID_001', 'Std_ID_002']), separated by blank lines.",
+        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk.',
+        tables: [
+          {
+            caption: 'Required input files and validation rules',
+            headers: [
+              'Dataset',
+              'Accepted extension',
+              'Heading rule',
+              'Accepted format',
+              'Common rejection reasons',
+            ],
+            rows: [
+              [
+                'Students',
+                '.csv or .txt (UTF-8)',
+                'Optional heading line',
+                'One unique student ID per line (no spaces or commas)',
+                'Empty file, non-UTF-8 encoding, spaces inside IDs, or dropped on wrong card',
+              ],
+              [
+                'Courses',
+                '.csv or .txt (UTF-8)',
+                'Optional heading line',
+                'One unique course code per line (no spaces or commas)',
+                'Empty file, spaces inside codes, or swapped with Students/Classrooms file',
+              ],
+              [
+                'Classrooms',
+                '.csv or .txt (UTF-8)',
+                'Heading must contain at least one space before ";"',
+                'roomId;capacity where capacity is a positive whole number',
+                'Heading without a space, missing ";", zero/negative/text capacity (e.g. "forty")',
+              ],
+              [
+                'Attendance Lists',
+                '.csv or .txt (UTF-8)',
+                'Optional heading line',
+                'Course code line followed by bracketed student IDs separated by commas, semicolons, or spaces',
+                'Student ID or course code missing from the Students or Courses files',
+              ],
+            ],
+          },
+        ],
+        examples: [
+          {
+            title: 'Students file',
+            filename: 'AllStudents.csv',
+            code: `ALL OF THE STUDENTS IN THE SYSTEM\nStd_ID_001\nStd_ID_002\nStd_ID_003`,
+          },
+          {
+            title: 'Courses file',
+            filename: 'AllCourses.csv',
+            code: `ALL OF THE COURSES IN THE SYSTEM\nCourseCode_01\nCourseCode_02\nCourseCode_03`,
+          },
+          {
+            title: 'Classrooms file',
+            filename: 'AllClassroomsAndTheirCapacities.csv',
+            code: `ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM\nClassroom_01;40\nClassroom_02;60\nClassroom_03;80`,
+            note: 'The first field of the heading line must contain a space so it is recognized as a header rather than a classroom row.',
+          },
+          {
+            title: 'Attendance Lists file',
+            filename: 'AllAttendanceLists.csv',
+            code: `CourseCode_01\n['Std_ID_001', 'Std_ID_002', 'Std_ID_003']\n\nCourseCode_02\n['Std_ID_002', 'Std_ID_003']`,
+            note: 'Entries inside brackets may be separated by commas, semicolons, or spaces, and long lists may span multiple lines.',
+          },
+        ],
+        screenshots: [
+          {
+            slug: 'import',
+            alt: 'Import Data screen with four accepted dataset cards and scheduling controls',
+            caption:
+              'Import Data showing all four accepted datasets, the Data Editor trigger, and period controls.',
+          },
         ],
       },
       tr: {
         title: 'Veri Dosyalarını Hazırlama',
-        body: 'Gerekli biçime uygun dört UTF-8 CSV (veya .txt) dosyası hazırlayın. Her dosya bir başlık satırıyla başlar. Sınıflar dosyasında başlık satırı en az bir boşluk içermelidir (ör. "ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM"); aksi hâlde veri satırı olarak değerlendirilip hatalı bildirilir.',
-        bullets: [
-          'Öğrenciler (AllStudents.csv): Bir başlık satırı ve ardından her satırda bir öğrenci numarası (ör. Std_ID_001).',
-          'Dersler (AllCourses.csv): Bir başlık satırı ve ardından her satırda bir ders kodu (ör. CourseCode_01).',
-          'Sınıflar (AllClassroomsAndTheirCapacities.csv): İçinde boşluk bulunan bir başlık satırı ve ardından pozitif tam sayı kapasiteli sınıf;kapasite satırları (ör. Classroom_01;40).',
-          "Devam Listeleri (AllAttendanceLists.csv): Bir satırda ders kodu, sonraki satırda virgül, noktalı virgül veya boşlukla ayrılmış köşeli parantezli öğrenci listesi (ör. ['Std_ID_001', 'Std_ID_002']) ve bloklar arasında boş satır.",
+        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz.',
+        tables: [
+          {
+            caption: 'Gerekli girdi dosyaları ve doğrulama kuralları',
+            headers: [
+              'Veri kümesi',
+              'Kabul edilen uzantı',
+              'Başlık kuralı',
+              'Kabul edilen biçim',
+              'Yaygın reddedilme nedenleri',
+            ],
+            rows: [
+              [
+                'Öğrenciler',
+                '.csv veya .txt (UTF-8)',
+                'İsteğe bağlı başlık satırı',
+                'Her satırda benzersiz bir öğrenci numarası (boşluk/virgül yok)',
+                'Boş dosya, UTF-8 olmayan kodlama, numara içinde boşluk veya yanlış karta bırakma',
+              ],
+              [
+                'Dersler',
+                '.csv veya .txt (UTF-8)',
+                'İsteğe bağlı başlık satırı',
+                'Her satırda benzersiz bir ders kodu (boşluk/virgül yok)',
+                'Boş dosya, ders kodu içinde boşluk veya başka dosya türüyle karıştırılması',
+              ],
+              [
+                'Derslikler',
+                '.csv veya .txt (UTF-8)',
+                'Başlığın ";" öncesi kısmı en az bir boşluk içermelidir',
+                'derslikKodu;kapasite (kapasite pozitif tam sayı)',
+                'Boşluksuz başlık, ";" eksikliği, sıfır/negatif veya metin kapasite (ör. "kırk")',
+              ],
+              [
+                'Devam Listeleri',
+                '.csv veya .txt (UTF-8)',
+                'İsteğe bağlı başlık satırı',
+                'Ders kodu satırı ve ardından virgül, noktalı virgül veya boşlukla ayrılmış köşeli parantezli öğrenci listesi',
+                'Öğrenciler veya Dersler dosyasında bulunmayan öğrenci/ders koduna başvurulması',
+              ],
+            ],
+          },
         ],
-      },
-    },
-  },
-  {
-    id: 'importing',
-    copy: {
-      en: {
-        title: 'Importing, Replacing and Editing Data',
-        body: 'On Import Data, click Choose file or drag and drop each CSV file onto its category card. Cross-file checks run automatically after every change. Once data is imported (or even from scratch), click Edit Data or Edit Imported Data to add, rename, or remove students, courses, classroom capacities, and enrollments directly inside the app, and save edited datasets back to CSV files.',
-      },
-      tr: {
-        title: 'Dosyaları İçe Aktarma, Değiştirme ve Düzenleme',
-        body: 'Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her CSV dosyasını ilgili kategori kartına sürükleyip bırakın. Her değişiklikte çapraz dosya kontrolleri otomatik çalışır. Dosyaları yükledikten sonra (veya sıfırdan) Verileri Düzenle butonuna tıklayarak öğrenci, ders, sınıf kapasitesi ve kayıt listelerini doğrudan uygulama içinde düzenleyebilir ve düzenlenmiş verileri CSV olarak dışa aktarabilirsiniz.',
-      },
-    },
-  },
-  {
-    id: 'settings',
-    copy: {
-      en: {
-        title: 'Algorithm and System Settings',
-        body: 'Open Settings from the sidebar (or File > Settings… / Ctrl+,) to customize the scheduling algorithm and application defaults. You can choose a preset profile or reorder the 5 lexicographic optimization criteria (Room Capacity Fit, Daily Load Balance, Chronological Order, Per-Day Room Balance, Overall Room Balance), configure course/room/slot strategies, edit slot time labels, map an optional exam start date, set relaxation limits and solver timeout, and configure institution/term headers and CSV/Excel/PDF export defaults.',
-      },
-      tr: {
-        title: 'Algoritma ve Sistem Ayarları',
-        body: 'Planlama algoritmasını ve sistem tercihlerini özelleştirmek için yan menüden Ayarlar’ı (veya File > Settings… / Ctrl+,) açın. Hazır algoritma profillerinden birini seçebilir veya 5 sözlükbilimsel (lexicographic) öncelik kriterini sıralayabilir, ders/sınıf/oturum stratejilerini ayarlayabilir, oturum saat etiketlerini düzenleyebilir, isteğe bağlı sınav başlangıç tarihi tanımlayabilir, esnetme sınırlarını, zaman aşımını ve kurum/dönem dışa aktarma başlıklarını yapılandırabilirsiniz.',
+        examples: [
+          {
+            title: 'Öğrenciler dosyası',
+            filename: 'AllStudents.csv',
+            code: `ALL OF THE STUDENTS IN THE SYSTEM\nStd_ID_001\nStd_ID_002\nStd_ID_003`,
+          },
+          {
+            title: 'Dersler dosyası',
+            filename: 'AllCourses.csv',
+            code: `ALL OF THE COURSES IN THE SYSTEM\nCourseCode_01\nCourseCode_02\nCourseCode_03`,
+          },
+          {
+            title: 'Derslikler dosyası',
+            filename: 'AllClassroomsAndTheirCapacities.csv',
+            code: `ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM\nClassroom_01;40\nClassroom_02;60\nClassroom_03;80`,
+            note: 'Başlık satırının noktalı virgülden önceki kısmı en az bir boşluk içermelidir; aksi hâlde veri satırı olarak doğrulanır.',
+          },
+          {
+            title: 'Devam Listeleri dosyası',
+            filename: 'AllAttendanceLists.csv',
+            code: `CourseCode_01\n['Std_ID_001', 'Std_ID_002', 'Std_ID_003']\n\nCourseCode_02\n['Std_ID_002', 'Std_ID_003']`,
+            note: 'Köşeli parantez içindeki öğrenci numaraları virgül, noktalı virgül veya boşlukla ayrılabilir ve birden fazla satıra yayılabilir.',
+          },
+        ],
+        screenshots: [
+          {
+            slug: 'import',
+            alt: 'Kabul edilmiş dört veri kartını ve planlama ayarlarını gösteren Veri İçe Aktar ekranı',
+            caption:
+              'Dört kabul edilmiş veri dosyası, Veri Düzenleyici ve sınav dönemi seçicileri.',
+          },
+        ],
       },
     },
   },
@@ -88,39 +264,36 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Generating a Schedule',
-        body: 'Once all four datasets are accepted, select the exam days and slots per day on Import Data and click Generate Schedule. Scheduling runs in a background worker thread so the interface stays responsive and can be cancelled at any time. The Dashboard shows timing statistics, any automatic period adjustments, or a structured conflict report if no valid timetable exists.',
-      },
-      tr: {
-        title: 'Sınav Çizelgesi Oluşturma',
-        body: 'Dört veri kümesi de kabul edildiğinde Veri İçe Aktar ekranında sınav günü ve günlük oturum sayısını seçip Çizelge Oluştur’a tıklayın. Planlama arka plan iş parçacığında çalışır; arayüz donmaz ve işlem istediğiniz an iptal edilebilir. Kontrol Paneli süre/istatistik bilgilerini, uygulanan dönem genişletmelerini veya geçerli çizelge bulunamazsa çakışma raporunu gösterir.',
-      },
-    },
-  },
-  {
-    id: 'rules',
-    copy: {
-      en: {
-        title: 'Scheduling Rules',
-        body: 'Every generated schedule is audited against all mandatory rules before being shown (SR-08). Mandatory rules are never relaxed:',
+        body: 'Once all four files are accepted, choose the desired number of exam days and daily slots on Import Data and click Generate Schedule. The solver runs in a background thread so every screen stays responsive while scheduling is in progress.',
         bullets: [
-          'SR-01: A student has at most two exams on the same day.',
-          'SR-02: A student never has exams in consecutive slots on the same day (measured by slot index).',
-          'SR-03: No exam exceeds the capacity of its assigned classroom; oversized courses split across multiple rooms in the same slot when enabled (D-04).',
-          'SR-04: A student never has two exams in the same time slot.',
-          'SR-05: A classroom never hosts more than one exam in the same time slot.',
-          'SR-06 & SR-07 (Soft): Spread exams evenly across days and classrooms according to your configured lexicographic priority order.',
+          'Automatic period extension: If the requested period cannot fit all exams without breaking a mandatory rule, the scheduler automatically tries adding daily slots (up to the configured maximum) and then adding days. Every expansion step is reported in a notification and listed on the Dashboard.',
+          'Cancel any time: Click Cancel in the top progress banner to stop a long search safely without losing your imported files.',
+          'No invalid results: If no valid timetable exists even at the maximum period limits, Exam Scheduler refuses to show a broken timetable and displays a structured Conflict Report on the Dashboard explaining which courses and rules prevented placement.',
+        ],
+        screenshots: [
+          {
+            slug: 'dashboard',
+            alt: 'Dashboard displaying import readiness, period extension steps, and solver statistics',
+            caption:
+              'Dashboard summarizing accepted datasets, automatic period extensions, solver timing, and quick exports.',
+          },
         ],
       },
       tr: {
-        title: 'Sınav Planlama Kuralları',
-        body: 'Üretilen her çizelge gösterilmeden önce tüm zorunlu kurallara göre denetlenir (SR-08). Zorunlu kurallar asla esnetilmez:',
+        title: 'Sınav Çizelgesi Oluşturma',
+        body: 'Dört veri dosyası da kabul edildiğinde Veri İçe Aktar ekranında sınav günü ve günlük oturum sayısını seçip Çizelge Oluştur’a tıklayın. Çözücü arka plan iş parçacığında çalışır; işlem sürerken arayüz donmaz ve diğer sayfalarda gezinebilirsiniz.',
         bullets: [
-          'SR-01: Bir öğrenciye aynı gün en fazla iki sınav atanabilir.',
-          'SR-02: Bir öğrenciye aynı gün ardışık oturumlarda sınav atanamaz (oturum indeksine göre).',
-          'SR-03: Hiçbir sınav atandığı sınıfın kapasitesini aşamaz; tek sınıfa sığmayan dersler çoklu sınıf bölünmesi açıksa aynı oturumda birden fazla sınıfa bölünür (D-04).',
-          'SR-04: Bir öğrenci aynı oturumda iki sınava giremez.',
-          'SR-05: Bir sınıf aynı oturumda birden fazla sınava ev sahipliği yapamaz.',
-          'SR-06 & SR-07 (Esnek): Sınavlar, Ayarlar’da belirlenen sözlükbilimsel öncelik sırasına göre günlere ve sınıflara dengeli dağıtılır.',
+          'Otomatik dönem genişletme: İstenen dönem zorunlu kuralları bozmadan tüm sınavları yerleştirmeye yetmezse, motor önce günlük oturum sayısını (belirlenen üst sınıra kadar), ardından gün sayısını otomatik artırır. Uygulanan her adım bildirimde ve Kontrol Paneli’nde listelenir.',
+          'İstediğiniz an iptal edin: Uzun süren bir aramayı içe aktarılan verilerinizi kaybetmeden durdurmak için üstteki ilerleme çubuğunda İptal Et’e tıklayın.',
+          'Geçersiz çizelge gösterilmez: Üst sınırlara ulaşıldığında hâlâ geçerli bir çözüm yoksa uygulama hatalı bir program göstermez; bunun yerine Kontrol Paneli’nde hangi derslerin hangi kurallar nedeniyle yerleştirilemediğini açıklayan Çakışma Raporu sunar.',
+        ],
+        screenshots: [
+          {
+            slug: 'dashboard',
+            alt: 'İçe aktarma durumunu, dönem genişletme adımlarını ve istatistikleri gösteren Kontrol Paneli',
+            caption:
+              'Kabul edilen veri kümeleri, dönem genişletme adımları, çözücü istatistikleri ve dışa aktarma menüsü.',
+          },
         ],
       },
     },
@@ -129,12 +302,249 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     id: 'views',
     copy: {
       en: {
-        title: 'Reading Results and Entity Details',
-        body: 'Inspect the timetable from four perspectives: Students (personal schedule and rule checks), Courses (searchable/sortable table and seated student pills), Classrooms (room timetable with real student/capacity occupancy), and Daily Slots (full day × slot matrix). Click any student, course, or classroom anywhere in the app to open the interactive Entity Detail Drawer with seat-numbered rosters and one-click cross-navigation.',
+        title: 'Reading Result Views',
+        body: 'After generating a timetable, inspect it from four complementary perspectives. Click any student ID, course code, or classroom name anywhere in the app to open the interactive Entity Detail Inspector with seat-numbered rosters and cross-navigation.',
+        tables: [
+          {
+            caption: 'Overview of the four schedule views',
+            headers: ['View', 'What it shows', 'Search, sort & filter tools'],
+            rows: [
+              [
+                'Students',
+                'Personal exam table, timing compliance checks, and per-day calendar cards with x / 2 daily exam badges.',
+                'Instant partial ID search, student selector dropdown, quick-pick student pills, and sortable exam table.',
+              ],
+              [
+                'Courses',
+                'Complete list of scheduled courses with day, time slot, assigned classroom(s), and student count, plus seated student pills.',
+                'Course dropdown selector, seated-student search filter, sortable & paginated course table with instant text filter.',
+              ],
+              [
+                'Classrooms',
+                'Classroom overview cards (seats & exam count) and a day × slot matrix showing occupancy (students / capacity) in every cell.',
+                'Classroom selector dropdown, clickable room summary cards, and clickable exam cells opening the detail inspector.',
+              ],
+              [
+                'Daily Slots',
+                'Full day × time slot matrix of all exams with occupied/available indicators and print-friendly layouts.',
+                'Single-day or all-days filter, clickable exam cards for quick details, and Readable or Compact print modes.',
+              ],
+            ],
+          },
+        ],
+        screenshots: [
+          {
+            slug: 'students',
+            alt: 'Student Schedules screen with search, summary, exam table, and daily calendar',
+            caption:
+              'Students view: search any imported student (including students with zero exams) and verify daily limits.',
+          },
+          {
+            slug: 'courses',
+            alt: 'Course Schedule screen with selected course details, seated students, and sortable table',
+            caption:
+              'Courses view: inspect classroom occupancy and seated student lists, or search and sort all courses.',
+          },
+          {
+            slug: 'classrooms',
+            alt: 'Classroom Schedule screen with room overview cards and day by slot occupancy matrix',
+            caption:
+              'Classrooms view: compare room utilization and inspect exact student-to-capacity occupancy per slot.',
+          },
+          {
+            slug: 'daily',
+            alt: 'Daily Slot Matrix showing all exams arranged by day and time slot',
+            caption:
+              'Daily Slots view: bird’s-eye timetable across all days with single-day filtering and print modes.',
+          },
+        ],
       },
       tr: {
-        title: 'Sonuçları Okuma ve Varlık Detayları',
-        body: 'Çizelgeyi dört farklı görünümden inceleyin: Öğrenciler (kişisel sınav programı ve kural kontrolleri), Dersler (aranabilir/sıralanabilir tablo ve sınava giren öğrenciler), Sınıflar (gerçek öğrenci/kapasite doluluğu ile sınıf programı) ve Günlük Oturumlar (gün × oturum matrisi). Uygulamanın herhangi bir yerinde bir öğrenciye, derse veya sınıfa tıklayarak oturma sıralı yoklama listelerini ve çapraz gezinmeyi içeren Detay Panelini açabilirsiniz.',
+        title: 'Sonuç Görünümlerini Okuma',
+        body: 'Çizelge oluşturulduktan sonra programı dört farklı açıdan inceleyebilirsiniz. Uygulamanın herhangi bir yerinde bir öğrenci numarasına, ders koduna veya derslik adına tıklayarak sıra numaralı yoklama listelerini ve çapraz gezinmeyi içeren Detay Panelini açabilirsiniz.',
+        tables: [
+          {
+            caption: 'Dört çizelge görünümünün özeti',
+            headers: ['Görünüm', 'Ne gösterir?', 'Arama, sıralama ve filtreleme'],
+            rows: [
+              [
+                'Öğrenciler',
+                'Kişisel sınav tablosu, çakışma kontrolleri ve günlük x / 2 sınav rozetli takvim kartları.',
+                'Anlık öğrenci numarası araması, açılır liste, hızlı seçim düğmeleri ve sıralanabilir sınav tablosu.',
+              ],
+              [
+                'Dersler',
+                'Gün, oturum, atanan derslik(ler) ve öğrenci sayısıyla tüm dersler; seçili derste oturan öğrenciler.',
+                'Ders seçici, sınava giren öğrenci filtresi, aranabilir, sıralanabilir ve sayfalanabilir ders tablosu.',
+              ],
+              [
+                'Derslikler',
+                'Derslik özet kartları (kapasite ve sınav sayısı) ile her hücrede öğrenci / kapasite doluluğunu gösteren matris.',
+                'Derslik açılır listesi, tıklanabilir derslik kartları ve detay panelini açan sınav hücreleri.',
+              ],
+              [
+                'Günlük Oturumlar',
+                'Tüm sınavların gün × oturum matrisi, dolu/uygun göstergeleri ve yazdırmaya uygun görünümler.',
+                'Tek gün veya tüm günler filtresi, hızlı detay için tıklanabilir sınav kartları, Okunaklı/Kompakt yazdırma.',
+              ],
+            ],
+          },
+        ],
+        screenshots: [
+          {
+            slug: 'students',
+            alt: 'Arama, özet, sınav tablosu ve günlük takvim içeren Öğrenci Sınav Çizelgeleri ekranı',
+            caption:
+              'Öğrenciler görünümü: tüm öğrencileri (sınavı olmayanlar dâhil) arayın ve günlük kuralları doğrulayın.',
+          },
+          {
+            slug: 'courses',
+            alt: 'Ders ayrıntıları, sınava giren öğrenciler ve sıralanabilir tablo içeren Ders Sınav Çizelgesi',
+            caption:
+              'Dersler görünümü: derslik doluluğunu ve öğrenci listelerini inceleyin, tüm derslerde arama/sıralama yapın.',
+          },
+          {
+            slug: 'classrooms',
+            alt: 'Derslik kartları ve gün-oturum doluluk matrisini gösteren Derslik Sınav Çizelgesi',
+            caption:
+              'Derslikler görünümü: derslik kullanımını karşılaştırın ve her oturumdaki öğrenci/kapasite oranını görün.',
+          },
+          {
+            slug: 'daily',
+            alt: 'Tüm sınavları gün ve oturuma göre gösteren Günlük Oturum Tablosu',
+            caption:
+              'Günlük Oturumlar görünümü: tüm günlere genel bakış, gün filtresi ve yazdırma biçimleri.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'settings',
+    copy: {
+      en: {
+        title: 'Settings',
+        body: 'Open Settings from the sidebar (or File > Settings… / Ctrl+,) to tailor scheduling priorities, exam period defaults, automatic extension bounds, branding headers, and export preferences. Changes are persisted locally and apply to subsequent runs and exports.',
+        tables: [
+          {
+            caption: 'Settings sections, defaults, and units',
+            headers: ['Section', 'Setting', 'Default', 'Unit / Options'],
+            rows: [
+              [
+                'Algorithm & Priorities',
+                'Preset profile & 5-level priority order',
+                'Balanced',
+                'Room Fit → Day Balance → Daily Room → Period Room → Chronological',
+              ],
+              [
+                'Algorithm & Priorities',
+                'Room strategy & course ordering',
+                'Balanced / Conflict degree',
+                'Balanced or Minimize Classrooms; Multi-room split On/Off',
+              ],
+              [
+                'Exam Period & Extension',
+                'Default exam days & slots per day',
+                '5 days × 4 slots',
+                'days, slots',
+              ],
+              [
+                'Exam Period & Extension',
+                'Automatic period extension bounds',
+                'Up to 6 slots, 10 days',
+                'slots, days (adds slots first, then days)',
+              ],
+              [
+                'Exam Period & Extension',
+                'Start date & slot time labels',
+                'Empty / 09:00–18:30',
+                'Optional calendar dates (skip weekends On)',
+              ],
+              [
+                'System & Export',
+                'Solver timeout & table page size',
+                '60 seconds / 25 rows',
+                'seconds (5–300), rows per page',
+              ],
+              [
+                'System & Export',
+                'Default export format & CSV options',
+                'Excel (.xlsx), comma, UTF-8 BOM',
+                '.xlsx / .csv / .pdf; signature column On',
+              ],
+            ],
+          },
+        ],
+        screenshots: [
+          {
+            slug: 'settings',
+            alt: 'Settings screen with section tabs, algorithm presets, priority list, and footer save bar',
+            caption:
+              'Settings page separating section navigation at the top from the Save and Reset footer bar.',
+          },
+        ],
+      },
+      tr: {
+        title: 'Ayarlar',
+        body: 'Planlama önceliklerini, varsayılan sınav dönemini, otomatik genişletme sınırlarını, kurum başlıklarını ve dışa aktarma seçeneklerini özelleştirmek için yan menüden Ayarlar’ı (veya File > Settings… / Ctrl+,) açın. Kaydedilen ayarlar yerel olarak saklanır ve sonraki işlemlerde geçerli olur.',
+        tables: [
+          {
+            caption: 'Ayar bölümleri, varsayılanlar ve birimler',
+            headers: ['Bölüm', 'Ayar', 'Varsayılan', 'Birim / Seçenekler'],
+            rows: [
+              [
+                'Algoritma ve Öncelikler',
+                'Hazır profil ve 5 kademeli öncelik sırası',
+                'Dengeli Dağıtım',
+                'Kapasite Uyumu → Gün Dengesi → Gün İçi Derslik → Dönem Derslik → Sıra',
+              ],
+              [
+                'Algoritma ve Öncelikler',
+                'Derslik stratejisi ve ders sıralaması',
+                'Dengeli / Çakışma derecesi',
+                'Dengeli veya Minimum Derslik; Çoklu derslik bölünmesi Açık/Kapalı',
+              ],
+              [
+                'Sınav Dönemi ve Genişletme',
+                'Varsayılan gün ve günlük oturum',
+                '5 gün × 4 oturum',
+                'gün, oturum',
+              ],
+              [
+                'Sınav Dönemi ve Genişletme',
+                'Otomatik dönem genişletme sınırları',
+                'En fazla 6 oturum, 10 gün',
+                'oturum, gün (önce oturum, sonra gün ekler)',
+              ],
+              [
+                'Sınav Dönemi ve Genişletme',
+                'Başlangıç tarihi ve oturum saatleri',
+                'Boş / 09:00–18:30',
+                'İsteğe bağlı takvim tarihleri (hafta sonu atla Açık)',
+              ],
+              [
+                'Sistem ve Dışa Aktarma',
+                'Çözücü zaman aşımı ve sayfalama',
+                '60 saniye / 25 satır',
+                'saniye (5–300), sayfa başına satır',
+              ],
+              [
+                'Sistem ve Dışa Aktarma',
+                'Varsayılan biçim ve CSV seçenekleri',
+                'Excel (.xlsx), virgül, UTF-8 BOM',
+                '.xlsx / .csv / .pdf; imza sütunu Açık',
+              ],
+            ],
+          },
+        ],
+        screenshots: [
+          {
+            slug: 'settings',
+            alt: 'Bölüm sekmeleri, algoritma profilleri, öncelik listesi ve kaydetme çubuğunu gösteren Ayarlar ekranı',
+            caption:
+              'Üstteki bölüm sekmelerini alttaki Kaydet ve Sıfırla eylem çubuğundan ayıran Ayarlar sayfası.',
+          },
+        ],
       },
     },
   },
@@ -142,12 +552,301 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     id: 'exporting',
     copy: {
       en: {
-        title: 'Exporting Schedules and Attendance Rosters',
-        body: 'Use the Export buttons on the Dashboard, any view, or inside the Entity Detail Drawer to save formatted Excel workbooks (.xlsx), CSV files (.csv), or print-ready PDF documents (.pdf). Supported scopes include the full schedule package, all courses, a single course with its seated students per classroom, all classrooms, a single classroom attendance/sign-in sheet (with optional signature column), all students, a single student’s personal schedule, the daily matrix, and proctor attendance rosters.',
+        title: 'Exporting Schedules',
+        body: 'Export buttons are available on the Dashboard, on every schedule view, and inside the Entity Detail Inspector. Every export respects your configured institution name, exam term title, calendar dates, language, and formatting options in Settings.',
+        tables: [
+          {
+            caption: 'Supported export formats and scopes',
+            headers: ['Format', 'Best used for', 'Available scopes'],
+            rows: [
+              [
+                'Excel Workbook (.xlsx)',
+                'Multi-sheet administrative packages with styled headers and auto-sized columns.',
+                'Full schedule, Courses, Single course, Classrooms, Single classroom, Students, Single student, Daily matrix, Attendance rosters.',
+              ],
+              [
+                'CSV (.csv)',
+                'Importing into university portals or spreadsheet automation (supports comma or semicolon delimiter and UTF-8 BOM).',
+                'Single file for single-table scopes; folder of CSV files for multi-table packages.',
+              ],
+              [
+                'PDF Report (.pdf)',
+                'Print-ready official timetables, day × slot matrices, and proctor sign-in sheets with optional signature column.',
+                'Full schedule, Courses, Single course, Classrooms, Single classroom, Students, Single student, Daily matrix, Attendance rosters.',
+              ],
+            ],
+          },
+        ],
       },
       tr: {
-        title: 'Çizelge ve Yoklama Listelerini Dışa Aktarma',
-        body: 'Kontrol Paneli, tüm görünüm ekranları ve Varlık Detay Paneli üzerindeki Dışa Aktar menülerini kullanarak biçimlendirilmiş Excel (.xlsx), CSV (.csv) veya yazdırmaya hazır PDF (.pdf) çıktıları alabilirsiniz. Tam sınav paketi, ders listesi, tek dersin sınıf dağılımı ve öğrenci listesi, sınıf bazlı imza sütunlu yoklama listeleri, öğrenci kişisel programı, günlük matris ve gözetmen yoklama listeleri desteklenir.',
+        title: 'Çizelgeleri Dışa Aktarma',
+        body: 'Dışa Aktar menülerine Kontrol Paneli’nden, tüm çizelge görünümlerinden ve Varlık Detay Paneli’nden ulaşabilirsiniz. Tüm çıktılar Ayarlar’da tanımlanan kurum adı, sınav dönemi başlığı, takvim tarihleri, arayüz dili ve biçimlendirme tercihlerini otomatik uygular.',
+        tables: [
+          {
+            caption: 'Desteklenen dışa aktarma biçimleri ve kapsamlar',
+            headers: ['Biçim', 'En uygun kullanım', 'Desteklenen kapsamlar'],
+            rows: [
+              [
+                'Excel Çalışma Kitabı (.xlsx)',
+                'Biçimlendirilmiş başlıklar ve otomatik sütun genişlikleriyle çok sayfalı yönetim paketleri.',
+                'Tam çizelge, Dersler, Tek ders, Derslikler, Tek derslik, Öğrenciler, Tek öğrenci, Günlük matris, Yoklama listeleri.',
+              ],
+              [
+                'CSV (.csv)',
+                'Üniversite portallarına aktarım veya tablo otomasyonu (virgül/noktalı virgül ayırıcı ve UTF-8 BOM destekler).',
+                'Tek tablolu kapsamlar için tek dosya; çok tablolu paketler için klasör halinde CSV dosyaları.',
+              ],
+              [
+                'PDF Raporu (.pdf)',
+                'Yazdırmaya hazır resmî çizelgeler, gün × oturum matrisleri ve isteğe bağlı imza sütunlu gözetmen yoklama listeleri.',
+                'Tam çizelge, Dersler, Tek ders, Derslikler, Tek derslik, Öğrenciler, Tek öğrenci, Günlük matris, Yoklama listeleri.',
+              ],
+            ],
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'rules',
+    copy: {
+      en: {
+        title: 'Rules and Terms (Glossary)',
+        body: 'Exam Scheduler enforces strict fairness and feasibility rules on every timetable before showing it. Soft goals optimize day and room balance within valid placements. Project specification references are shown in muted text for documentation lookup only.',
+        glossary: [
+          {
+            term: 'At most 2 exams per day',
+            description:
+              'No student is ever scheduled for more than two exams on the same calendar day. This rule is mandatory and is never relaxed.',
+            referenceCode: 'SR-01',
+          },
+          {
+            term: 'No back-to-back exams',
+            description:
+              'A student never takes exams in consecutive time slots on the same day—there is always at least one free slot in between. Checked by slot index; the last slot of one day and the first slot of the next day are not consecutive.',
+            referenceCode: 'SR-02',
+          },
+          {
+            term: 'Classroom capacity',
+            description:
+              'The number of students seated in any classroom during an exam never exceeds that classroom’s seat count.',
+            referenceCode: 'SR-03',
+          },
+          {
+            term: 'No overlapping student exams',
+            description:
+              'A student is never assigned to two different exams in the same time slot.',
+            referenceCode: 'SR-04',
+          },
+          {
+            term: 'No overlapping classroom exams',
+            description: 'A single classroom never hosts more than one exam in the same time slot.',
+            referenceCode: 'SR-05',
+          },
+          {
+            term: 'Room splitting (multi-classroom courses)',
+            description:
+              'When a course has more students than any single classroom can hold, the scheduler splits the exam across the fewest possible classrooms in the same time slot, seating each part within its room’s capacity.',
+            referenceCode: 'D-04',
+          },
+          {
+            term: 'Balanced days & balanced rooms',
+            description:
+              'Among valid placements, the scheduler prefers the smallest single classroom that fits, spreads exams evenly across days, and distributes load fairly across equally fitting classrooms.',
+            referenceCode: 'SR-06 / SR-07 / D-10',
+          },
+          {
+            term: 'Valid schedule guarantee & Conflict Report',
+            description:
+              'Every generated schedule is audited before display. If no valid timetable exists, the app never shows an invalid one—instead it reports the blocked courses, affected students, and blocking rules.',
+            referenceCode: 'SR-08',
+          },
+          {
+            term: 'Automatic period extension',
+            description:
+              'When the initial period (default 5 days × 4 slots) cannot hold all exams legally, the solver incrementally adds daily slots (up to 6) and then days (up to 10) while keeping all mandatory rules intact.',
+            referenceCode: 'D-01 / D-03',
+          },
+          {
+            term: 'Slot times & extra slots',
+            description:
+              'Default daily sessions are 09:00–11:00, 11:30–13:30, 14:00–16:00, and 16:30–18:30. Additional sessions added during period extension are labelled Extra slot 5 and Extra slot 6 (customizable in Settings).',
+            referenceCode: 'D-02',
+          },
+        ],
+      },
+      tr: {
+        title: 'Kurallar ve Terimler (Sözlük)',
+        body: 'Exam Scheduler, herhangi bir çizelgeyi göstermeden önce tüm zorunlu adalet ve kapasite kurallarını denetler. Esnek hedefler ise geçerli yerleşimler arasında gün ve derslik dengesini iyileştirir. Proje teknik kodları yalnızca belge başvurusu için soluk olarak belirtilmiştir.',
+        glossary: [
+          {
+            term: 'Günde en fazla 2 sınav',
+            description:
+              'Hiçbir öğrenciye aynı gün içinde ikiden fazla sınav atanmaz. Bu kural zorunludur ve hiçbir zaman esnetilmez.',
+            referenceCode: 'SR-01',
+          },
+          {
+            term: 'Ardışık oturum yasağı',
+            description:
+              'Bir öğrencinin aynı gün peş peşe iki oturumda sınavı olamaz; iki sınav arasında en az bir boş oturum bulunur. Kural oturum sırasına göre işler; bir günün son oturumu ile ertesi günün ilk oturumu ardışık sayılmaz.',
+            referenceCode: 'SR-02',
+          },
+          {
+            term: 'Derslik kapasitesi',
+            description:
+              'Bir dersliğe yerleştirilen öğrenci sayısı hiçbir zaman o dersliğin koltuk kapasitesini aşamaz.',
+            referenceCode: 'SR-03',
+          },
+          {
+            term: 'Öğrenci çakışma yasağı',
+            description: 'Bir öğrenci aynı oturumda birden fazla sınava atanamaz.',
+            referenceCode: 'SR-04',
+          },
+          {
+            term: 'Derslik çakışma yasağı',
+            description: 'Bir derslikte aynı oturumda birden fazla sınav yapılamaz.',
+            referenceCode: 'SR-05',
+          },
+          {
+            term: 'Derslik bölünmesi (çoklu derslikli sınavlar)',
+            description:
+              'Bir dersin öğrenci sayısı tek bir dersliğe sığmadığında, sınav aynı oturumda mümkün olan en az sayıda dersliğe bölünür ve her grup kendi dersliğinin kapasitesi içinde kalır.',
+            referenceCode: 'D-04',
+          },
+          {
+            term: 'Dengeli günler ve dengeli derslikler',
+            description:
+              'Geçerli yerleşimler arasında önce derse tam uyan en küçük derslik seçilir, ardından sınavlar günlere ve eşit kapasiteli dersliklere dengeli dağıtılır.',
+            referenceCode: 'SR-06 / SR-07 / D-10',
+          },
+          {
+            term: 'Geçerli çizelge güvencesi ve Çakışma Raporu',
+            description:
+              'Üretilen her çizelge gösterilmeden önce doğrulanır. Geçerli bir çizelge bulunamazsa hatalı bir sonuç asla gösterilmez; engellenen dersleri ve kuralları gösteren Çakışma Raporu sunulur.',
+            referenceCode: 'SR-08',
+          },
+          {
+            term: 'Otomatik dönem genişletme',
+            description:
+              'Başlangıç dönemi (varsayılan 5 gün × 4 oturum) tüm sınavları kurallara uygun yerleştirmeye yetmezse, motor zorunlu kuralları bozmadan günlük oturumları (en fazla 6) ve ardından günleri (en fazla 10) artırır.',
+            referenceCode: 'D-01 / D-03',
+          },
+          {
+            term: 'Oturum saatleri ve ek oturumlar',
+            description:
+              'Varsayılan günlük oturumlar 09:00–11:00, 11:30–13:30, 14:00–16:00 ve 16:30–18:30 saatlerindedir. Dönem genişletmesiyle eklenen oturumlar Ek oturum 5 ve Ek oturum 6 olarak etiketlenir (Ayarlar’dan özelleştirilebilir).',
+            referenceCode: 'D-02',
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'troubleshooting',
+    copy: {
+      en: {
+        title: 'Troubleshooting',
+        body: 'Every error message shown by Exam Scheduler explains what went wrong and keeps your remaining data intact. Use the table below to resolve common import, scheduling, and export issues.',
+        tables: [
+          {
+            caption: 'Common error messages and how to fix them',
+            headers: ['Error or status message', 'What it means', 'What to do'],
+            rows: [
+              [
+                'Unsupported file type',
+                'The selected file is not a .csv or .txt file (for example .xlsx or .pdf).',
+                'Save or export the spreadsheet as UTF-8 CSV (.csv) and import it again.',
+              ],
+              [
+                'The file is not UTF-8 text',
+                'The file uses a legacy encoding such as ANSI/Windows-1254.',
+                'Re-save the file using UTF-8 encoding in Excel or Notepad and replace it on its card.',
+              ],
+              [
+                'This looks like the [X] file, not the [Y] file',
+                'A valid dataset was dropped onto the wrong category card.',
+                'Remove the file and drop it onto the matching category card.',
+              ],
+              [
+                'Capacity of [Room] must be a positive integer',
+                'A classroom row has a missing, zero, negative, or non-numeric capacity (or a heading line lacked a space).',
+                'Fix the indicated line number so it reads RoomName;40, and make sure the heading line contains a space.',
+              ],
+              [
+                'Student ID(s) / course code(s) not in the Students/Courses file',
+                'An attendance list references an ID that was not imported in Students or Courses.',
+                'Add the missing ID in the Post-Import Data Editor or fix the CSV file and re-import.',
+              ],
+              [
+                'No valid schedule could be generated',
+                'No placement satisfied all mandatory rules within the period and extension limits.',
+                'Open the Conflict Report on the Dashboard, then increase max days/slots in Settings or add classroom capacity in the Data Editor.',
+              ],
+              [
+                'Scheduling exceeded the time limit',
+                'The search reached the configured timeout before completing.',
+                'Increase Scheduler Timeout in Settings (up to 300 seconds) or allow more exam days/slots.',
+              ],
+              [
+                'A scheduling run is already in progress',
+                'You tried to start a second scheduling run while one is active.',
+                'Wait for the current run to finish or click Cancel in the top progress banner.',
+              ],
+            ],
+          },
+        ],
+      },
+      tr: {
+        title: 'Sorun Giderme',
+        body: 'Exam Scheduler tarafından gösterilen her hata mesajı sorunun nedenini açıklar ve diğer verilerinizi korur. Yaygın içe aktarma, planlama ve dışa aktarma sorunlarını çözmek için aşağıdaki tabloyu kullanın.',
+        tables: [
+          {
+            caption: 'Yaygın hata mesajları ve çözümleri',
+            headers: ['Hata veya durum mesajı', 'Ne anlama gelir?', 'Ne yapmalısınız?'],
+            rows: [
+              [
+                'Desteklenmeyen dosya türü',
+                'Seçilen dosya .csv veya .txt uzantılı değildir (ör. .xlsx veya .pdf).',
+                'Dosyayı UTF-8 CSV (.csv) biçiminde kaydedip yeniden içe aktarın.',
+              ],
+              [
+                'Dosya UTF-8 metin biçiminde değil',
+                'Dosya ANSI/Windows-1254 gibi eski bir karakter kodlaması kullanmaktadır.',
+                'Dosyayı Excel veya Not Defteri’nde UTF-8 olarak kaydedip kart üzerinde değiştirin.',
+              ],
+              [
+                'Bu dosya başka bir kategori dosyasına benziyor',
+                'Geçerli bir veri dosyası yanlış kategori kartına bırakılmıştır.',
+                'Dosyayı kaldırın ve doğru kategori kartına yükleyin.',
+              ],
+              [
+                'Derslik kapasitesi pozitif bir tam sayı olmalıdır',
+                'Belirtilen satırda kapasite eksik, sıfır, negatif veya metindir (ya da başlık satırında boşluk yoktur).',
+                'Belirtilen satırı Derslik_01;40 biçiminde düzeltin ve başlık satırında boşluk bulunduğundan emin olun.',
+              ],
+              [
+                'Devam listesindeki öğrenci/ders kodu bulunamadı',
+                'Devam listesi, Öğrenciler veya Dersler dosyasında yer almayan bir koda başvurmaktadır.',
+                'Eksik kaydı Veri Düzenleyici’den ekleyin veya CSV dosyasını düzeltip yeniden içe aktarın.',
+              ],
+              [
+                'Geçerli bir çizelge oluşturulamadı',
+                'Belirlenen dönem ve genişletme sınırları içinde tüm zorunlu kuralları sağlayan yerleşim bulunamadı.',
+                'Kontrol Paneli’ndeki Çakışma Raporu’nu inceleyin; Ayarlar’dan izin verilen gün/oturumu artırın veya Veri Düzenleyici’den derslik kapasitesi ekleyin.',
+              ],
+              [
+                'Sınav planlama zaman aşımı süresini aştı',
+                'Arama, tanımlanan zaman aşımı süresi içinde tamamlanamadı.',
+                'Ayarlar’dan Çözücü Zaman Aşımı süresini (300 saniyeye kadar) veya izin verilen sınav gününü artırın.',
+              ],
+              [
+                'Zaten devam eden bir sınav planlama işlemi var',
+                'Aktif bir planlama sürerken ikinci bir işlem başlatılmak istendi.',
+                'Mevcut işlemin bitmesini bekleyin veya üstteki ilerleme çubuğundan İptal Et’e tıklayın.',
+              ],
+            ],
+          },
+        ],
       },
     },
   },
@@ -156,76 +855,172 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Frequently Asked Questions',
-        body: 'Common questions and troubleshooting tips for exam scheduling:',
+        body: 'Answers to the most common questions from Student Affairs staff:',
         faqs: [
           {
             question: 'Why did the app report "No valid schedule could be generated"?',
             answer:
-              'When no placement satisfies all mandatory rules (SR-01–SR-05) within the configured period and relaxation limits, the app refuses to show an invalid schedule (SR-08) and generates a Conflict Report on the Dashboard listing the blocked courses, affected students, and violated rules. Increase the allowed exam days/slots in Settings, enable relaxation, or add classroom capacity using the Data Editor.',
+              'When no placement satisfies all mandatory rules within the configured period and automatic extension limits, the app refuses to display an invalid schedule and creates a Conflict Report on the Dashboard naming the blocked courses and blocking rules. Increase max exam days/slots in Settings, enable automatic extension, or add classroom capacity in the Data Editor.',
           },
           {
             question: 'Why was my input file rejected during import?',
             answer:
-              'Check the reported line number and reason on the file card. Common causes are an unsupported extension (use .csv or .txt), a missing space in the classrooms heading line, a non-positive classroom capacity, or an attendance list referencing a student ID or course code not present in the Students or Courses files.',
+              'Inspect the file name, line number, and message shown on the rejected card. Common causes are an unsupported extension (use .csv or .txt), a classrooms heading line without a space, a non-positive capacity value, or an attendance list referencing an unknown student ID or course code.',
           },
           {
             question: 'Why did the exam period grow to more days or slots than I selected?',
             answer:
-              'When automatic relaxation (D-03) is enabled and the requested period cannot satisfy SR-01 and SR-02 (for example, 20 pairwise-conflicting courses require 7 days × 6 slots), the engine adds slots per day and then days step by step until a valid schedule is found. Every adjustment is listed on the Dashboard. You can adjust limits or disable relaxation in Settings.',
+              'When automatic period extension is enabled and the requested period cannot fit every course legally (for example, 20 mutually conflicting courses need 7 days × 6 slots), the solver adds daily slots and then exam days until a valid timetable is found. Every adjustment is listed on the Dashboard.',
           },
           {
             question: 'I searched for a student and it says "No exams scheduled for this student."',
             answer:
-              'Every student from AllStudents.csv is searchable even if they are not listed in any course in AllAttendanceLists.csv. Verify their enrollments in the Post-Import Data Editor if they should be registered for a course.',
+              'Every student from the Students file is searchable even if they are not enrolled in any course in the Attendance Lists file. Use the Post-Import Data Editor on Import Data to inspect or add enrollments for that student.',
           },
           {
-            question: 'Can I edit data without modifying the CSV files externally?',
+            question:
+              'Can I edit students, courses, or capacities without editing CSV files externally?',
             answer:
-              'Yes. Click Edit Data on any accepted card (or Edit Imported Data on Import Data) to add, edit, or delete students, courses, classroom capacities, and enrollments. You can also export your edited datasets back to CSV files for reuse.',
+              'Yes. Click Edit Data on any accepted card (or Edit Imported Data on Import Data) to add, rename, delete, or update enrollments in memory with automatic consistency checks, and click Export Edited CSVs to save updated files.',
           },
           {
             question: 'How do I export a classroom sign-in sheet or a single student’s timetable?',
             answer:
-              'Open Classrooms or Students (or click any entity to open the Detail Drawer) and use the Export button to pick Excel (.xlsx), CSV, or PDF. You can toggle the blank signature column, CSV delimiter, UTF-8 BOM, and institution header in Settings.',
+              'Open Classrooms or Students—or click any entity to open the Entity Detail Inspector—and use the Export menu to choose Excel (.xlsx), CSV, or PDF. Toggle the blank signature column, CSV delimiter, UTF-8 BOM, and institution header in Settings.',
+          },
+          {
+            question: 'What happens when a course has more students than our largest classroom?',
+            answer:
+              'When multi-classroom splitting is enabled in Settings (on by default), the scheduler automatically splits the course across the fewest classrooms needed in the same time slot so every student fits without exceeding any room’s capacity.',
+          },
+          {
+            question: 'Can I display real calendar dates instead of "Day 1, Day 2"?',
+            answer:
+              'Yes. Go to Settings > Exam Period & Extension and set an Exam Period Start Date. You can also keep Skip Saturdays & Sundays enabled so dates advance only on weekdays.',
+          },
+          {
+            question: 'Why do Turkish characters look garbled when I open a CSV file in Excel?',
+            answer:
+              'Open Settings > System & Export, make sure "Include UTF-8 BOM in CSV files" is checked, and select Semicolon (;) as the CSV Column Delimiter for Turkish/European Excel.',
+          },
+          {
+            question: 'Does Exam Scheduler require an internet connection or upload student data?',
+            answer:
+              'No. All parsing, scheduling, settings persistence, Help documentation, and exports run 100% locally on your computer. No student or exam data ever leaves your machine.',
           },
         ],
       },
       tr: {
         title: 'Sık Sorulan Sorular',
-        body: 'Sınav planlama sürecinde en sık karşılaşılan sorular ve çözümleri:',
+        body: 'Öğrenci İşleri ekipleri tarafından en sık sorulan sorular ve yanıtları:',
         faqs: [
           {
             question: 'Neden "Geçerli bir çizelge oluşturulamadı" uyarısı alıyorum?',
             answer:
-              'Belirlenen sınav dönemi ve esnetme sınırları içinde zorunlu kuralları (SR-01–SR-05) sağlayan bir yerleşim bulunamazsa uygulama hatalı çizelge göstermez (SR-08) ve Kontrol Paneli’nde engellenen dersleri, etkilenen öğrencileri ve kuralı içeren bir Çakışma Raporu sunar. Ayarlar’dan izin verilen gün/oturum sınırlarını artırabilir, esnetmeyi açabilir veya Veri Düzenleyici ile sınıf kapasitesi ekleyebilirsiniz.',
+              'Belirlenen sınav dönemi ve otomatik genişletme sınırları içinde zorunlu kuralları sağlayan bir yerleşim bulunamazsa uygulama hatalı çizelge göstermez ve Kontrol Paneli’nde engellenen dersleri ve kuralları gösteren bir Çakışma Raporu sunar. Ayarlar’dan izin verilen gün/oturum sınırlarını artırabilir, genişletmeyi açabilir veya Veri Düzenleyici ile derslik kapasitesi ekleyebilirsiniz.',
           },
           {
             question: 'Yüklediğim veri dosyası neden reddedildi?',
             answer:
-              'Dosya kartında belirtilen satır numarasını ve açıklamayı inceleyin. En yaygın nedenler desteklenmeyen dosya uzantısı (.csv veya .txt kullanın), sınıflar başlık satırında boşluk olmaması, pozitif tam sayı olmayan kapasite değeri veya devam listesinde Öğrenciler/Dersler dosyasında bulunmayan bir kodun geçmesidir.',
+              'Reddedilen kartta belirtilen dosya adını, satır numarasını ve açıklamayı inceleyin. En yaygın nedenler desteklenmeyen dosya uzantısı (.csv veya .txt kullanın), derslikler başlık satırında boşluk olmaması, pozitif tam sayı olmayan kapasite değeri veya devam listesinde bilinmeyen bir öğrenci/ders kodunun geçmesidir.',
           },
           {
             question: 'Seçtiğimden daha fazla gün veya oturum neden oluşturuldu?',
             answer:
-              'Otomatik dönem esnetme (D-03) açıkken seçilen dönem SR-01 ve SR-02 kurallarını sağlamıyorsa (örneğin birbirleriyle ortak öğrencisi olan 20 ders için 7 gün × 6 oturum gerekir), motor önce günlük oturum sayısını, ardından gün sayısını kademeli olarak artırır. Tüm adımlar Kontrol Paneli’nde listelenir; sınırları Ayarlar’dan değiştirebilirsiniz.',
+              'Otomatik dönem genişletme açıkken seçilen dönem tüm dersleri kurallara uygun yerleştirmeye yetmiyorsa (örneğin birbirleriyle ortak öğrencisi olan 20 ders için 7 gün × 6 oturum gerekir), motor önce günlük oturum sayısını, ardından gün sayısını kademeli artırır. Tüm adımlar Kontrol Paneli’nde listelenir.',
           },
           {
             question: 'Bir öğrenciyi arattım ama "Bu öğrenci için planlanmış sınav yok" diyor.',
             answer:
-              'Öğrenciler dosyasındaki tüm öğrenciler herhangi bir derse kayıtlı olmasalar bile aranabilir. Öğrencinin bir derse kayıtlı olması gerekiyorsa Veri Düzenleyici > Kayıt Listeleri sekmesinden kontrol edip ekleyebilirsiniz.',
+              'Öğrenciler dosyasındaki tüm öğrenciler herhangi bir derse kayıtlı olmasalar bile aranabilir. Öğrencinin kayıtlarını kontrol etmek veya ders eklemek için Veri İçe Aktar ekranındaki Veri Düzenleyici’yi kullanabilirsiniz.',
           },
           {
             question:
               'CSV dosyalarını dışarıda düzenlemeden uygulama içinde değişiklik yapabilir miyim?',
             answer:
-              'Evet. Veri İçe Aktar ekranında Verileri Düzenle butonuna tıklayarak öğrenci, ders, sınıf kapasitesi ve kayıt listelerini doğrudan güncelleyebilir ve düzenlenmiş dosyaları tekrar CSV olarak kaydedebilirsiniz.',
+              'Evet. Kabul edilmiş herhangi bir kartta Verileri Düzenle butonuna tıklayarak öğrenci, ders, derslik kapasitesi ve kayıt listelerini doğrudan güncelleyebilir ve Düzenlenmiş CSV’leri Kaydet ile tekrar dışa aktarabilirsiniz.',
           },
           {
             question:
-              'Sınıf bazlı imza/yoklama listesini veya tek öğrencinin programını nasıl dışa aktarırım?',
+              'Derslik bazlı imza/yoklama listesini veya tek öğrencinin programını nasıl dışa aktarırım?',
             answer:
-              'Sınıflar veya Öğrenciler sayfasından ya da herhangi bir varlığa tıklayarak açılan Detay Paneli’nden Dışa Aktar menüsünü kullanarak Excel (.xlsx), CSV veya PDF çıktısı alabilirsiniz. İmza sütunu, CSV ayıracı, UTF-8 BOM ve kurum başlığı Ayarlar ekranından özelleştirilebilir.',
+              'Derslikler veya Öğrenciler sayfasından ya da herhangi bir varlığa tıklayarak açılan Detay Paneli’nden Dışa Aktar menüsünü kullanarak Excel (.xlsx), CSV veya PDF çıktısı alabilirsiniz. İmza sütunu, CSV ayıracı, UTF-8 BOM ve kurum başlığı Ayarlar ekranından özelleştirilebilir.',
           },
+          {
+            question: 'Bir dersin öğrenci sayısı en büyük dersliğimizden fazlaysa ne olur?',
+            answer:
+              'Ayarlar’da çoklu derslik bölünmesi açıkken (varsayılan olarak açıktır) çözücü dersi aynı oturumda mümkün olan en az sayıda dersliğe otomatik böler ve hiçbir dersliğin kapasitesi aşılmaz.',
+          },
+          {
+            question: '"1. gün, 2. gün" yerine gerçek takvim tarihlerini gösterebilir miyim?',
+            answer:
+              'Evet. Ayarlar > Sınav Dönemi ve Genişletme sekmesinden Sınav Dönemi Başlangıç Tarihi girin. Hafta sonlarını atlama seçeneği açıkken tarihler yalnızca hafta içi günlere atanır.',
+          },
+          {
+            question: 'CSV dosyasını Excel’de açtığımda Türkçe karakterler neden bozuk görünüyor?',
+            answer:
+              'Ayarlar > Sistem ve Dışa Aktarma sekmesinde "CSV dosyalarına UTF-8 BOM ekle" seçeneğinin işaretli olduğundan emin olun ve Türkçe Excel için CSV Sütun Ayırıcısı olarak Noktalı Virgül (;) seçin.',
+          },
+          {
+            question:
+              'Exam Scheduler internet bağlantısı gerektirir mi veya verileri dışarıya gönderir mi?',
+            answer:
+              'Hayır. Tüm dosya okuma, sınav planlama, ayar saklama, Yardım kılavuzu ve dışa aktarma işlemleri tamamen bilgisayarınızda çevrimdışı çalışır; hiçbir veri dışarıya gönderilmez.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'about',
+    copy: {
+      en: {
+        title: 'About & Keyboard Shortcuts',
+        body: 'Exam Scheduler is developed by SE302 Section 1, Team 11 at İzmir University of Economics (2026–2027 Fall). Use the native menu bar or keyboard shortcuts below to move quickly through the desktop app.',
+        tables: [
+          {
+            caption: 'Keyboard shortcuts',
+            headers: ['Shortcut', 'Action'],
+            rows: [
+              ['Ctrl + O (Cmd + O on macOS)', 'Open Import Data'],
+              ['Ctrl + , (Cmd + , on macOS)', 'Open Settings'],
+              ['F1', 'Open this offline User Guide'],
+              ['Esc', 'Close any open dialog, detail inspector, or menu'],
+              [
+                'Left / Right Arrow (in tabs)',
+                'Switch between sections in Settings or Data Editor',
+              ],
+              ['Tab / Shift + Tab', 'Navigate interactive controls with visible focus rings'],
+            ],
+          },
+        ],
+        bullets: [
+          'Product: Exam Scheduler — Automated University Examination Scheduling System.',
+          'Team: Demir Cücü, Mehmet Çağan Karataş, Çağrı Taşöz, Alp Salın, Kutluay Aydın, Utku Durmaz.',
+          'Offline operation: All documentation, sample icons, and scheduling algorithms are bundled directly inside the desktop application.',
+        ],
+      },
+      tr: {
+        title: 'Hakkında ve Klavye Kısayolları',
+        body: 'Exam Scheduler, İzmir Ekonomi Üniversitesi SE302 Bölüm 1, Takım 11 (2026–2027 Güz) tarafından geliştirilmiştir. Masaüstü uygulamasında hızlı gezinmek için üst menüyü veya aşağıdaki kısayolları kullanabilirsiniz.',
+        tables: [
+          {
+            caption: 'Klavye kısayolları',
+            headers: ['Kısayol', 'İşlev'],
+            rows: [
+              ['Ctrl + O (macOS’ta Cmd + O)', 'Veri İçe Aktar ekranını aç'],
+              ['Ctrl + , (macOS’ta Cmd + ,)', 'Ayarlar ekranını aç'],
+              ['F1', 'Bu çevrimdışı Kullanım Kılavuzunu aç'],
+              ['Esc', 'Açık iletişim kutusunu, detay panelini veya menüyü kapat'],
+              ['Sol / Sağ Ok (sekmelerde)', 'Ayarlar veya Veri Düzenleyici sekmeleri arasında geç'],
+              ['Tab / Shift + Tab', 'Görünür odak çerçevesiyle tüm kontroller arasında gezin'],
+            ],
+          },
+        ],
+        bullets: [
+          'Ürün: Exam Scheduler — Otomatik Üniversite Sınav Planlama Sistemi.',
+          'Ekip: Demir Cücü, Mehmet Çağan Karataş, Çağrı Taşöz, Alp Salın, Kutluay Aydın, Utku Durmaz.',
+          'Çevrimdışı çalışma: Tüm yardım içeriği, ekran görüntüleri ve planlama algoritmaları uygulamanın içine gömülüdür.',
         ],
       },
     },

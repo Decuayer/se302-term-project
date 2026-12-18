@@ -90,7 +90,7 @@ export function Sidebar({ collapsed = false, onToggleCollapse }: SidebarProps) {
         >
           <Image src="/brand/ieu-logo-tr-2.png" alt={text.university} width={40} height={36} />
           {!collapsed && (
-            <span className="truncate">
+            <span className="leading-tight">
               Exam <strong>Scheduler</strong>
             </span>
           )}
