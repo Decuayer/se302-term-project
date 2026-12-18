@@ -32,6 +32,7 @@ npm run dev
 | `npm run test:e2e`                        | End-to-end tests (Playwright for Electron)                                                                                       |
 | `npm run build:win64`                     | Windows installer and portable `.exe` in `dist/`                                                                                 |
 | `npm run test:packaging`                  | Smoke test of the installed Windows app                                                                                          |
+| `npm run docs:screenshots`                | Regenerate the 16 localized WebP screenshots for the offline Help guide                                                          |
 | `npm run dataset:generate`                | Generate a larger data set in the input formats                                                                                  |
 | `npm run benchmark`                       | Run the engine benchmark (see [`docs/benchmark.md`](https://github.com/Decuayer/se302-term-project/blob/main/docs/benchmark.md)) |
 
@@ -39,17 +40,18 @@ Example: `npm run dataset:generate -- --students 2000 --courses 120 --classrooms
 
 ## Tests
 
-- **Unit tests** (`tests/unit`, Vitest) cover the parsers, the data store, every hard constraint, the engine, relaxation and scoring, the exports, the IPC handlers and validators, and the view models of the result screens.
-- **End-to-end tests** (`tests/e2e`, Playwright for Electron) start the real app, import the sample files, generate a schedule and check the four views. They cover all six acceptance checks of SRS Section 7, plus an invalid-file import and navigation during a run.
-- **Packaging test** (`playwright.packaging.config.ts`) installs and starts the built Windows package.
+- **Unit tests** (`tests/unit`, Vitest) cover the parsers, the data store, every hard constraint, the engine, relaxation and scoring, the exports, the IPC handlers and validators, classroom/course/daily/student view models, TR/EN key parity (`i18nParity.test.ts`), an AST no-hardcoded-strings check (`noHardcodedStrings.test.ts`), structured error localization, and production route guards (`noSeatMapRoute.test.ts`).
+- **End-to-end tests** (`tests/e2e`, Playwright for Electron) start the real app, import the sample files, generate a schedule and check the four views. They cover all six acceptance checks of SRS Section 7, the reject→replace→remove import lifecycle, conflict reporting, navigation during a run, Demo Mode parity, and the 7-step onboarding tour.
+- **Packaging test** (`playwright.packaging.config.ts`) installs and starts the built Windows package, verifies the native menu, About version, secure bridge, onboarding dismissal, sample import, and hard-rule-validated schedule generation.
 
-Before every commit, all of these must pass:
+Before opening a pull request, all of these must pass:
 
 ```bash
 npm run lint
 npm run format:check
 npm run typecheck
 npm test
+npm run build:nopack
 ```
 
 ## Continuous integration
@@ -67,7 +69,7 @@ GitHub Actions runs on every pull request and every push to `main`:
 
 ## Releases
 
-Pushing a tag `v*` (for example `v1.0.0`) starts the **Release** workflow: it takes the matching section of [`CHANGELOG.md`](https://github.com/Decuayer/se302-term-project/blob/main/CHANGELOG.md) as the release notes, builds the Windows package and publishes the installer and the portable `.exe` on the [Releases page](https://github.com/Decuayer/se302-term-project/releases). Before a release the app is checked on a clean Windows machine with the [release test plan](https://github.com/Decuayer/se302-term-project/blob/main/docs/release-test-plan.md).
+Pushing a [Semantic Versioning 2.0.0](https://semver.org/) tag `vMAJOR.MINOR.PATCH` (for example `v1.0.0` for initial stable, `v1.1.0` for backward-compatible new features, `v1.0.1` for bug-fix patches, or a hyphenated pre-release like `v1.1.0-rc.1`) starts the **Release** workflow: it extracts the matching section of [`CHANGELOG.md`](https://github.com/Decuayer/se302-term-project/blob/main/CHANGELOG.md) as the release notes, builds and smoke-tests the Windows package, and publishes the installer and portable `.exe` on the [Releases page](https://github.com/Decuayer/se302-term-project/releases). Before a major release the app is also checked on a clean Windows machine with the [release test plan](https://github.com/Decuayer/se302-term-project/blob/main/docs/release-test-plan.md).
 
 ## Contribution workflow
 
@@ -84,5 +86,6 @@ The full rules are in the [README](https://github.com/Decuayer/se302-term-projec
 - [Software Requirements Specification](https://github.com/Decuayer/se302-term-project/blob/main/docs/Software_Requirements_Specification.pdf)
 - [Design document](https://github.com/Decuayer/se302-term-project/blob/main/docs/SE302_DesignDocument_1_11.pdf)
 - [Team decisions D-01 to D-10](https://github.com/Decuayer/se302-term-project/blob/main/docs/md/decisions.md)
+- [UI Design Guidelines](https://github.com/Decuayer/se302-term-project/blob/main/docs/md/ui-guidelines.md)
 - [Engine benchmark](https://github.com/Decuayer/se302-term-project/blob/main/docs/benchmark.md)
 - [Release test plan](https://github.com/Decuayer/se302-term-project/blob/main/docs/release-test-plan.md)

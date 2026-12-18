@@ -42,7 +42,7 @@ sequenceDiagram
     R->>U: Dashboard and the four views
 ```
 
-- **Renderer.** A Next.js app (static export through Nextron) in a sandboxed window with context isolation. It reaches the main process only through `window.api`.
+- **Renderer.** A Next.js app (static export through Nextron) in a sandboxed window (`1024 × 700` minimum size) with context isolation and a unified WCAG AA design system ([`docs/md/ui-guidelines.md`](https://github.com/Decuayer/se302-term-project/blob/main/docs/md/ui-guidelines.md)). It reaches the main process only through `window.api`.
 - **Preload.** Exposes a small, typed API with `contextBridge`. Every call returns an `IpcResult<T>` (success with data, or an error code with a message).
 - **Main process.** Checks the sender and every argument of each IPC call, keeps the imported data in memory (`DataStore`), stores Settings in `settings.json`, and owns the native menu.
 - **Worker thread.** `SchedulerWorkerManager` runs one scheduling job at a time in a `worker_threads` worker, forwards throttled progress, supports **Cancel**, and stops a run after the time limit (60 s by default). The window stays responsive throughout (NFR-02).
@@ -113,12 +113,15 @@ src/
 ├── shared/ipcTypes.ts    # typed IPC contract and DTOs
 └── renderer/             # Next.js interface
     ├── pages/            # home, import, dashboard, students, courses, classrooms, daily, settings, help
-    ├── components/       # DataTable, SlotCard, StudentCalendarCard, EntityDetailDrawer, …
-    ├── lib/              # view models of the result views
+    ├── components/       # ui/ design-system primitives, Onboarding/ProductTour, DataTable, SlotCard, EntityDetailDrawer, …
+    ├── content/          # centralized TR/EN messages.ts and 10-section offline userGuide.ts
+    ├── public/guide/     # 16 localized WebP screenshots for the offline Help guide
+    ├── lib/              # view models (course, classroom, daily, student) and structured error localizer
     └── store/            # Zustand store
 tests/
-├── unit/                 # Vitest
-└── e2e/                  # Playwright for Electron
+├── unit/                 # Vitest (core, IPC, renderer i18n parity & AST guardrails)
+├── e2e/                  # Playwright for Electron (SRS Sec. 7 + onboarding tour)
+└── packaging/            # Smoke test of the installed Windows package
 ```
 
 ## Technology

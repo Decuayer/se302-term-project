@@ -10,7 +10,13 @@ This guide walks through Exam Scheduler from the first import to the exported ti
 
 ![Home](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/01-home.png)
 
-The start screen lists the four files the app needs. **Get Started** opens Import Data; **View Dashboard** shows the current state. The sidebar on the left leads to every page, and **TR / EN** at its bottom switches the language at any time. The **‹** button at the top folds the sidebar to icons only, which gives wide tables more room.
+The start screen lists the four files the app needs. **Get Started** opens the step-by-step **Initial Setup** wizard right on Home (while **Import Data** in the sidebar opens all four file cards at once); **View Dashboard** shows the current state. The sidebar on the left leads to every page, and **TR / EN** at its bottom switches the language at any time. The **‹** button at the top folds the sidebar to icons only, which gives wide tables more room on smaller screens (`1024 × 700` minimum).
+
+### First-run product tour
+
+![First-run guided product tour](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/15-onboarding-tour.png)
+
+The first time you open Exam Scheduler, a welcome dialog offers a 7-step guided tour highlighting the sidebar, Import Data cards, schedule generator, result views, Settings, and Help. During the tour, the app temporarily loads clearly labelled **`DEMO DATA`** so every result view shows a realistic timetable without modifying your own files. Finishing or skipping (`Esc`) immediately returns to Real Mode and remembers that you have seen the tour; you can replay it anytime from **Help > Show Product Tour** or **Show the tour again** on the Help page.
 
 ## 2. Import Data
 
@@ -123,13 +129,13 @@ Available scopes: the full schedule, all or one course, all or one classroom (as
 
 ![Help](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/13-help.png)
 
-The built-in user guide works offline and has the same English / Turkish switch as the app. Its table of contents has ten illustrated sections: Getting Started, Preparing Input Files, Generating a Schedule, Reading Result Views, Settings, Exporting Schedules, Rules and Terms (a glossary), Troubleshooting, FAQ, and About & Keyboard Shortcuts.
+The built-in user guide works offline and has the same English / Turkish switch as the app. Its sticky table of contents links to ten illustrated sections with localized screenshots: Getting Started, Preparing Input Files, Generating a Schedule, Reading Result Views, Settings, Exporting Schedules, Rules and Terms (a plain-language glossary with muted specification references), Troubleshooting, FAQ, and About & Keyboard Shortcuts. Use **Show the tour again** in the top-right header to replay the 7-step onboarding tour at any time.
 
 ## 14. When no valid schedule exists
 
 ![Conflict report](https://raw.githubusercontent.com/Decuayer/se302-term-project/main/wiki/images/14-conflict-report.png)
 
-If no valid timetable exists even after the period has grown to its limit (10 days × 6 slots by default), the app does **not** show a partial or invalid schedule. The Dashboard shows **Scheduling conflicts** instead: the blocked courses, the rule that blocked each one and why, and every period adjustment that was tried. In the example above, every classroom was given only 3 seats, so no combination of rooms could seat a 40-student course (rule SR-03).
+If no valid timetable exists even after the period has grown to its limit (10 days × 6 slots by default), the app does **not** show a partial or invalid schedule. The Dashboard shows **Scheduling conflicts** instead: the blocked courses, the rule behind each one in plain language (such as **Classroom capacity**), and every period adjustment that was tried. In the example above, the imported classrooms had only 3 seats each, so no combination of rooms could seat a 40-student course. Raw backend diagnostics are tucked inside a collapsible **Technical details** section inside error alerts when needed.
 
 Fix the data (for example a capacity in the [editor](#3-edit-imported-data)) or change the period, then generate again.
 
@@ -137,11 +143,11 @@ Fix the data (for example a capacity in the [editor](#3-edit-imported-data)) or 
 
 ## Keyboard shortcuts
 
-| Shortcut | Action                 |
-| -------- | ---------------------- |
-| `Ctrl+O` | Import Data            |
-| `Ctrl+,` | Settings               |
-| `F1`     | User Guide             |
-| `Esc`    | Close a drawer or menu |
+| Shortcut | Action                                                       |
+| -------- | ------------------------------------------------------------ |
+| `Ctrl+O` | Import Data                                                  |
+| `Ctrl+,` | Settings                                                     |
+| `F1`     | User Guide                                                   |
+| `Esc`    | Close a dialog, drawer, or menu, or skip the onboarding tour |
 
-The menu bar also has **Help > About Exam Scheduler**.
+The menu bar also has **Help > Show Product Tour** and **Help > About Exam Scheduler**.

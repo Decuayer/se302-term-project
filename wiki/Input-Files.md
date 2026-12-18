@@ -5,7 +5,7 @@ Exam Scheduler reads four plain-text files, one per card on **Import Data**. The
 ## General rules
 
 - File type **`.csv`** or **`.txt`**, saved as **UTF-8** text.
-- The **first line is a heading** and is skipped (for example `ALL OF THE STUDENTS IN THE SYSTEM`).
+- The **first line is a heading** and is skipped (for example `ALL OF THE STUDENTS IN THE SYSTEM`). For **Classrooms**, the heading must contain a space or not match `id;positiveInteger` (otherwise line 1 is read as a classroom row). If a single token without spaces on line 1 of Students or Courses looks like a heading, the app skips it and shows a warning so a real ID is never silently lost.
 - Blank lines are ignored. Spaces around values are trimmed.
 - A value that appears twice is kept once; the app shows a warning with both line numbers.
 - Choosing the wrong file for a card (for example the courses file on the Students card) is detected and rejected.
@@ -69,19 +69,19 @@ After every import or change, the four files are checked against each other:
 
 ## Common messages
 
-| Message                                                             | Meaning and fix                                                               |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| _The file is empty._                                                | The file has no content.                                                      |
-| _The file is not UTF-8 text. Save it as UTF-8 and try again._       | In Excel, use **Save As > CSV UTF-8**; in Notepad, choose **UTF-8** encoding. |
-| _Unsupported file type ".xlsx". Choose the … file as .csv or .txt._ | Export the sheet to CSV first.                                                |
-| _This looks like the courses file, not the students file._          | The file was dropped on the wrong card.                                       |
-| _Expected a single student ID, found "…"._                          | A line holds more than one value.                                             |
-| _Expected "classroomId;capacity", found "…"._                       | Use a semicolon, not a comma, between room and capacity.                      |
-| _Capacity of Classroom_03 must be a positive integer, found "…"._   | Write the capacity as a whole number such as `40`.                            |
-| _Student list of CourseCode_05 is not closed with "]"._             | The closing bracket is missing.                                               |
-| _Duplicate course "CourseCode_07" (first seen on line 3); ignored._ | Warning only; the second copy is skipped.                                     |
+| Message                                                                  | Meaning and fix                                                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| _The file is empty._                                                     | The file has no content.                                                      |
+| _The file is not UTF-8 text. Save it as UTF-8 and try again._            | In Excel, use **Save As > CSV UTF-8**; in Notepad, choose **UTF-8** encoding. |
+| _Unsupported file type ".xlsx". Choose the … file as .csv or .txt._      | Export the sheet to CSV first.                                                |
+| _This looks like the courses file, not the students file._               | The file was dropped on the wrong card.                                       |
+| _Expected a single identifier without spaces or punctuation, found "…"._ | A line holds spaces, punctuation, or more than one value.                     |
+| _Expected "classroomId;capacity", found "…"._                            | Use a semicolon, not a comma, between room and capacity.                      |
+| _Capacity of Classroom_03 must be a positive integer, found "…"._        | Write the capacity as a whole number such as `40`.                            |
+| _Student list of CourseCode_05 is not closed with "]"._                  | The closing bracket is missing.                                               |
+| _Duplicate course "CourseCode_07" (first seen on line 3); ignored._      | Warning only; the second copy is skipped.                                     |
 
-All messages are also shown in Turkish when the interface is set to **TR**.
+All 25 parser and cross-file validation messages are fully localized in both **TR** and **EN** with the exact file name, line number, and value. When viewing in Turkish, the original English diagnostic remains available inside the collapsible **Teknik ayrıntılar** (_Technical details_) disclosure.
 
 ## Editing without re-importing
 

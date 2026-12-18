@@ -24,9 +24,9 @@ links to main, because the Wiki is a separate repository; the screenshots live i
 </p>
 
 <p align="center">
-  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.0.0/Exam-Scheduler-Setup-1.0.0.exe"><b>⬇ Download the installer (v1.0.0)</b></a>
+  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.1.0/Exam-Scheduler-Setup-1.1.0.exe"><b>⬇ Download the installer (v1.1.0)</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.0.0/Exam-Scheduler-1.0.0-portable.exe">Portable .exe</a>
+  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.1.0/Exam-Scheduler-1.1.0-portable.exe">Portable .exe</a>
   &nbsp;·&nbsp;
   <a href="Installation">Installation guide</a>
   &nbsp;·&nbsp;
@@ -43,17 +43,18 @@ The result can be read per **student**, **course**, **classroom** and **day**, a
 
 ## Highlights
 
-| Feature                     | What it means                                                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 📥 **Import and validate**  | Drag and drop the four CSV files. Every file and the links between them are checked, with errors in plain English or Turkish.     |
-| ✏️ **Edit in the app**      | Add, rename or remove students, courses and classrooms, change capacities and enrollments, and save the edited files back to CSV. |
-| ⚙️ **Scheduling engine**    | Conflict graph and backtracking search in a background worker; live progress, a Cancel button and a 60 s limit.                   |
-| ✅ **Hard rules, always**   | SR-01 to SR-05 are verified on every result. An invalid timetable is never shown (SR-08).                                         |
-| 📏 **Automatic relaxation** | Too few slots? The engine adds slots per day (up to 6), then days (up to 10), and lists every step on the Dashboard.              |
-| ⚖️ **Fair timetables**      | Smallest fitting room first, exams spread over the days and the rooms; five priorities and four presets in Settings.              |
-| 🔎 **Four result views**    | Students, Courses, Classrooms and the Daily Slot Matrix, with search, sorting, a detail drawer and print views.                   |
-| 📤 **Exports**              | Full schedule package, single course, classroom attendance sheets, student timetables and the daily matrix as .xlsx, .csv, .pdf.  |
-| 🌐 **Offline, bilingual**   | No internet, account, server or database. English and Turkish interface, built-in user guide (F1).                                |
+| Feature                     | What it means                                                                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📥 **Import and validate**  | Drag and drop the four CSV files. Every file and the links between them are checked, with errors in plain English or Turkish.                                  |
+| ✏️ **Edit in the app**      | Add, rename or remove students, courses and classrooms, change capacities and enrollments, and save the edited files back to CSV.                              |
+| ⚙️ **Scheduling engine**    | Conflict graph and backtracking search in a background worker; live progress, a Cancel button and a 60 s limit.                                                |
+| ✅ **Hard rules, always**   | SR-01 to SR-05 are verified on every result. An invalid timetable is never shown (SR-08).                                                                      |
+| 📏 **Automatic relaxation** | Too few slots? The engine adds slots per day (up to 6), then days (up to 10), and lists every step on the Dashboard.                                           |
+| ⚖️ **Fair timetables**      | Smallest fitting room first, exams spread over the days and the rooms; five priorities and four presets in Settings.                                           |
+| 🔎 **Four result views**    | Students, Courses, Classrooms and the Daily Slot Matrix, with search, sorting, a detail drawer and print views.                                                |
+| 📤 **Exports**              | Full schedule package, single course, classroom attendance sheets, student timetables and the daily matrix as .xlsx, .csv, .pdf.                               |
+| 🧭 **Guided onboarding**    | Skippable first-run 7-step product tour using safe `DEMO DATA` previews; replayable anytime from Help or `Help > Show Product Tour`.                           |
+| 🌐 **Offline, bilingual**   | No internet, account, server or database. Complete English and Turkish localization, structured error diagnostics, and an illustrated offline user guide (F1). |
 
 ## At a glance
 
@@ -67,7 +68,7 @@ Every screen is explained step by step in the **[User Guide](User-Guide)**.
 
 ## Get started in five steps
 
-1. **[Install](Installation)** `Exam-Scheduler-Setup-1.0.0.exe` and open **Exam Scheduler**.
+1. **[Install](Installation)** `Exam-Scheduler-Setup-1.1.0.exe` and open **Exam Scheduler** (optionally follow the 7-step first-run tour).
 2. Pick **TR** or **EN** at the bottom of the sidebar.
 3. Open **Import Data** (`Ctrl+O`) and add the four files. The [sample files](https://github.com/Decuayer/se302-term-project/tree/main/data) work out of the box.
 4. Choose the exam days and slots per day (default 5 × 4) and click **Generate Schedule**.
