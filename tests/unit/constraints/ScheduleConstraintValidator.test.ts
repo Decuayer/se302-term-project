@@ -1124,12 +1124,130 @@ describe('buildConflictReport [D3-6]', () => {
 
     const studentReport = buildConflictReport([blockedStudent], partial, [])
     expect(studentReport.affectedStudentIds).toEqual(['s2'])
-    expect(studentReport.reasons[0].rule).toBe('SR-01/SR-02')
+    expect(studentReport.reasons[0].rule).toBe('SR-02/SR-04')
     expect(studentReport.reasons[0].detail).toContain('PLACED')
 
     const roomReport = buildConflictReport([blockedRoom], partial, [])
     expect(roomReport.affectedStudentIds).toEqual(['s5', 's6'])
     expect(roomReport.reasons[0].rule).toBe('SR-03/SR-05')
+  })
+
+  describe('diagnosis of a blocked course', () => {
+    const noRelaxation: SchedulerConfig = { ...DEFAULT_SCHEDULER_CONFIG, allowRelaxation: false }
+
+    /** Runs the real engine on a fixed period with equal rooms of 10 seats. */
+    function generate(enrolment: Record<string, string[]>, roomCount: number, period: Schedule) {
+      return new ExamSchedulerEngine({
+        students: [],
+        courses: Object.entries(enrolment).map(([id, ids]) => new Course(id, id, ids)),
+        classrooms: Array.from({ length: roomCount }, (_, i) => new Classroom(`R${i + 1}`, 10)),
+        daysCount: period.daysCount,
+        slotsPerDay: period.slotsPerDay,
+        config: noRelaxation,
+      }).generateSchedule()
+    }
+
+    it('blames the rooms, not only the students, when one more room would solve it', () => {
+      // a ring: every course shares a student with the next one, but A-C and B-D share none
+      const ring = { A: ['ab', 'da'], B: ['ab', 'bc'], C: ['bc', 'cd'], D: ['cd', 'da'] }
+      const period = new Schedule(3, 1)
+
+      expect(generate(ring, 2, period).success).toBe(true)
+      const result = generate(ring, 1, period)
+      expect(result.success).toBe(false)
+      expect(result.schedule).toBeNull()
+      expect(result.conflictReport!.blockedCourseIds).toHaveLength(1)
+      const [students, rooms, ...rest] = result.conflictReport!.reasons
+      expect(rest).toEqual([])
+      expect(students.rule).toBe('SR-04')
+      expect(students.detail).toContain('2 of 3 slots')
+      expect(rooms.rule).toBe('SR-03/SR-05')
+      expect(rooms.detail).toContain('1 of 3 slots')
+    })
+
+    it('blames only the rooms when no student has another exam', () => {
+      const separate = { A: ['a'], B: ['b'], C: ['c'], D: ['d'] }
+      const { conflictReport } = generate(separate, 1, new Schedule(1, 3))
+
+      expect(conflictReport!.reasons.map(({ rule }) => rule)).toEqual(['SR-03/SR-05'])
+      expect(conflictReport!.reasons[0].detail).toContain('3 of 3 slots')
+    })
+
+    it.each([
+      // two exams at slots 0 and 5 fill the day; slots 2 and 3 break no other rule
+      { rule: 'SR-01/SR-02/SR-04', placed: [0, 5], slots: 6 },
+      { rule: 'SR-02/SR-04', placed: [0], slots: 2 },
+      { rule: 'SR-04', placed: [0], slots: 1 },
+    ])('names exactly the student rules that apply: $rule', ({ rule, placed, slots }) => {
+      const exams = placed.map((slotIndex, i) => exam(`P${i}`, slot(0, slotIndex), ['s1']))
+      const partial = new Schedule(1, slots, exams)
+      const report = buildConflictReport([new Course('X', 'X', ['s1'])], partial, [])
+
+      expect(report.reasons).toHaveLength(1)
+      expect(report.reasons[0].rule).toBe(rule)
+      expect(report.reasons[0].detail).toContain(`${slots} of ${slots} slots`)
+    })
+
+    it('lists only the students whose exams rule out a slot', () => {
+      const partial = new Schedule(1, 1, [
+        exam('P', slot(0, 0), ['s1', 'other']),
+        exam('Q', slot(0, 0), ['unrelated']),
+      ])
+      const report = buildConflictReport([new Course('X', 'X', ['s1', 's2'])], partial, [])
+
+      expect(report.affectedStudentIds).toEqual(['s1'])
+      expect(report.reasons[0].detail).toContain('1 student(s) (s1) with exams in P.')
+    })
+
+    it('lists every enrolled student when the rooms are part of the cause', () => {
+      // day 1 is ruled out by s1, day 2 is free for everyone
+      const partial = new Schedule(2, 1, [exam('P', slot(0, 0), ['s1'])])
+      const report = buildConflictReport([new Course('X', 'X', ['s1', 's2'])], partial, [])
+
+      expect(report.affectedStudentIds).toEqual(['s1', 's2'])
+      expect(report.reasons.map(({ rule }) => rule)).toEqual(['SR-04', 'SR-03/SR-05'])
+    })
+
+    it('leaves out students who take only one course of a conflicting group', () => {
+      const group = ['A', 'B', 'C'].map((id) => new Course(id, id, ['shared', `only-${id}`]))
+      const report = buildConflictReport(group, new Schedule(1, 4), [])
+
+      expect(report.blockedCourseIds).toEqual(['A', 'B', 'C'])
+      expect(report.affectedStudentIds).toEqual(['shared'])
+    })
+
+    it('counts a student listed twice in a course once', () => {
+      const group = [new Course('A', 'A', ['s1', 's2', 's2']), new Course('B', 'B', ['s1'])]
+      const report = buildConflictReport(group, new Schedule(1, 1), [])
+
+      expect(report.affectedStudentIds).toEqual(['s1'])
+    })
+
+    it('gives every blocked course a reason', () => {
+      const partial = new Schedule(1, 2, [exam('P', slot(0, 0), ['s1'])])
+      const blocked = [new Course('X', 'X', ['s1']), new Course('Y', 'Y', ['s2'])]
+      const { blockedCourseIds, reasons } = buildConflictReport(blocked, partial, [])
+
+      expect(blockedCourseIds).toEqual(['X', 'Y'])
+      expect(reasons.map(({ courseId }) => courseId)).toEqual(['X', 'Y'])
+    })
+
+    it('writes the period in the singular and the plural', () => {
+      const detail = (period: Schedule) =>
+        buildConflictReport([new Course('X', 'X', ['s1'])], period, []).reasons[0].detail
+
+      expect(detail(new Schedule(1, 1))).toContain('in 1 day × 1 slot.')
+      expect(detail(new Schedule(2, 3))).toContain('in 2 days × 3 slots.')
+    })
+
+    it('does not change the course or the partial schedule', () => {
+      const course = new Course('X', 'X', ['s2', 's1'])
+      const partial = new Schedule(2, 2, [exam('P', slot(0, 0), ['s1'])])
+      const before = structuredClone({ course, partial })
+      buildConflictReport([course], partial, [])
+
+      expect(structuredClone({ course, partial })).toEqual(before)
+    })
   })
 
   it('converts a ConflictReport to a defensive plain DTO copy', () => {

@@ -11,12 +11,18 @@
  */
 import type { ConflictReportDto } from '../../shared/ipcTypes'
 import type { Course } from '../models/Course'
-import type { Schedule } from '../models/Schedule'
-import type { ConstraintViolation } from './ScheduleConstraintValidator'
+import { Schedule } from '../models/Schedule'
+import { Student } from '../models/Student'
+import { TimeSlot } from '../models/TimeSlot'
+import {
+  ScheduleConstraintValidator,
+  type ConstraintViolation,
+  type HardRule,
+} from './ScheduleConstraintValidator'
 
 export interface ConflictReason {
   courseId: string
-  /** The hard rule that blocked the course, e.g. "SR-01". */
+  /** The hard rule that blocked the course, e.g. "SR-01"; several are joined: "SR-02/SR-04". */
   rule: string
   detail: string
 }
@@ -36,13 +42,86 @@ function summarizeList(items: readonly string[], limit = 3): string {
   return `${items.slice(0, limit).join(', ')} (+${items.length - limit} more)`
 }
 
+/** "1 day × 3 slots" */
+function describePeriod({ daysCount, slotsPerDay }: Schedule): string {
+  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+  return `${count(daysCount, 'day')} × ${count(slotsPerDay, 'slot')}`
+}
+
+/**
+ * Finds out why a course with students `enrolled` fits nowhere in `partial`, by trying every slot
+ * of the period with the student rules. A slot that breaks no student rule can only have been ruled
+ * out by the classrooms, because the engine found no placement there. So a lack of rooms is never
+ * blamed on students who merely have other exams.
+ */
+function diagnosePlacement(enrolled: readonly string[], partial: Schedule) {
+  const validator = new ScheduleConstraintValidator()
+  const isEnrolled = new Set(enrolled)
+  const shared = partial.assignments.filter((exam) =>
+    exam.studentIds.some((studentId) => isEnrolled.has(studentId)),
+  )
+  const rules = new Set<HardRule>()
+  const students = new Set<string>()
+  const courses = new Set<string>()
+  let studentSlots = 0
+  let roomSlots = 0
+
+  for (let day = 0; day < partial.daysCount; day++) {
+    const sharedThatDay = shared.filter((exam) => exam.timeSlot.dayIndex === day)
+    const sameDay = new Schedule(partial.daysCount, partial.slotsPerDay, sharedThatDay)
+    for (let slotIndex = 0; slotIndex < partial.slotsPerDay; slotIndex++) {
+      const slot = new TimeSlot(day, slotIndex, '')
+      let studentsFree = true
+      for (const studentId of enrolled) {
+        const student = new Student(studentId)
+        const dayIsFull = !validator.checkMaxExamsPerDay(student, day, sameDay)
+        const tooClose = !validator.checkNoConsecutiveSlots(student, slot, sameDay)
+        if (!dayIsFull && !tooClose) continue
+
+        studentsFree = false
+        students.add(studentId)
+        const exams = sharedThatDay.filter((exam) => exam.studentIds.includes(studentId))
+        for (const exam of exams) courses.add(exam.courseId)
+        if (dayIsFull) rules.add('SR-01')
+        if (tooClose) {
+          const inSameSlot = exams.some((exam) => exam.timeSlot.slotIndex === slotIndex)
+          rules.add(inSameSlot ? 'SR-04' : 'SR-02')
+        }
+      }
+      if (studentsFree) roomSlots++
+      else studentSlots++
+    }
+  }
+  return {
+    rules: uniqueSorted(rules),
+    students: uniqueSorted(students),
+    courses: uniqueSorted(courses),
+    studentSlots,
+    roomSlots,
+  }
+}
+
+/** Students enrolled in at least two of `courses`: the ones who make them conflict. */
+function studentsInSeveral(courses: Iterable<Course>): string[] {
+  const seen = new Set<string>()
+  const several = new Set<string>()
+  for (const course of courses) {
+    for (const studentId of new Set(course.enrolledStudentIds)) {
+      if (seen.has(studentId)) several.add(studentId)
+      seen.add(studentId)
+    }
+  }
+  return [...several]
+}
+
 /**
  * Builds a structured explanation from the courses the engine could not place, the best
  * partial schedule reached, and any hard-constraint violations observed during validation.
  *
  * Acceptance (D3-6 / SR-08):
  *   - Lists all blocked course IDs (deduplicated, preserving blockedCourses priority order).
- *   - Collects all involved/affected student IDs (from violations or conflicting enrollments).
+ *   - Collects the affected student IDs: those in a violation or whose exams rule out a slot, and
+ *     everyone enrolled when the classrooms are the cause.
  *   - Produces at least one readable ConflictReason per blocked course naming the hard rule
  *     (SR-01..SR-05) and explaining why placement failed in the attempted exam period.
  */
@@ -79,21 +158,7 @@ export function buildConflictReport(
     else violationsByCourse.set(violation.courseId, [violation])
   }
 
-  // Index students already seated in the partial schedule so we can pinpoint which
-  // students and placed courses directly block each unplaced course.
-  const placedCoursesByStudent = new Map<string, Set<string>>()
-  for (const assignment of partialSchedule.assignments) {
-    for (const studentId of assignment.studentIds) {
-      let courses = placedCoursesByStudent.get(studentId)
-      if (!courses) {
-        courses = new Set<string>()
-        placedCoursesByStudent.set(studentId, courses)
-      }
-      courses.add(assignment.courseId)
-    }
-  }
-
-  const periodLabel = `${partialSchedule.daysCount} days × ${partialSchedule.slotsPerDay} slots`
+  const periodLabel = describePeriod(partialSchedule)
   const reasons: ConflictReason[] = []
 
   for (const courseId of blockedCourseIds) {
@@ -145,15 +210,17 @@ export function buildConflictReport(
     const enrolled = course ? uniqueSorted(course.enrolledStudentIds) : []
 
     if (partialSchedule.assignments.length === 0) {
-      for (const studentId of enrolled) affectedStudents.add(studentId)
-
       if (blockedCourses.length > 1) {
+        for (const studentId of studentsInSeveral(blockedById.values())) {
+          affectedStudents.add(studentId)
+        }
         reasons.push({
           courseId,
           rule: 'SR-02',
           detail: `Part of a group of ${blockedCourses.length} mutually conflicting courses that cannot fit in ${periodLabel} under no-consecutive-slot (SR-02) and max-two-per-day (SR-01) rules.`,
         })
       } else {
+        for (const studentId of enrolled) affectedStudents.add(studentId)
         reasons.push({
           courseId,
           rule: 'SR-03',
@@ -163,34 +230,24 @@ export function buildConflictReport(
       continue
     }
 
-    // Partial schedule exists: diagnose whether student overlap (SR-01/SR-02/SR-04)
-    // or room capacity/availability (SR-03/SR-05) prevented placement.
-    const conflictingStudents: string[] = []
-    const conflictingPlacedCourses = new Set<string>()
-    for (const studentId of enrolled) {
-      const placed = placedCoursesByStudent.get(studentId)
-      if (placed && placed.size > 0) {
-        conflictingStudents.push(studentId)
-        affectedStudents.add(studentId)
-        for (const placedCourseId of placed) {
-          if (placedCourseId !== courseId) conflictingPlacedCourses.add(placedCourseId)
-        }
-      }
-    }
-
-    if (conflictingStudents.length > 0) {
-      const conflictList = uniqueSorted(conflictingPlacedCourses)
+    // Partial schedule exists: name the student rules and the lack of rooms separately, since
+    // each can rule out different slots.
+    const cause = diagnosePlacement(enrolled, partialSchedule)
+    const slotCount = cause.studentSlots + cause.roomSlots
+    if (cause.studentSlots > 0) {
+      for (const studentId of cause.students) affectedStudents.add(studentId)
       reasons.push({
         courseId,
-        rule: 'SR-01/SR-02',
-        detail: `No valid slot remained in ${periodLabel}: ${conflictingStudents.length} student(s) (${summarizeList(conflictingStudents)}) share exams with ${conflictList.length} placed course(s) (${summarizeList(conflictList)}).`,
+        rule: cause.rules.join('/'),
+        detail: `${cause.studentSlots} of ${slotCount} slots (${periodLabel}) are ruled out by ${cause.students.length} student(s) (${summarizeList(cause.students)}) with exams in ${summarizeList(cause.courses)}.`,
       })
-    } else {
+    }
+    if (cause.roomSlots > 0) {
       for (const studentId of enrolled) affectedStudents.add(studentId)
       reasons.push({
         courseId,
         rule: 'SR-03/SR-05',
-        detail: `No free classroom with sufficient capacity for ${enrolled.length} student(s) remained in ${periodLabel}.`,
+        detail: `In ${cause.roomSlots} of ${slotCount} slots (${periodLabel}) every student is free, but no free classroom can seat the ${enrolled.length} student(s).`,
       })
     }
   }

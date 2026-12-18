@@ -8,10 +8,10 @@ All notable changes to Exam Scheduler, grouped by feature. Numbers refer to pull
 
 ### Download
 
-| File                                 | Use                                                 |
-| ------------------------------------ | --------------------------------------------------- |
-| `Exam-Scheduler-Setup-1.0.0.exe`     | One-click installer, no administrator rights needed |
-| `Exam-Scheduler-1.0.0-portable.exe`  | Runs without installing                             |
+| File                                | Use                                                 |
+| ----------------------------------- | --------------------------------------------------- |
+| `Exam-Scheduler-Setup-1.0.0.exe`    | One-click installer, no administrator rights needed |
+| `Exam-Scheduler-1.0.0-portable.exe` | Runs without installing                             |
 
 For 64-bit Windows 10 and 11. No other software (no Node.js, no database) is needed. The files are not code-signed: if Windows shows "Windows protected your PC", choose **More info** > **Run anyway**.
 
@@ -19,7 +19,7 @@ For 64-bit Windows 10 and 11. No other software (no Node.js, no database) is nee
 
 - **Conflict report on unsolvable schedules (D3-6, SR-08):** When no valid timetable exists even after period relaxation, the app now builds a structured conflict report naming the blocked courses, affected students, and the exact mandatory rules (`SR-01`–`SR-05`) that prevented placement — and never displays an invalid schedule (#83).
 - **Full & scoped exports to CSV, Excel and PDF (D2-5, D2-6):** Export the complete schedule or any focused view (Courses, Classrooms, Students, Daily Slots, single entity, or classroom proctor attendance rosters with seat numbers and optional signature columns) to UTF-8 CSV (configurable `,` / `;` delimiter and BOM), styled multi-sheet Excel workbooks (`.xlsx`), and print-ready PDF reports with a daily slot matrix (#82, #85, #86).
-- **Configurable Algorithm & System Settings:** Dedicated Settings page with quick presets (*Balanced*, *Minimize Classrooms*, *Day Balance First*, *Chronological Packing*), lexicographic priority ordering, room strategy, course ordering, slot preference, multi-room toggle, period & relaxation bounds, optional calendar start date (with weekend skipping), institution/term branding, timeout control, and persistent storage with one-click reset to T-0 / D-10 defaults (#82).
+- **Configurable Algorithm & System Settings:** Dedicated Settings page with quick presets (_Balanced_, _Minimize Classrooms_, _Day Balance First_, _Chronological Packing_), lexicographic priority ordering, room strategy, course ordering, slot preference, multi-room toggle, period & relaxation bounds, optional calendar start date (with weekend skipping), institution/term branding, timeout control, and persistent storage with one-click reset to T-0 / D-10 defaults (#82).
 - **Post-Import Data Editor:** Inspect and edit students, courses, classrooms and enrollments directly inside the app with referential integrity checks, plus one-click export of edited datasets back to standard CSV files (#82).
 - **Interactive Entity Detail Drawers & Real Classroom Capacities (D5-3, #17):** Classroom cards and tables now display real capacities and occupancy percentages (`students / capacity`), including rooms with zero exams. Selecting a course, classroom, or student opens a detailed side drawer (#82).
 - **Balanced Room & Day Distribution (D4-4, D-10):** Updated soft-goal ranking balances exam load evenly across both days (`SR-06`) and equally fitting classrooms (`SR-07`), while keeping smallest-fitting-room selection (`D-04`) first (#79).
