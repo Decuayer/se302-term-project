@@ -4,19 +4,38 @@ Automated University Examination Scheduling System — **SE302 Software Engineer
 
 A Windows desktop application for Student Affairs. It imports students, courses, classrooms and attendance lists from files, generates an exam timetable that satisfies the mandatory rules, and presents it per student, per course, per classroom and per day/slot.
 
-> **Status (17.12.2026):** core scheduling, IPC, UI, settings, post-import data editor, interactive entity detail drawer, conflict reporting (`D3-6`), offline user guide (`#21`), localized errors (`#22`), and wiki (`D6-5`) are merged on `main`. **In progress:** CSV/Excel export (`D2-5`) and PDF export (`D2-6`) by Mehmet Çağan Karataş (the IPC contract and UI export triggers are wired and ready for the `ExportService` / `exportHandlers` implementation). **Remaining for v1.0.0 release:** the manual clean-Windows VM verification pass (`docs/release-test-plan.md`, `D1-6`, closing `#26` and `#27`) and tagging `v1.0.0`.
+> **Status (19.12.2026):** All core scheduling, IPC, CSV/Excel/PDF exports (`D2-5`, `D2-6`), conflict reporting (`D3-6`), Settings, post-import data editor, interactive entity detail drawer, unified UI design system (`docs/md/ui-guidelines.md`), offline illustrated User Guide (`#21`), complete TR/EN localization & error-code diagnostics (`#22`), first-run onboarding tour, and automated unit/E2E/packaging tests are merged on `main` and packaged as **`v0.2.0-rc.3`**. **Remaining for final Milestone 3 sign-off:** manual clean-Windows VM verification pass (`docs/release-test-plan.md`, `D1-6`, `#26`/`#27`).
 
 ### Task status
 
-| State                | Tasks                                                                                                                                                                                                           |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Done                 | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4 · D3-1, D3-2, D3-3, D3-4, D3-5, D3-6 · D4-1, D4-2, D4-3, D4-4, D4-5, D4-6 · D5-1, D5-2, D5-3, D5-4, D5-5, D5-6 · D6-1, D6-2, D6-3, D6-4, D6-5, D6-6 · T-0 |
-| In progress          | D2-5 (CSV & Excel export, Mehmet Çağan Karataş) · D2-6 (PDF export, Mehmet Çağan Karataş)                                                                                                                       |
-| Remaining for v1.0.0 | D1-6 (release pipeline & automated Windows installer smoke test are green; final manual clean-VM pass for #26/#27 and `v1.0.0` tag pending)                                                                     |
+| State            | Tasks                                                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done             | D1-1, D1-2, D1-3, D1-4, D1-5 · D2-1, D2-2, D2-3, D2-4, D2-5, D2-6 · D3-1, D3-2, D3-3, D3-4, D3-5, D3-6 · D4-1, D4-2, D4-3, D4-4, D4-5, D4-6 · D5-1, D5-2, D5-3, D5-4, D5-5, D5-6 · D6-1, D6-2, D6-3, D6-4, D6-5, D6-6 · T-0 · UI Overhaul |
+| Remaining for M3 | D1-6 manual clean-VM pass (`docs/release-test-plan.md`, `#26`/`#27`); automated Windows installer build & smoke test are green on every PR, push to `main`, and release candidate tag                                                     |
 
-All automated quality gates (`verify`, `verify-windows`, `e2e`, `package`) run on every PR and push to `main`. Demo Mode exists only in development builds (`NODE_ENV=development`); the fictional `/seat-map` prototype has been removed from production builds (#23).
+All automated quality gates (`verify`, `verify-windows`, `e2e`, `package`) run on every PR and push to `main`. Demo Mode exists only in development builds (`NODE_ENV=development`), except for the temporary, clearly labelled `DEMO DATA` preview during the guided onboarding tour; the fictional `/seat-map` prototype is absent from production builds (`#23`).
 
-**Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions](docs/md/decisions.md) · [release test plan](docs/release-test-plan.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
+**Documents:** [SRS](docs/Software_Requirements_Specification.pdf) · [project description](docs/md/description.md) · [team decisions](docs/md/decisions.md) · [UI guidelines](docs/md/ui-guidelines.md) · [release test plan](docs/release-test-plan.md) · [architecture diagram](docs/diagram/architecture.png) · [UML class diagram](docs/diagram/uml.png)
+
+---
+
+## Screenshots
+
+| Home & Setup                                    | Dashboard & Export                                        |
+| ----------------------------------------------- | --------------------------------------------------------- |
+| ![Home](src/renderer/public/guide/en/home.webp) | ![Dashboard](src/renderer/public/guide/en/dashboard.webp) |
+
+| Import Data & Validation                                 | Daily Slot Matrix                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| ![Import Data](src/renderer/public/guide/en/import.webp) | ![Daily Slot Matrix](src/renderer/public/guide/en/daily.webp) |
+
+| Student Schedules                                                | Classroom Schedules                                                  |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![Student Schedules](src/renderer/public/guide/en/students.webp) | ![Classroom Schedules](src/renderer/public/guide/en/classrooms.webp) |
+
+| Algorithm & Export Settings                             | Courses & Rosters                                     |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| ![Settings](src/renderer/public/guide/en/settings.webp) | ![Courses](src/renderer/public/guide/en/courses.webp) |
 
 ---
 
@@ -179,6 +198,7 @@ npm run dev          # Next.js dev server + Electron with hot reload
 | `npm run test:coverage`                          | Unit tests with the coverage of `src/core` (D3-5: at least 90% for `src/core/constraints`)      |
 | `npm run test:e2e`                               | Playwright E2E tests (run `npm run build:nopack` first; set `DEMO_BASE_URL` for the demo test)  |
 | `npm run test:packaging`                         | Smoke test of the installed app (set `PACKAGED_APP_EXE` to its executable)                      |
+| `npm run docs:screenshots`                       | Regenerate the 16 localized WebP screenshots in `src/renderer/public/guide/{en,tr}/`            |
 | `npm run dataset:generate` / `npm run benchmark` | Generate a synthetic data set / run the engine benchmark (D4-6, results in `docs/benchmark.md`) |
 
 ### Building the Windows package
