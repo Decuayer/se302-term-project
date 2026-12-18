@@ -16,6 +16,8 @@ import type {
 
 const electron = vi.hoisted(() => ({
   ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
+  dialog: { showSaveDialog: vi.fn(), showOpenDialog: vi.fn() },
+  BrowserWindow: { fromWebContents: vi.fn(() => null) },
 }))
 vi.mock('electron', () => electron)
 
@@ -556,23 +558,106 @@ describe('export handler wiring', () => {
     })
   })
 
-  it('maps D2-5 and D2-6 export stubs to NOT_IMPLEMENTED once a schedule exists', async () => {
+  it('maps the D2-6 PDF stub to NOT_IMPLEMENTED once a schedule exists', async () => {
     registerExportHandlers(
       {} as never,
       () => ({ daysCount: 1, slotsPerDay: 1, assignments: [] }) as never,
     )
-    const handler = handlerFor(IPC_CHANNELS.exportSchedule)
     const detailedHandler = handlerFor(IPC_CHANNELS.exportDetailed)
 
-    await expect(handler(makeEvent().event, 'csv')).resolves.toMatchObject({
-      ok: false,
-      error: { code: 'NOT_IMPLEMENTED' },
-    })
     await expect(
       detailedHandler(makeEvent().event, { format: 'pdf', scope: 'full' }),
     ).resolves.toMatchObject({
       ok: false,
       error: { code: 'NOT_IMPLEMENTED' },
+    })
+  })
+
+  describe('CSV and Excel [D2-5]', () => {
+    const schedule = { daysCount: 1, slotsPerDay: 1, assignments: [] } as never
+    const settings = { export: { csvDelimiter: ';' } } as never
+    function makeService(tableCount = 1) {
+      return {
+        buildScopedTables: vi.fn(() => Array.from({ length: tableCount }, () => ({}))),
+        exportDetailedCsv: vi.fn(async () => []),
+        exportDetailedExcel: vi.fn(async () => undefined),
+      }
+    }
+
+    beforeEach(() => {
+      electron.dialog.showSaveDialog.mockReset()
+      electron.dialog.showOpenDialog.mockReset()
+    })
+
+    it('saves an Excel workbook with the request and the imported data', async () => {
+      const service = makeService()
+      registerExportHandlers(service as never, () => schedule, {
+        getClassrooms: () => [{ classroomId: 'R1', capacity: 10 }],
+        getStudentIds: () => ['S1'],
+        getSettings: () => settings,
+      })
+      electron.dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: '/out/a.xlsx' })
+
+      const result = await handlerFor(IPC_CHANNELS.exportDetailed)(makeEvent().event, {
+        format: 'xlsx',
+        scope: 'course',
+        targetId: 'C1',
+        language: 'tr',
+      })
+
+      expect(result).toEqual({ ok: true, data: { saved: true, filePath: '/out/a.xlsx' } })
+      expect(electron.dialog.showSaveDialog.mock.calls[0][0]).toMatchObject({
+        defaultPath: 'exam-schedule-course-C1.xlsx',
+      })
+      expect(service.exportDetailedExcel).toHaveBeenCalledWith(schedule, '/out/a.xlsx', {
+        scope: 'course',
+        targetId: 'C1',
+        dayIndex: undefined,
+        language: 'tr',
+        classrooms: [{ classroomId: 'R1', capacity: 10 }],
+        studentIds: ['S1'],
+        settings,
+      })
+    })
+
+    it('saves a single-table CSV to one file and reports a cancelled dialog', async () => {
+      const service = makeService(1)
+      registerExportHandlers(service as never, () => schedule)
+      const handler = handlerFor(IPC_CHANNELS.exportDetailed)
+
+      electron.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' })
+      await expect(
+        handler(makeEvent().event, { format: 'csv', scope: 'students' }),
+      ).resolves.toEqual({ ok: true, data: { saved: false, filePath: null } })
+      expect(service.exportDetailedCsv).not.toHaveBeenCalled()
+
+      electron.dialog.showSaveDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePath: '/out/s.csv',
+      })
+      await expect(
+        handler(makeEvent().event, { format: 'csv', scope: 'students' }),
+      ).resolves.toMatchObject({
+        ok: true,
+        data: { saved: true, filePath: '/out/s.csv' },
+      })
+      expect(electron.dialog.showOpenDialog).not.toHaveBeenCalled()
+    })
+
+    it('asks for a folder when the CSV export has several tables', async () => {
+      const service = makeService(3)
+      registerExportHandlers(service as never, () => schedule)
+      electron.dialog.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/out/dir'] })
+
+      const result = await handlerFor(IPC_CHANNELS.exportSchedule)(makeEvent().event, 'csv')
+
+      expect(result).toEqual({ ok: true, data: { saved: true, filePath: '/out/dir' } })
+      expect(electron.dialog.showSaveDialog).not.toHaveBeenCalled()
+      expect(service.exportDetailedCsv).toHaveBeenCalledWith(
+        schedule,
+        '/out/dir',
+        expect.objectContaining({ scope: 'full' }),
+      )
     })
   })
 })

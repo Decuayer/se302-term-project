@@ -11,9 +11,15 @@
  * Collaborator: Demir Cücü (IPC wiring, D1-3)
  * References: SRS FR-10..FR-13 (exported views)
  */
-import type { IpcMainInvokeEvent } from 'electron'
+import {
+  BrowserWindow,
+  dialog,
+  type IpcMainInvokeEvent,
+  type OpenDialogOptions,
+  type SaveDialogOptions,
+} from 'electron'
 import type { AppSettings } from '../../core/config/settings'
-import type { ExportService } from '../../core/export/ExportService'
+import type { DetailedExportOptions, ExportService } from '../../core/export/ExportService'
 import type { Schedule } from '../../core/models/Schedule'
 import { NotImplementedError } from '../../shared/errors'
 import type {
@@ -23,7 +29,7 @@ import type {
   IpcResult,
 } from '../../shared/ipcTypes'
 import { IPC_CHANNELS } from './channels'
-import { fail, handleInvoke } from './invoke'
+import { fail, handleInvoke, ok } from './invoke'
 import { parseDetailedExportArgs, parseExportArgs } from './validators'
 
 export interface ExportHandlerContext {
@@ -65,23 +71,71 @@ async function handleExportDetailed(
     return fail('NOT_READY', 'Generate a schedule before exporting.')
   }
 
-  void exportService
-  void context
-  void event
+  if (request.format === 'pdf') {
+    // TODO [D2-6 | Mehmet Çağan Karataş]:
+    //   For 'pdf': use `dialog.showSaveDialog` with `.pdf` filter, generate HTML via
+    //   `exportService.buildScopedPrintableHtml(...)`, load it in a hidden sandboxed
+    //   `BrowserWindow`, write `webContents.printToPDF({ printBackground: true, pageSize: 'A4' })`
+    //   to the chosen path, destroy the hidden window in `finally`, and return `ok({ saved: true, filePath })`.
+    throw new NotImplementedError('D2-6')
+  }
 
-  // TODO [D2-5 | Mehmet Çağan Karataş]:
-  //   1. Build DetailedExportOptions from `request` and `context` (`getClassrooms?.()`,
-  //      `getStudentIds?.()`, `getSettings?.()`).
-  //   2. For 'csv': use `dialog.showSaveDialog` (single-table scope) or `dialog.showOpenDialog`
-  //      with `openDirectory` (multi-table scope), call `exportService.exportDetailedCsv(...)`,
-  //      and return `ok({ saved: true, filePath })` (or `ok({ saved: false })` on cancel).
-  //   3. For 'xlsx': use `dialog.showSaveDialog` with `.xlsx` filter, call
-  //      `exportService.exportDetailedExcel(...)`, and return `ok({ saved: true, filePath })`.
-  //
-  // TODO [D2-6 | Mehmet Çağan Karataş]:
-  //   For 'pdf': use `dialog.showSaveDialog` with `.pdf` filter, generate HTML via
-  //   `exportService.buildScopedPrintableHtml(...)`, load it in a hidden sandboxed
-  //   `BrowserWindow`, write `webContents.printToPDF({ printBackground: true, pageSize: 'A4' })`
-  //   to the chosen path, destroy the hidden window in `finally`, and return `ok({ saved: true, filePath })`.
-  throw new NotImplementedError(request.format === 'pdf' ? 'D2-6' : 'D2-5')
+  const options: DetailedExportOptions = {
+    scope: request.scope,
+    targetId: request.targetId,
+    dayIndex: request.dayIndex,
+    language: request.language,
+    classrooms: context.getClassrooms?.(),
+    studentIds: context.getStudentIds?.(),
+    settings: context.getSettings?.(),
+  }
+  const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+  const baseName = ['exam-schedule', request.scope, request.targetId]
+    .filter(Boolean)
+    .join('-')
+    .replace(/[^\w-]+/g, '_')
+
+  if (request.format === 'xlsx') {
+    const filePath = await askSavePath(owner, `${baseName}.xlsx`, 'Excel workbook', 'xlsx')
+    if (!filePath) return ok({ saved: false, filePath: null })
+    await exportService.exportDetailedExcel(schedule, filePath, options)
+    return ok({ saved: true, filePath })
+  }
+
+  // one table: one .csv file, several tables: a folder
+  if (exportService.buildScopedTables(schedule, options).length === 1) {
+    const filePath = await askSavePath(owner, `${baseName}.csv`, 'CSV file', 'csv')
+    if (!filePath) return ok({ saved: false, filePath: null })
+    await exportService.exportDetailedCsv(schedule, filePath, options)
+    return ok({ saved: true, filePath })
+  }
+  const dialogOptions: OpenDialogOptions = {
+    title: 'Select a folder for the CSV files',
+    properties: ['openDirectory', 'createDirectory'],
+  }
+  const selection = owner
+    ? await dialog.showOpenDialog(owner, dialogOptions)
+    : await dialog.showOpenDialog(dialogOptions)
+  if (selection.canceled || selection.filePaths.length === 0) {
+    return ok({ saved: false, filePath: null })
+  }
+  const dir = selection.filePaths[0]
+  await exportService.exportDetailedCsv(schedule, dir, options)
+  return ok({ saved: true, filePath: dir })
+}
+
+async function askSavePath(
+  owner: BrowserWindow | undefined,
+  defaultPath: string,
+  filterName: string,
+  extension: string,
+): Promise<string | null> {
+  const dialogOptions: SaveDialogOptions = {
+    defaultPath,
+    filters: [{ name: filterName, extensions: [extension] }],
+  }
+  const result = owner
+    ? await dialog.showSaveDialog(owner, dialogOptions)
+    : await dialog.showSaveDialog(dialogOptions)
+  return result.canceled || !result.filePath ? null : result.filePath
 }
