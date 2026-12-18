@@ -304,7 +304,63 @@ describe('Excel export [D2-5]', () => {
   })
 })
 
-describe('ExportService.buildPrintableHtml [D2-6]', () => {
-  it.todo('includes every exam of the schedule with clean print CSS')
-  it.todo('renders scoped printable HTML for individual classrooms, courses, and students')
+describe('Printable HTML for PDF [D2-6]', () => {
+  it('includes every exam of the schedule with print CSS and a header', () => {
+    const html = service.buildPrintableHtml(makeSchedule(), baseOptions)
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true)
+    expect(html).toContain('@page { size: A4;')
+    expect(html).toContain(`<h1>${DEFAULT_APP_SETTINGS.system.institutionName}</h1>`)
+    expect(html).toContain('<h2>Exams by course</h2>')
+    expect(html).toContain('<h2>Daily schedule</h2>')
+    const courseRows = html.match(/<tr><td>CourseCode_0\d<\/td>/g) ?? []
+    expect(courseRows).toHaveLength(3)
+  })
+
+  it('escapes values so IDs cannot break the HTML', () => {
+    const schedule = new Schedule(1, 1, [
+      new ExamAssignment('<b>C&1</b>', 'Room "A"', new TimeSlot(0, 0, '09:00'), ['S1']),
+    ])
+    const html = service.buildPrintableHtml(schedule)
+    expect(html).toContain('&lt;b&gt;C&amp;1&lt;/b&gt;')
+    expect(html).toContain('Room &quot;A&quot;')
+    expect(html).not.toContain('<b>C&1</b>')
+  })
+
+  it('renders a classroom attendance sheet with an empty signature cell', () => {
+    const html = service.buildScopedPrintableHtml(makeSchedule(), {
+      ...baseOptions,
+      scope: 'classroom',
+      targetId: 'Classroom_01',
+    })
+    expect(html).toContain('<h2>Classroom_01 – attendance sheet</h2>')
+    expect(html).toContain('<th>Signature</th>')
+    expect(html.match(/<td class="sign"><\/td>/g)).toHaveLength(3)
+  })
+
+  it('renders single students, courses and days in Turkish', () => {
+    const student = service.buildScopedPrintableHtml(makeSchedule(), {
+      scope: 'student',
+      targetId: 'Std_ID_010',
+      studentIds: STUDENTS,
+      language: 'tr',
+    })
+    expect(student).toContain('<html lang="tr">')
+    expect(student).toContain('<h2>Std_ID_010</h2>')
+    expect(student).toContain('Sınavı yok')
+
+    const course = service.buildScopedPrintableHtml(makeSchedule(), {
+      scope: 'course',
+      targetId: 'CourseCode_02',
+      language: 'tr',
+    })
+    expect(course).toContain('<h2>CourseCode_02 – öğrenci listesi</h2>')
+
+    const day = service.buildScopedPrintableHtml(makeSchedule(), { scope: 'daily', dayIndex: 1 })
+    expect(day).toContain('<h2>Day 2</h2>')
+  })
+
+  it('shows a placeholder row for an empty table', () => {
+    const html = service.buildScopedPrintableHtml(new Schedule(1, 1, []), { scope: 'courses' })
+    expect(html).toContain('<td colspan="6">No exams</td>')
+  })
 })

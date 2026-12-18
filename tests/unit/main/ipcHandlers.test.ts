@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DataStore } from '../../../src/core/store/DataStore'
@@ -17,7 +20,17 @@ import type {
 const electron = vi.hoisted(() => ({
   ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
   dialog: { showSaveDialog: vi.fn(), showOpenDialog: vi.fn() },
-  BrowserWindow: { fromWebContents: vi.fn(() => null) },
+  BrowserWindow: Object.assign(
+    vi.fn(function () {
+      return electron.pdfWindow
+    }),
+    { fromWebContents: vi.fn(() => null) },
+  ),
+  pdfWindow: {
+    loadFile: vi.fn<(file: string) => Promise<void>>(async () => undefined),
+    webContents: { printToPDF: vi.fn(async () => Buffer.from('%PDF-test')) },
+    destroy: vi.fn(),
+  },
 }))
 vi.mock('electron', () => electron)
 
@@ -558,21 +571,6 @@ describe('export handler wiring', () => {
     })
   })
 
-  it('maps the D2-6 PDF stub to NOT_IMPLEMENTED once a schedule exists', async () => {
-    registerExportHandlers(
-      {} as never,
-      () => ({ daysCount: 1, slotsPerDay: 1, assignments: [] }) as never,
-    )
-    const detailedHandler = handlerFor(IPC_CHANNELS.exportDetailed)
-
-    await expect(
-      detailedHandler(makeEvent().event, { format: 'pdf', scope: 'full' }),
-    ).resolves.toMatchObject({
-      ok: false,
-      error: { code: 'NOT_IMPLEMENTED' },
-    })
-  })
-
   describe('CSV and Excel [D2-5]', () => {
     const schedule = { daysCount: 1, slotsPerDay: 1, assignments: [] } as never
     const settings = { export: { csvDelimiter: ';' } } as never
@@ -692,5 +690,78 @@ describe('registerIpcHandlers', () => {
         IPC_CHANNELS.exportDetailed,
       ].sort(),
     )
+  })
+
+  describe('PDF [D2-6]', () => {
+    const schedule = { daysCount: 1, slotsPerDay: 1, assignments: [] } as never
+
+    beforeEach(() => {
+      electron.dialog.showSaveDialog.mockReset()
+      electron.pdfWindow.loadFile.mockClear()
+      electron.pdfWindow.webContents.printToPDF.mockClear()
+      electron.pdfWindow.destroy.mockClear()
+      electron.BrowserWindow.mockClear()
+    })
+
+    it('prints the scoped HTML in a hidden window and writes the PDF', async () => {
+      const service = { buildScopedPrintableHtml: vi.fn(() => '<html>schedule</html>') }
+      registerExportHandlers(service as never, () => schedule)
+      const target = join(mkdtempSync(join(tmpdir(), 'pdf-handler-')), 'out.pdf')
+      electron.dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: target })
+
+      const result = await handlerFor(IPC_CHANNELS.exportDetailed)(makeEvent().event, {
+        format: 'pdf',
+        scope: 'student',
+        targetId: 'S1',
+      })
+
+      expect(result).toEqual({ ok: true, data: { saved: true, filePath: target } })
+      expect(electron.dialog.showSaveDialog.mock.calls[0][0]).toMatchObject({
+        defaultPath: 'exam-schedule-student-S1.pdf',
+      })
+      expect(electron.BrowserWindow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          show: false,
+          webPreferences: expect.objectContaining({ sandbox: true, javascript: false }),
+        }),
+      )
+      const htmlPath = electron.pdfWindow.loadFile.mock.calls[0][0]
+      expect(existsSync(htmlPath)).toBe(false)
+      expect(electron.pdfWindow.webContents.printToPDF).toHaveBeenCalledWith(
+        expect.objectContaining({ pageSize: 'A4', printBackground: true }),
+      )
+      expect(readFileSync(target, 'utf8')).toBe('%PDF-test')
+      expect(electron.pdfWindow.destroy).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes the hidden window when printing fails', async () => {
+      const service = { buildScopedPrintableHtml: vi.fn(() => '<html></html>') }
+      registerExportHandlers(service as never, () => schedule)
+      electron.dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: '/x/out.pdf' })
+      electron.pdfWindow.webContents.printToPDF.mockRejectedValueOnce(new Error('print failed'))
+
+      const result = await handlerFor(IPC_CHANNELS.exportDetailed)(makeEvent().event, {
+        format: 'pdf',
+        scope: 'full',
+      })
+
+      expect(result).toMatchObject({ ok: false })
+      expect(electron.pdfWindow.destroy).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not print when the save dialog is cancelled', async () => {
+      const service = { buildScopedPrintableHtml: vi.fn() }
+      registerExportHandlers(service as never, () => schedule)
+      electron.dialog.showSaveDialog.mockResolvedValue({ canceled: true, filePath: '' })
+
+      await expect(
+        handlerFor(IPC_CHANNELS.exportDetailed)(makeEvent().event, {
+          format: 'pdf',
+          scope: 'full',
+        }),
+      ).resolves.toEqual({ ok: true, data: { saved: false, filePath: null } })
+      expect(service.buildScopedPrintableHtml).not.toHaveBeenCalled()
+      expect(electron.BrowserWindow).not.toHaveBeenCalled()
+    })
   })
 })
