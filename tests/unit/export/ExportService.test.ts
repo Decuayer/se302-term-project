@@ -359,6 +359,23 @@ describe('Printable HTML for PDF [D2-6]', () => {
     expect(day).toContain('<h2>Day 2</h2>')
   })
 
+  it('adds a day / slot matrix to the full PDF', () => {
+    const html = service.buildScopedPrintableHtml(makeSchedule(), { ...baseOptions, scope: 'full' })
+    expect(html).toContain('<h2>Day / slot overview</h2>')
+    expect(html).toContain(
+      '<table class="matrix"><thead><tr><th>Time</th><th>Day 1</th><th>Day 2</th>',
+    )
+    expect(html).toContain('<td>CourseCode_02 (Classroom_01)<br>CourseCode_02 (Classroom_02)</td>')
+    expect(html.indexOf('Day / slot overview')).toBeLessThan(html.indexOf('Exams by course'))
+    expect(service.buildPrintableHtml(makeSchedule())).toContain('class="matrix"')
+
+    const student = service.buildScopedPrintableHtml(makeSchedule(), {
+      scope: 'student',
+      targetId: 'Std_ID_001',
+    })
+    expect(student).not.toContain('class="matrix"')
+  })
+
   it('shows a placeholder row for an empty table', () => {
     const html = service.buildScopedPrintableHtml(new Schedule(1, 1, []), { scope: 'courses' })
     expect(html).toContain('<td colspan="6">No exams</td>')

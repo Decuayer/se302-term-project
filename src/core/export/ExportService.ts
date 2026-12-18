@@ -80,6 +80,7 @@ const TEXT = {
       Students: 'Exams by student',
       DailySlots: 'Daily schedule',
       Rosters: 'Seating lists',
+      Matrix: 'Day / slot overview',
     } as Record<string, string>,
     studentList: 'students',
     attendance: 'attendance sheet',
@@ -116,6 +117,7 @@ const TEXT = {
       Students: 'Öğrencilere göre sınavlar',
       DailySlots: 'Günlük program',
       Rosters: 'Oturma listeleri',
+      Matrix: 'Gün / oturum tablosu',
     } as Record<string, string>,
     studentList: 'öğrenci listesi',
     attendance: 'yoklama listesi',
@@ -437,6 +439,22 @@ async function writeWorkbook(
   await workbook.xlsx.writeFile(filePath)
 }
 
+// slots as rows, days as columns; a cell lists every exam held in that slot
+function matrixTable(ctx: TableContext, dayIndex?: number): ExportTable {
+  const days = dayIndex === undefined ? [...Array(ctx.schedule.daysCount).keys()] : [dayIndex]
+  const rows: string[][] = []
+  for (let slot = 0; slot < ctx.schedule.slotsPerDay; slot++) {
+    const cells = days.map((day) =>
+      ctx.exams
+        .filter((exam) => exam.timeSlot.dayIndex === day && exam.timeSlot.slotIndex === slot)
+        .map((exam) => `${exam.courseId} (${exam.classroomId})`)
+        .join('\n'),
+    )
+    rows.push([ctx.slot(slot), ...cells])
+  }
+  return { name: 'Matrix', headers: [ctx.text.time, ...days.map((day) => ctx.day(day))], rows }
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -473,6 +491,9 @@ th, td { border: 1px solid #999; padding: 3px 5px; }
 tr { break-inside: avoid; }
 tbody tr:nth-child(even) td { background: #f2f5f9; }
 td.sign { width: 30%; height: 22px; }
+table.matrix { table-layout: fixed; font-size: 8pt; }
+table.matrix th:first-child { width: 12%; }
+table.matrix td { vertical-align: top; height: 28px; }
 `
 
 function renderHtml(ctx: TableContext, tables: ExportTable[]): string {
@@ -489,7 +510,9 @@ function renderHtml(ctx: TableContext, tables: ExportTable[]): string {
       ? table.rows
           .map((row) => {
             const cells = row.map((cell, index) =>
-              index === signColumn ? '<td class="sign"></td>' : `<td>${escapeHtml(cell)}</td>`,
+              index === signColumn
+                ? '<td class="sign"></td>'
+                : `<td>${escapeHtml(cell).replaceAll('\n', '<br>')}</td>`,
             )
             return `<tr>${cells.join('')}</tr>`
           })
@@ -497,7 +520,7 @@ function renderHtml(ctx: TableContext, tables: ExportTable[]): string {
       : `<tr><td colspan="${table.headers.length}">${escapeHtml(t.none)}</td></tr>`
     return `<section>
 <h2>${escapeHtml(sectionTitle(ctx, table.name))}</h2>
-<table><thead><tr>${head}</tr></thead>
+<table${table.name === 'Matrix' ? ' class="matrix"' : ''}><thead><tr>${head}</tr></thead>
 <tbody>
 ${body}
 </tbody></table>
@@ -628,7 +651,11 @@ export class ExportService {
    */
   buildPrintableHtml(schedule: Schedule, options?: DetailedExportOptions): string {
     const ctx = new TableContext(schedule, options)
-    return renderHtml(ctx, [summaryTable(ctx), ...this.buildTables(schedule, options)])
+    return renderHtml(ctx, [
+      summaryTable(ctx),
+      matrixTable(ctx),
+      ...this.buildTables(schedule, options),
+    ])
   }
 
   /**
@@ -637,9 +664,9 @@ export class ExportService {
    * single course breakdown, daily matrix, or full schedule package).
    */
   buildScopedPrintableHtml(schedule: Schedule, options: DetailedExportOptions): string {
-    return renderHtml(
-      new TableContext(schedule, options),
-      this.buildScopedTables(schedule, options),
-    )
+    const ctx = new TableContext(schedule, options)
+    const tables = this.buildScopedTables(schedule, options)
+    if ((options.scope ?? 'full') === 'full') tables.splice(1, 0, matrixTable(ctx))
+    return renderHtml(ctx, tables)
   }
 }
