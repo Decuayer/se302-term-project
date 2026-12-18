@@ -59,7 +59,7 @@ export function DemoImportPage() {
           {copy.sampleFiles}
         </p>
       </section>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-tour="import-cards">
         {importCategories.map((category) => {
           const file = demo.importStatus[category]
           return (
@@ -114,7 +114,7 @@ export function DemoImportPage() {
           </p>
         )}
       </div>
-      <section className="exam-panel exam-glass">
+      <section className="exam-panel exam-glass" data-tour="generate-schedule">
         <h2>{text.schedulingSetup}</h2>
         <div className="flex flex-wrap items-end gap-3">
           <div className="grid gap-1">

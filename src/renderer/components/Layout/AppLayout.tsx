@@ -3,7 +3,8 @@
  * @module renderer/components/Layout
  *
  * Responsibility: Application shell shared by every page: collapsible sidebar,
- * unified content container, scheduling progress banner, Demo Mode banner, and toast stack.
+ * unified content container, scheduling progress banner, Demo Mode banner,
+ * first-run product tour, and toast stack.
  *
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
  * References: architecture.png (Views Container), SRS Sec. 6, NFR-04
@@ -15,6 +16,7 @@ import { useDemo } from '../../demo/DemoProvider'
 import { useMenuCommands } from '../../hooks/useMenuCommands'
 import { useAppStore } from '../../store/useAppStore'
 import { EntityDetailProvider } from '../EntityDetailDrawer'
+import { OnboardingProvider, useOnboarding } from '../Onboarding/ProductTour'
 import { SchedulerProgress } from '../SchedulerProgress'
 import { ToastContainer } from '../Toast'
 import { Sidebar } from './Sidebar'
@@ -23,14 +25,15 @@ interface AppLayoutProps {
   children: ReactNode
 }
 
-export function AppLayout({ children }: AppLayoutProps) {
+function AppShell({ children }: AppLayoutProps) {
   const { events } = useRouter()
   const { demo } = useDemo()
+  const { startTour } = useOnboarding()
   const workspace = useRef<HTMLElement>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const settingsLoaded = useAppStore((state) => state.settingsLoaded)
   const loadSettings = useAppStore((state) => state.loadSettings)
-  useMenuCommands()
+  useMenuCommands({ onShowTour: startTour })
 
   useEffect(() => {
     if (!settingsLoaded) void loadSettings()
@@ -75,5 +78,13 @@ export function AppLayout({ children }: AppLayoutProps) {
         {!demo && <ToastContainer />}
       </div>
     </EntityDetailProvider>
+  )
+}
+
+export function AppLayout({ children }: AppLayoutProps) {
+  return (
+    <OnboardingProvider>
+      <AppShell>{children}</AppShell>
+    </OnboardingProvider>
   )
 }

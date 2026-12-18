@@ -106,6 +106,13 @@ describe('buildMenuTemplate', () => {
     expect(sendCommand).toHaveBeenCalledExactlyOnceWith('open-help')
   })
 
+  it('Help > Show Product Tour sends show-tour', () => {
+    const sendCommand = vi.fn<(command: MenuCommand) => void>()
+    const item = itemOf(buildMenuTemplate(sendCommand, false), 'Help', 'Show Product Tour')
+    click(item)
+    expect(sendCommand).toHaveBeenCalledExactlyOnceWith('show-tour')
+  })
+
   it('Help > About sends open-about', () => {
     const sendCommand = vi.fn<(command: MenuCommand) => void>()
     click(itemOf(buildMenuTemplate(sendCommand, false), 'Help', 'About Exam Scheduler'))

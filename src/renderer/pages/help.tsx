@@ -13,11 +13,13 @@
 import Head from 'next/head'
 import { useState } from 'react'
 import { useLanguage } from '../components/LanguageProvider'
-import { Badge, Card, CardHeader, PageLayout } from '../components/ui'
+import { useOnboarding } from '../components/Onboarding/ProductTour'
+import { Badge, Button, Card, CardHeader, PageLayout } from '../components/ui'
 import { USER_GUIDE_SECTIONS } from '../content/userGuide'
 
 export default function HelpPage() {
   const { language, text } = useLanguage()
+  const { startTour } = useOnboarding()
   const ui = text.helpPage
   const [activeId, setActiveId] = useState<string>(USER_GUIDE_SECTIONS[0].id)
 
@@ -37,14 +39,30 @@ export default function HelpPage() {
         title={text.help}
         description={text.helpSubtitle}
         actions={
-          <Badge variant="success" dot>
-            {ui.offlineBadge}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="success" dot>
+              {ui.offlineBadge}
+            </Badge>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="replay-tour-button"
+              onClick={startTour}
+            >
+              {ui.replayTour}
+            </Button>
+          </div>
         }
       >
         <div className="grid w-full min-w-0 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
           {/* Sticky side-navigation Table of Contents */}
-          <Card as="nav" aria-label={ui.toc} data-testid="help-toc" className="lg:sticky lg:top-6">
+          <Card
+            as="nav"
+            aria-label={ui.toc}
+            data-testid="help-toc"
+            data-tour="help-toc"
+            className="lg:sticky lg:top-6"
+          >
             <CardHeader title={ui.toc} />
             <ol className="grid gap-1">
               {USER_GUIDE_SECTIONS.map(({ id, copy }, index) => {
