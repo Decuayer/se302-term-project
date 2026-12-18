@@ -23,6 +23,34 @@ export type InputCategory = 'students' | 'courses' | 'classrooms' | 'attendance'
 /** File state shown on each import card (FR-06). */
 export type FileStatus = 'missing' | 'selected' | 'accepted' | 'rejected'
 
+/** Stable codes for import validation and parser issues so the renderer can localize them (#22). */
+export type ImportIssueCode =
+  | 'UNSUPPORTED_FILE_TYPE'
+  | 'NOT_A_FILE'
+  | 'FILE_NOT_FOUND'
+  | 'FILE_EMPTY'
+  | 'NOT_UTF8'
+  | 'FILE_READ_FAILED'
+  | 'CATEGORY_MISMATCH'
+  | 'NO_RECORDS'
+  | 'INVALID_ID_ROW'
+  | 'INVALID_CLASSROOM_ROW'
+  | 'INVALID_CAPACITY'
+  | 'DUPLICATE_ENTRY'
+  | 'HEADING_GUESSED'
+  | 'ATTENDANCE_MISSING_COURSE'
+  | 'ATTENDANCE_INVALID_COURSE'
+  | 'ATTENDANCE_NO_STUDENT_LIST'
+  | 'ATTENDANCE_UNCLOSED_LIST'
+  | 'ATTENDANCE_UNREADABLE_ENTRY'
+  | 'ATTENDANCE_DUPLICATE_STUDENT'
+  | 'ATTENDANCE_DUPLICATE_COURSE'
+  | 'UNKNOWN_COURSES_IN_ATTENDANCE'
+  | 'UNKNOWN_STUDENTS_IN_ATTENDANCE'
+  | 'EMPTY_COURSES_WARNING'
+  | 'CAPACITY_EXCEEDED_WARNING'
+  | 'UNEXPECTED_PARSE_ERROR'
+
 /** A single readable problem found while importing a file (NFR-03). */
 export interface ImportIssueDto {
   severity: 'error' | 'warning'
@@ -30,6 +58,10 @@ export interface ImportIssueDto {
   /** 1-based line number, or null when the issue concerns the whole file. */
   lineNumber: number | null
   message: string
+  /** Stable localization code; optional for backward compatibility with older fixtures/tests. */
+  code?: ImportIssueCode
+  /** Structured interpolation values for localized messages (file, line, value, counts, etc.). */
+  params?: Record<string, string | number>
 }
 
 /** Current state of one input category. */
@@ -298,7 +330,7 @@ export interface ExportResult {
 // Menu events (D1-2)
 // ---------------------------------------------------------------------------
 
-export type MenuCommand = 'open-import' | 'open-help' | 'open-about' | 'open-settings'
+export type MenuCommand = 'open-import' | 'open-help' | 'open-about' | 'open-settings' | 'show-tour'
 
 // ---------------------------------------------------------------------------
 // Results and errors across IPC (D1-3)

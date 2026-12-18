@@ -7,116 +7,19 @@
  * and save edited datasets back to standard SRS CSV files without leaving the app.
  */
 import { useEffect, useMemo, useState } from 'react'
-import type { InputCategory } from '../../shared/ipcTypes'
+import type { InputCategory, IpcErrorCode } from '../../shared/ipcTypes'
+import { localizeIpcErrorStructured } from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 import { Alert, Badge, Button, Card, CardHeader, Input, Tabs } from './ui'
-
-const copyByLang = {
-  en: {
-    title: 'Post-Import Data Editor',
-    subtitle:
-      'Add, rename, remove records, adjust classroom capacities, or update course enrollments directly in memory. Changes keep cross-references consistent automatically.',
-    exportCsvs: 'Export Edited CSVs',
-    exportSuccess: (path: string) => `Edited CSV datasets saved to ${path}`,
-    modifiedNote: 'Data was edited in-app. Click "Generate Schedule" once your edits are complete.',
-    tabs: {
-      students: 'Students',
-      courses: 'Courses',
-      classrooms: 'Classrooms',
-      attendance: 'Enrollments',
-    },
-    search: 'Search…',
-    add: 'Add',
-    save: 'Save',
-    cancel: 'Cancel',
-    edit: 'Edit',
-    rename: 'Rename',
-    delete: 'Delete',
-    remove: 'Remove',
-    manageEnrollments: 'Manage enrollments',
-    studentIdPlaceholder: 'New student ID (e.g. Std_ID_251)',
-    courseIdPlaceholder: 'New course code (e.g. CourseCode_21)',
-    classroomIdPlaceholder: 'New classroom ID (e.g. Classroom_11)',
-    capacityPlaceholder: 'Seats',
-    enrolledCourses: 'Enrolled courses',
-    enrolledStudents: 'Enrolled students',
-    capacity: 'Capacity',
-    totalSeats: (seats: string, rooms: string) =>
-      `Total capacity: ${seats} seats across ${rooms} classrooms`,
-    selectCourse: 'Select course to edit enrollments',
-    currentlyEnrolled: (count: string) => `Currently enrolled (${count})`,
-    availableStudents: (count: string) => `Available students to add (${count})`,
-    noCourses: 'No courses available yet. Add or import courses first.',
-    noStudents: 'No students available yet. Add or import students first.',
-    noClassrooms: 'No classrooms available yet. Add or import classrooms first.',
-    noMatches: 'No matching records.',
-    emptyCourse: 'No students enrolled in this course yet.',
-    fitsSingle: 'Fits single room',
-    needsSplit: 'Multi-room split',
-    overTotal: 'Exceeds total capacity!',
-    addAllShown: 'Add all shown',
-    actions: 'Actions',
-    manageStudentCourses: (id: string) => `Courses for ${id}`,
-    done: 'Done',
-  },
-  tr: {
-    title: 'İçe Aktarım Sonrası Veri Düzenleyici',
-    subtitle:
-      'Öğrenci, ders, sınıf kapasitesi ve kayıt listelerini doğrudan uygulama içinde ekleyin, yeniden adlandırın veya güncelleyin. Çapraz referanslar otomatik korunur.',
-    exportCsvs: 'Düzenlenmiş CSV’leri Kaydet',
-    exportSuccess: (path: string) => `Düzenlenmiş CSV dosyaları kaydedildi: ${path}`,
-    modifiedNote:
-      'Veriler uygulama içinde düzenlendi. Değişiklikleriniz bittiğinde "Çizelge Oluştur" butonuna basın.',
-    tabs: {
-      students: 'Öğrenciler',
-      courses: 'Dersler',
-      classrooms: 'Sınıflar',
-      attendance: 'Kayıt Listeleri',
-    },
-    search: 'Ara…',
-    add: 'Ekle',
-    save: 'Kaydet',
-    cancel: 'İptal',
-    edit: 'Düzenle',
-    rename: 'Ad Değiştir',
-    delete: 'Sil',
-    remove: 'Çıkar',
-    manageEnrollments: 'Kayıtları yönet',
-    studentIdPlaceholder: 'Yeni öğrenci no (örn. Std_ID_251)',
-    courseIdPlaceholder: 'Yeni ders kodu (örn. CourseCode_21)',
-    classroomIdPlaceholder: 'Yeni sınıf adı (örn. Classroom_11)',
-    capacityPlaceholder: 'Kapasite',
-    enrolledCourses: 'Kayıtlı ders',
-    enrolledStudents: 'Kayıtlı öğrenci',
-    capacity: 'Kapasite',
-    totalSeats: (seats: string, rooms: string) =>
-      `Toplam kapasite: ${rooms} sınıfta ${seats} koltuk`,
-    selectCourse: 'Kayıt listesini düzenlemek için ders seçin',
-    currentlyEnrolled: (count: string) => `Derse kayıtlı öğrenciler (${count})`,
-    availableStudents: (count: string) => `Eklenebilecek öğrenciler (${count})`,
-    noCourses: 'Henüz ders yok. Önce ders dosyası içe aktarın veya yeni ders ekleyin.',
-    noStudents: 'Henüz öğrenci yok. Önce öğrenci dosyası içe aktarın veya yeni öğrenci ekleyin.',
-    noClassrooms: 'Henüz sınıf yok. Önce sınıf dosyası içe aktarın veya yeni sınıf ekleyin.',
-    noMatches: 'Eşleşen kayıt bulunamadı.',
-    emptyCourse: 'Bu derse henüz kayıtlı öğrenci yok.',
-    fitsSingle: 'Tek sınıfa sığar',
-    needsSplit: 'Çoklu sınıf bölünmesi',
-    overTotal: 'Toplam kapasiteyi aşıyor!',
-    addAllShown: 'Listelenenleri ekle',
-    actions: 'İşlemler',
-    manageStudentCourses: (id: string) => `${id} — Kayıtlı Dersler`,
-    done: 'Tamam',
-  },
-}
 
 interface DataEditorPanelProps {
   initialTab?: InputCategory
 }
 
 export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProps) {
-  const { language, numbers } = useLanguage()
-  const copy = copyByLang[language]
+  const { language, numbers, text } = useLanguage()
+  const copy = text.dataEditor
   const dataset = useAppStore((state) => state.dataset)
   const loadDataset = useAppStore((state) => state.loadDataset)
   const mutateDataset = useAppStore((state) => state.mutateDataset)
@@ -127,7 +30,7 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
 
   const [activeTab, setActiveTab] = useState<InputCategory>(initialTab)
   const [search, setSearch] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ code: IpcErrorCode; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
   // Add-form state
@@ -201,7 +104,7 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
     try {
       const result = await action()
       if (!result.ok) {
-        setError(result.error.message)
+        setError(result.error)
         return false
       }
       return true
@@ -280,7 +183,19 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
         <Alert variant="warning" message={copy.modifiedNote} className="shadow-none" />
       )}
 
-      {error && <Alert variant="error" message={error} className="shadow-none" />}
+      {error &&
+        (() => {
+          const localized = localizeIpcErrorStructured(error.code, error.message, language)
+          return (
+            <Alert
+              variant="error"
+              message={localized.summary}
+              technicalDetails={localized.technicalDetails}
+              technicalDetailsLabel={text.common.technicalDetails}
+              className="shadow-none"
+            />
+          )
+        })()}
 
       {/* Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">

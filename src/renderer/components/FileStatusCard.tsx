@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ImportFileState } from '../../shared/ipcTypes'
-import { localizeBackendMessage } from '../lib/localizeError'
+import { localizeImportIssue } from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 import { Alert, Badge, Button } from './ui'
@@ -111,7 +111,17 @@ export function FileStatusCard({
       )}
 
       {state && state.issues.length > 0 && (
-        <Alert variant={hasErrors ? 'error' : 'warning'} className="shadow-none">
+        <Alert
+          variant={hasErrors ? 'error' : 'warning'}
+          technicalDetailsLabel={text.common.technicalDetails}
+          technicalDetails={
+            state.issues
+              .map((issue) => localizeImportIssue(issue, language).technicalDetails)
+              .filter(Boolean)
+              .join('\n') || undefined
+          }
+          className="shadow-none"
+        >
           <ul className="exam-file-issues list-disc ps-4">
             {state.issues.map((issue, index) => (
               <li
@@ -124,7 +134,7 @@ export function FileStatusCard({
                   {issue.lineNumber !== null && `:${issue.lineNumber}`}
                 </span>
                 {' · '}
-                {localizeBackendMessage(issue.message, language)}
+                {localizeImportIssue(issue, language).summary}
               </li>
             ))}
           </ul>
@@ -155,7 +165,7 @@ export function FileStatusCard({
         </Button>
         {accepted && onEditData && !demoActions && (
           <Button variant="ghost" size="md" onClick={onEditData} disabled={disabled}>
-            {language === 'tr' ? 'Verileri Düzenle' : 'Edit Data'}
+            {text.importActions.editData}
           </Button>
         )}
         {state?.filePath && (

@@ -96,6 +96,10 @@ export function buildMenuTemplate(
           accelerator: 'F1',
           click: () => sendCommand('open-help'),
         },
+        {
+          label: 'Show Product Tour',
+          click: () => sendCommand('show-tour'),
+        },
         { type: 'separator' },
         {
           label: `About ${PRODUCT_NAME}`,

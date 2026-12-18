@@ -7,6 +7,7 @@ test.describe('Demo navigation', () => {
   test('keeps Demo Mode active and opens demo-compatible result pages', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('exam-studio.language', 'en')
+      localStorage.setItem('exam-scheduler.onboardingCompleted', 'true')
       const printWindow = globalThis as typeof globalThis & {
         __printCalls: number
         print: () => void
@@ -38,6 +39,12 @@ test.describe('Demo navigation', () => {
     await sidebar.getByRole('link', { name: 'Courses', exact: true }).click()
     await expect(page).toHaveURL(/\/courses\/?$/)
     await expect(page.getByText('DEMO DATA', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Load sample timetable' })).toBeVisible()
+
+    await sidebar.getByRole('link', { name: 'Classrooms', exact: true }).click()
+    await expect(page).toHaveURL(/\/classrooms\/?$/)
+    await expect(page.getByText('DEMO DATA', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Load sample timetable' })).toBeVisible()
 
     await sidebar.getByRole('link', { name: 'Daily Slots', exact: true }).click()
     await expect(page).toHaveURL(/\/daily\/?$/)
@@ -94,7 +101,7 @@ test.describe('Demo navigation', () => {
     await expect(firstSlot.getByRole('cell').nth(1)).not.toContainText('CourseCode_01')
     await expect(firstSlot.getByRole('cell').nth(2)).toContainText('CourseCode_05')
     await sidebar.getByRole('radio', { name: 'Türkçe' }).check({ force: true })
-    await expect(page.getByRole('heading', { name: 'Sınıf Sınav Çizelgesi' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Derslik Sınav Çizelgesi' })).toBeVisible()
     await expect(firstSlot.getByRole('cell').nth(2)).toContainText('40 / 40 öğrenci')
     await sidebar.getByRole('radio', { name: 'English' }).check({ force: true })
     await sidebar.getByRole('link', { name: 'Daily Slots', exact: true }).click()

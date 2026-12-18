@@ -22,89 +22,13 @@ import { PageHeader } from './PageHeader'
 import { StudentCalendarCard } from './StudentCalendarCard'
 import { Badge, Button, Card, CardHeader, FormField, Input, Select } from './ui'
 
-const messages = {
-  en: {
-    search: 'Search student IDs',
-    searchHint: 'Enter all or part of a student ID.',
-    studentId: 'Student ID',
-    choose: 'Choose a student ID',
-    matches: (count: string) => `Matching IDs: ${count}`,
-    noMatches: 'No student IDs match your search.',
-    noSchedule: 'No schedule has been generated',
-    realEmpty: 'Import the required data files and generate a schedule to see student exams.',
-    demoEmpty: 'Load the shared sample timetable to explore student schedules in Demo Mode.',
-    loadDemo: 'Load sample timetable',
-    noStudents: 'The current timetable contains no scheduled student IDs.',
-    noExams: 'No exams scheduled for this student.',
-    summary: 'Student summary',
-    exams: 'Total exams',
-    days: 'Exam days',
-    knownDays: 'Known exam days',
-    checks: 'Timetable checks',
-    checksHint:
-      'Checks for overlapping slots, consecutive slots, and more than two exams in a day.',
-    noIssues: 'No timing issues found',
-    incomplete: 'Some exam times are missing. Timetable checks are incomplete.',
-    flagged: (count: string) => `Checks flagged: ${count}`,
-    timetable: 'Exam timetable',
-    calendar: 'Daily calendar',
-    print: 'Print timetable',
-    inspectStudent: 'Inspect Details',
-    exportStudent: 'Export Student',
-    exportAllStudents: 'Export All Students',
-    quickPick: 'Quick click to inspect a student:',
-    issues: {
-      dailyLimit: 'More than two exams on the same day',
-      sameSlot: 'Multiple exams in the same slot',
-      consecutive: 'Exams in consecutive slots',
-    },
-  },
-  tr: {
-    search: 'Öğrenci numarası ara',
-    searchHint: 'Öğrenci numarasının tamamını veya bir bölümünü girin.',
-    studentId: 'Öğrenci numarası',
-    choose: 'Öğrenci numarası seçin',
-    matches: (count: string) => `Eşleşen numara sayısı: ${count}`,
-    noMatches: 'Aramanızla eşleşen öğrenci numarası bulunamadı.',
-    noSchedule: 'Henüz bir sınav çizelgesi oluşturulmadı',
-    realEmpty:
-      'Öğrenci sınavlarını görmek için gerekli veri dosyalarını içe aktarın ve çizelge oluşturun.',
-    demoEmpty: 'Demo Modunda öğrenci sınavlarını incelemek için ortak örnek çizelgeyi yükleyin.',
-    loadDemo: 'Örnek çizelgeyi yükle',
-    noStudents: 'Mevcut çizelgede öğrenci numarası bulunmuyor.',
-    noExams: 'Bu öğrenci için planlanmış sınav yok.',
-    summary: 'Öğrenci özeti',
-    exams: 'Toplam sınav',
-    days: 'Sınav günü sayısı',
-    knownDays: 'Bilinen sınav günü sayısı',
-    checks: 'Çizelge kontrolleri',
-    checksHint:
-      'Çakışan ve ardışık oturumlar ile aynı güne düşen ikiden fazla sınav kontrol edilir.',
-    noIssues: 'Saat çakışması bulunmadı',
-    incomplete: 'Bazı sınav saatleri eksik. Çizelge kontrolleri tamamlanamadı.',
-    flagged: (count: string) => `İşaretlenen kontrol sayısı: ${count}`,
-    timetable: 'Sınav çizelgesi',
-    calendar: 'Günlük takvim',
-    print: 'Çizelgeyi yazdır',
-    inspectStudent: 'Detay Panelinde Aç',
-    exportStudent: 'Öğrenciyi Aktar',
-    exportAllStudents: 'Tüm Öğrencileri Aktar',
-    quickPick: 'Hızlı seçim için öğrenciye tıklayın:',
-    issues: {
-      dailyLimit: 'Aynı gün ikiden fazla sınav',
-      sameSlot: 'Aynı oturumda birden fazla sınav',
-      consecutive: 'Ardışık oturumlarda sınav',
-    },
-  },
-}
-
 export function StudentScheduleView() {
-  const { language, text } = useLanguage()
+  const { text } = useLanguage()
   const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
   const realStudentIds = useAppStore((state) => state.lastResult?.studentIds)
   const studentIds = (demo ? demo.lastResult?.studentIds : realStudentIds) ?? []
-  const copy = messages[language]
+  const copy = text.studentView
 
   return (
     <div className={styles.page}>
@@ -151,7 +75,7 @@ function StudentTimetable({
 }) {
   const { language, numbers, text } = useLanguage()
   const { openEntity } = useEntityDetail()
-  const copy = messages[language]
+  const copy = text.studentView
   const { courseView } = text
   const byStudent = useMemo(() => indexStudentExams(schedule), [schedule])
   const slots = useMemo(() => indexDailySchedule(schedule).rows, [schedule])
@@ -225,7 +149,7 @@ function StudentTimetable({
 
   return (
     <div className="grid w-full min-w-0 gap-5">
-      <Card aria-label={copy.studentId} className="print:hidden">
+      <Card aria-label={copy.studentId} data-tour="student-view" className="print:hidden">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             label={copy.search}

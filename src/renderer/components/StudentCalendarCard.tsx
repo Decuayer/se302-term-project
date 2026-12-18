@@ -13,17 +13,6 @@ import { MAX_EXAMS_PER_DAY, summarizeDay, type StudentExam } from '../lib/studen
 import { useLanguage } from './LanguageProvider'
 import { Badge } from './ui/Badge'
 
-const messages = {
-  en: {
-    gap: 'Gap between exams',
-    badge: (count: string, limit: string) => `${count} of ${limit} exams allowed on this day`,
-  },
-  tr: {
-    gap: 'Sınavlar arası boşluk',
-    badge: (count: string, limit: string) => `Bu gün ${count} sınav var, en fazla ${limit}`,
-  },
-}
-
 export interface StudentCalendarCardProps {
   dayIndex: number
   slotLabels: string[]
@@ -32,8 +21,8 @@ export interface StudentCalendarCardProps {
 }
 
 export function StudentCalendarCard({ dayIndex, slotLabels, exams }: StudentCalendarCardProps) {
-  const { language, text, numbers } = useLanguage()
-  const copy = messages[language]
+  const { text, numbers } = useLanguage()
+  const copy = text.studentCalendar
   const { examCount, overLimit, gapSlots } = summarizeDay(exams)
   const count = numbers.format(examCount)
   const limit = numbers.format(MAX_EXAMS_PER_DAY)

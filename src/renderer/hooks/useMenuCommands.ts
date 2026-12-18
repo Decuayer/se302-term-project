@@ -13,15 +13,20 @@ import Router from 'next/router'
 import { useEffect } from 'react'
 import { getMenuCommandHref } from './menuCommandRoutes'
 
-export function useMenuCommands(): void {
+export function useMenuCommands(handlers?: { onShowTour?: () => void }): void {
+  const onShowTour = handlers?.onShowTour
   useEffect(() => {
     // window.api only exists when the page runs inside Electron with the preload script.
     const api = typeof window === 'undefined' ? undefined : window.api
     if (!api) return undefined
 
     return api.onMenuCommand((command) => {
+      if (command === 'show-tour') {
+        onShowTour?.()
+        return
+      }
       const href = getMenuCommandHref(command)
       if (href) void Router.push(href)
     })
-  }, [])
+  }, [onShowTour])
 }

@@ -385,12 +385,16 @@ describe('CsvParserService.parseClassrooms edge cases [D2-2]', () => {
         fileName: 'rooms-dups.csv',
         lineNumber: 4,
         message: 'Duplicate classroom "Classroom_01" (first seen on line 2); ignored.',
+        code: 'DUPLICATE_ENTRY',
+        params: { label: 'classroom', value: 'Classroom_01', previousLine: 2 },
       },
       {
         severity: 'warning',
         fileName: 'rooms-dups.csv',
         lineNumber: 5,
         message: 'Duplicate classroom "Classroom_01" (first seen on line 2); ignored.',
+        code: 'DUPLICATE_ENTRY',
+        params: { label: 'classroom', value: 'Classroom_01', previousLine: 2 },
       },
     ])
   })
@@ -680,6 +684,8 @@ describe('heading and line endings [issue #16]', () => {
         lineNumber: 1,
         message:
           '"S1" was read as a heading and skipped. If it is a student ID, add a heading line above it.',
+        code: 'HEADING_GUESSED',
+        params: { value: 'S1', category: 'students' },
       },
     ])
 

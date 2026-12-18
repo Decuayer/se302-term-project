@@ -19,50 +19,38 @@ import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { Badge, Button, Card, CardHeader, FormField, PageLayout, Select } from '../components/ui'
+import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
+import {
+  buildClassroomCapacityMap,
+  countExamsByClassroom,
+  getClassroomSlotExams,
+  listClassroomIds,
+} from '../lib/classroomSchedule'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
 import { useAppStore } from '../store/useAppStore'
 
-const naturalCompare = new Intl.Collator('en', { numeric: true }).compare
-
 export default function ClassroomsPage() {
-  const { language, text, numbers } = useLanguage()
+  const { text, numbers } = useLanguage()
   const copy = text.classroomView
-  const { demo } = useDemo()
+  const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
   const { openEntity } = useEntityDetail()
   const [selectedClassroomId, setSelectedClassroomId] = useState<string | null>(null)
 
-  const capacityMap = useMemo(() => {
-    const map = new Map<string, number>()
-    if (demo) {
-      for (const [id, cap] of Object.entries(demo.classroomCapacities)) {
-        map.set(id, cap)
-      }
-    } else {
-      for (const room of realClassrooms ?? []) {
-        map.set(room.classroomId, room.capacity)
-      }
-    }
-    return map
-  }, [demo, realClassrooms])
+  const capacityMap = useMemo(
+    () => buildClassroomCapacityMap(realClassrooms, demo?.classroomCapacities ?? null),
+    [demo, realClassrooms],
+  )
 
-  const classroomIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const exam of schedule?.assignments ?? []) ids.add(exam.classroomId)
-    for (const id of capacityMap.keys()) ids.add(id)
-    return [...ids].sort(naturalCompare)
-  }, [schedule, capacityMap])
+  const classroomIds = useMemo(
+    () => listClassroomIds(schedule, capacityMap),
+    [schedule, capacityMap],
+  )
 
-  const examCountsByRoom = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const exam of schedule?.assignments ?? []) {
-      counts.set(exam.classroomId, (counts.get(exam.classroomId) ?? 0) + 1)
-    }
-    return counts
-  }, [schedule])
+  const examCountsByRoom = useMemo(() => countExamsByClassroom(schedule), [schedule])
 
   const firstClassroomId = classroomIds[0] ?? null
   const classroomId =
@@ -78,8 +66,24 @@ export default function ClassroomsPage() {
         <title>{`${copy.title} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={copy.title} description={copy.subtitle}>
+        <DemoModeControl />
         {!schedule ? (
-          <EmptyState title={text.courseView.noSchedule} message={copy.importPrompt} />
+          demo ? (
+            <EmptyState
+              title={text.courseView.noSchedule}
+              message={copy.demoEmpty}
+              action={
+                <Button
+                  variant="primary"
+                  onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
+                >
+                  {copy.loadDemo}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title={text.courseView.noSchedule} message={copy.importPrompt} />
+          )
         ) : classroomId === null ? (
           <Card>{copy.noExams}</Card>
         ) : (
@@ -118,21 +122,18 @@ export default function ClassroomsPage() {
                     variant="secondary"
                     onClick={() => openEntity({ kind: 'classroom', id: classroomId })}
                   >
-                    {language === 'tr' ? 'Sınıf & Yoklama Detayı' : 'Inspect Room & Rosters'}
+                    {copy.inspectRoom}
                   </Button>
                   <ExportMenuButton
                     scope="classroom"
                     targetId={classroomId}
-                    label={language === 'tr' ? 'Bu Sınıfı Aktar' : 'Export Room'}
+                    label={copy.exportRoom}
                   />
-                  <ExportMenuButton
-                    scope="classrooms"
-                    label={language === 'tr' ? 'Tüm Sınıfları Aktar' : 'Export All Rooms'}
-                  />
+                  <ExportMenuButton scope="classrooms" label={copy.exportAllRooms} />
                 </div>
               </div>
 
-              <div className="mt-1 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="mt-1 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
                 {classroomIds.map((id) => {
                   const cap = capacityMap.get(id)
                   const exams = examCountsByRoom.get(id) ?? 0
@@ -160,16 +161,15 @@ export default function ClassroomsPage() {
                         </p>
                         <p className="mt-0.5 text-[var(--color-ink-muted)] tabular-nums">
                           {cap !== undefined ? `${numbers.format(cap)} ` : ''}
-                          {language === 'tr' ? 'koltuk' : 'seats'} · {numbers.format(exams)}{' '}
-                          {language === 'tr' ? 'sınav' : 'exams'}
+                          {copy.seats} · {numbers.format(exams)} {copy.exams}
                         </p>
                       </button>
                       <button
                         type="button"
-                        className="exam-text-link mt-2 self-start text-xs"
+                        className="exam-text-link mt-2 self-start whitespace-nowrap text-xs"
                         onClick={() => openEntity({ kind: 'classroom', id })}
                       >
-                        {language === 'tr' ? 'Öğrenci listesi →' : 'Roster details →'}
+                        {copy.rosterDetails}
                       </button>
                     </div>
                   )
@@ -227,10 +227,10 @@ function ClassroomMatrix({
         key: `day-${dayIndex}`,
         header: dateStr ? `${baseDay} (${dateStr})` : baseDay,
         render: ({ slotIndex }) => {
-          const exams =
-            assignmentsByCell
-              .get(dailyCellKey(dayIndex, slotIndex))
-              ?.filter((exam) => exam.classroomId === classroomId) ?? []
+          const exams = getClassroomSlotExams(
+            assignmentsByCell.get(dailyCellKey(dayIndex, slotIndex)),
+            classroomId,
+          )
           return exams.length > 0 ? (
             <ul className="space-y-1.5">
               {exams.map((exam, index) => (
@@ -239,11 +239,7 @@ function ClassroomMatrix({
                     type="button"
                     onClick={() => onSelectCourse(exam.courseId)}
                     className="w-full rounded-[var(--radius-control)] border border-[var(--color-primary-200)] bg-[var(--color-primary-50)] px-2.5 py-2 text-left transition-colors hover:border-[var(--color-accent-500)] hover:bg-[var(--color-accent-50)]"
-                    title={
-                      language === 'tr'
-                        ? `${exam.courseId} sınav detayını ve öğrenci listesini gör`
-                        : `Inspect ${exam.courseId} details and student roster`
-                    }
+                    title={copy.inspectCourseTitle(exam.courseId)}
                   >
                     <p className="font-semibold text-[var(--color-primary-900)]">{exam.courseId}</p>
                     <p className="mt-0.5 text-xs text-[var(--color-ink-secondary)] tabular-nums">
