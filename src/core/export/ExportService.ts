@@ -15,7 +15,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import ExcelJS from 'exceljs'
-import { NotImplementedError } from '../../shared/errors'
 import type { ClassroomDto, ExportScope } from '../../shared/ipcTypes'
 import { getSlotLabel } from '../config/defaults'
 import { DEFAULT_APP_SETTINGS, formatExamDayDate, type AppSettings } from '../config/settings'
@@ -73,6 +72,18 @@ const TEXT = {
     exams: 'Exams',
     roomsUsed: 'Classrooms used',
     studentsWithExams: 'Students with exams',
+    documentTitle: 'Exam schedule',
+    sections: {
+      Summary: 'Summary',
+      Courses: 'Exams by course',
+      Classrooms: 'Exams by classroom',
+      Students: 'Exams by student',
+      DailySlots: 'Daily schedule',
+      Rosters: 'Seating lists',
+      Matrix: 'Day / slot overview',
+    } as Record<string, string>,
+    studentList: 'students',
+    attendance: 'attendance sheet',
   },
   tr: {
     day: (n: number) => `${n}. gün`,
@@ -98,6 +109,18 @@ const TEXT = {
     exams: 'Sınav sayısı',
     roomsUsed: 'Kullanılan sınıf',
     studentsWithExams: 'Sınavı olan öğrenci',
+    documentTitle: 'Sınav programı',
+    sections: {
+      Summary: 'Özet',
+      Courses: 'Derslere göre sınavlar',
+      Classrooms: 'Sınıflara göre sınavlar',
+      Students: 'Öğrencilere göre sınavlar',
+      DailySlots: 'Günlük program',
+      Rosters: 'Oturma listeleri',
+      Matrix: 'Gün / oturum tablosu',
+    } as Record<string, string>,
+    studentList: 'öğrenci listesi',
+    attendance: 'yoklama listesi',
   },
 }
 
@@ -119,7 +142,7 @@ class TableContext {
   readonly text: Text
   readonly settings: AppSettings
   readonly exams: ExamAssignment[]
-  private readonly language: 'tr' | 'en'
+  readonly language: 'tr' | 'en'
   private readonly capacities: Map<string, number>
 
   constructor(
@@ -416,6 +439,109 @@ async function writeWorkbook(
   await workbook.xlsx.writeFile(filePath)
 }
 
+// slots as rows, days as columns; a cell lists every exam held in that slot
+function matrixTable(ctx: TableContext, dayIndex?: number): ExportTable {
+  const days = dayIndex === undefined ? [...Array(ctx.schedule.daysCount).keys()] : [dayIndex]
+  const rows: string[][] = []
+  for (let slot = 0; slot < ctx.schedule.slotsPerDay; slot++) {
+    const cells = days.map((day) =>
+      ctx.exams
+        .filter((exam) => exam.timeSlot.dayIndex === day && exam.timeSlot.slotIndex === slot)
+        .map((exam) => `${exam.courseId} (${exam.classroomId})`)
+        .join('\n'),
+    )
+    rows.push([ctx.slot(slot), ...cells])
+  }
+  return { name: 'Matrix', headers: [ctx.text.time, ...days.map((day) => ctx.day(day))], rows }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function sectionTitle(ctx: TableContext, name: string): string {
+  const t = ctx.text
+  const known = t.sections[name]
+  if (known) return known
+  const day = /^Day_(\d+)$/.exec(name)
+  if (day) return ctx.day(Number(day[1]) - 1)
+  if (name.endsWith('_Students')) return `${name.slice(0, -9)} – ${t.studentList}`
+  if (name.endsWith('_Attendance')) return `${name.slice(0, -11)} – ${t.attendance}`
+  return name
+}
+
+const PRINT_CSS = `
+@page { size: A4; margin: 14mm 12mm 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; color: #111; }
+header { border-bottom: 2px solid #1f4e79; padding-bottom: 6px; margin-bottom: 12px; }
+header h1 { margin: 0; font-size: 16pt; color: #1f4e79; }
+header p { margin: 2px 0 0; color: #444; }
+section + section { break-before: page; }
+h2 { font-size: 12pt; margin: 0 0 6px; }
+table { width: 100%; border-collapse: collapse; }
+thead { display: table-header-group; }
+th { background: #1f4e79; color: #fff; text-align: left; }
+th, td { border: 1px solid #999; padding: 3px 5px; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: #f2f5f9; }
+td.sign { width: 30%; height: 22px; }
+table.matrix { table-layout: fixed; font-size: 8pt; }
+table.matrix th:first-child { width: 12%; }
+table.matrix td { vertical-align: top; height: 28px; }
+`
+
+function renderHtml(ctx: TableContext, tables: ExportTable[]): string {
+  const t = ctx.text
+  const { institutionName, examTermTitle } = ctx.settings.system
+  const subtitle = [examTermTitle, `${t.generated}: ${formatTimestamp(new Date())}`]
+    .filter(Boolean)
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join('')
+  const sections = tables.map((table) => {
+    const signColumn = table.headers.indexOf(t.signature)
+    const head = table.headers.map((title) => `<th>${escapeHtml(title)}</th>`).join('')
+    const body = table.rows.length
+      ? table.rows
+          .map((row) => {
+            const cells = row.map((cell, index) =>
+              index === signColumn
+                ? '<td class="sign"></td>'
+                : `<td>${escapeHtml(cell).replaceAll('\n', '<br>')}</td>`,
+            )
+            return `<tr>${cells.join('')}</tr>`
+          })
+          .join('\n')
+      : `<tr><td colspan="${table.headers.length}">${escapeHtml(t.none)}</td></tr>`
+    return `<section>
+<h2>${escapeHtml(sectionTitle(ctx, table.name))}</h2>
+<table${table.name === 'Matrix' ? ' class="matrix"' : ''}><thead><tr>${head}</tr></thead>
+<tbody>
+${body}
+</tbody></table>
+</section>`
+  })
+  const title = institutionName || t.documentTitle
+  return `<!DOCTYPE html>
+<html lang="${ctx.language}">
+<head>
+<meta charset="utf-8">
+<title>${escapeHtml(`${t.documentTitle} – ${title}`)}</title>
+<style>${PRINT_CSS}</style>
+</head>
+<body>
+<header><h1>${escapeHtml(title)}</h1>${subtitle}</header>
+${sections.join('\n')}
+</body>
+</html>
+`
+}
+
 export class ExportService {
   /**
    * Converts the schedule into the four core tables shared by every export format:
@@ -524,12 +650,12 @@ export class ExportService {
    * The main process loads it in a hidden BrowserWindow and calls `webContents.printToPDF`.
    */
   buildPrintableHtml(schedule: Schedule, options?: DetailedExportOptions): string {
-    void schedule
-    void options
-    // TODO [D2-6 | Mehmet Çağan Karataş]: Render institution/term title, generation timestamp, and
-    // exam timetable sections as HTML tables with print CSS (`@page`, page breaks, escaped values).
-    // Acceptance: the resulting PDF is readable, properly formatted, and contains every exam.
-    throw new NotImplementedError('D2-6')
+    const ctx = new TableContext(schedule, options)
+    return renderHtml(ctx, [
+      summaryTable(ctx),
+      matrixTable(ctx),
+      ...this.buildTables(schedule, options),
+    ])
   }
 
   /**
@@ -538,10 +664,9 @@ export class ExportService {
    * single course breakdown, daily matrix, or full schedule package).
    */
   buildScopedPrintableHtml(schedule: Schedule, options: DetailedExportOptions): string {
-    void schedule
-    void options
-    // TODO [D2-6 | Mehmet Çağan Karataş]: Render scoped HTML using `buildScopedTables(schedule, options)`
-    // with clean print CSS (A4 layout, header metadata from `settings.system`, signature column when enabled).
-    throw new NotImplementedError('D2-6')
+    const ctx = new TableContext(schedule, options)
+    const tables = this.buildScopedTables(schedule, options)
+    if ((options.scope ?? 'full') === 'full') tables.splice(1, 0, matrixTable(ctx))
+    return renderHtml(ctx, tables)
   }
 }

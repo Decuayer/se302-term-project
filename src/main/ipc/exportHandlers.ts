@@ -18,10 +18,12 @@ import {
   type OpenDialogOptions,
   type SaveDialogOptions,
 } from 'electron'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import type { AppSettings } from '../../core/config/settings'
 import type { DetailedExportOptions, ExportService } from '../../core/export/ExportService'
 import type { Schedule } from '../../core/models/Schedule'
-import { NotImplementedError } from '../../shared/errors'
 import type {
   ClassroomDto,
   DetailedExportRequest,
@@ -71,15 +73,6 @@ async function handleExportDetailed(
     return fail('NOT_READY', 'Generate a schedule before exporting.')
   }
 
-  if (request.format === 'pdf') {
-    // TODO [D2-6 | Mehmet Çağan Karataş]:
-    //   For 'pdf': use `dialog.showSaveDialog` with `.pdf` filter, generate HTML via
-    //   `exportService.buildScopedPrintableHtml(...)`, load it in a hidden sandboxed
-    //   `BrowserWindow`, write `webContents.printToPDF({ printBackground: true, pageSize: 'A4' })`
-    //   to the chosen path, destroy the hidden window in `finally`, and return `ok({ saved: true, filePath })`.
-    throw new NotImplementedError('D2-6')
-  }
-
   const options: DetailedExportOptions = {
     scope: request.scope,
     targetId: request.targetId,
@@ -94,6 +87,14 @@ async function handleExportDetailed(
     .filter(Boolean)
     .join('-')
     .replace(/[^\w-]+/g, '_')
+
+  if (request.format === 'pdf') {
+    const filePath = await askSavePath(owner, `${baseName}.pdf`, 'PDF document', 'pdf')
+    if (!filePath) return ok({ saved: false, filePath: null })
+    const html = exportService.buildScopedPrintableHtml(schedule, options)
+    await writeFile(filePath, await printHtmlToPdf(html))
+    return ok({ saved: true, filePath })
+  }
 
   if (request.format === 'xlsx') {
     const filePath = await askSavePath(owner, `${baseName}.xlsx`, 'Excel workbook', 'xlsx')
@@ -138,4 +139,38 @@ async function askSavePath(
     ? await dialog.showSaveDialog(owner, dialogOptions)
     : await dialog.showSaveDialog(dialogOptions)
   return result.canceled || !result.filePath ? null : result.filePath
+}
+
+const PAGE_FOOTER =
+  '<div style="width:100%;font-size:8px;text-align:center;color:#666">' +
+  '<span class="pageNumber"></span> / <span class="totalPages"></span></div>'
+
+// temp file instead of a data: URL, large schedules can exceed its size limit
+async function printHtmlToPdf(html: string): Promise<Buffer> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'exam-pdf-'))
+  const htmlPath = path.join(dir, 'schedule.html')
+  const win = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      javascript: false,
+    },
+  })
+  try {
+    await writeFile(htmlPath, html, 'utf8')
+    await win.loadFile(htmlPath)
+    return await win.webContents.printToPDF({
+      pageSize: 'A4',
+      printBackground: true,
+      preferCSSPageSize: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: PAGE_FOOTER,
+    })
+  } finally {
+    win.destroy()
+    await rm(dir, { recursive: true, force: true })
+  }
 }
