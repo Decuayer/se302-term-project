@@ -4,15 +4,15 @@
 import Head from 'next/head'
 import Link from 'next/link'
 import type { ScheduleStatsDto } from '../../shared/ipcTypes'
+import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { isNavigationAvailable, NAVIGATION_ITEMS } from '../components/Layout/navigation'
-import { PageHeader } from '../components/PageHeader'
+import { Alert, Badge, Card, CardHeader, LinkButton, PageLayout } from '../components/ui'
 import { importCategories } from '../content/messages'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { demoMessages } from '../demo/messages'
+import { localizeBackendMessage, localizeRuleLabel, stripInternalCodes } from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
-import { ExportMenuButton } from '../components/ExportMenuButton'
-import { localizeBackendMessage } from '../lib/localizeError'
 
 const stats = [
   'elapsedMs',
@@ -34,164 +34,195 @@ export default function DashboardPage() {
     demo && lastResult?.success === false
       ? demoMessages[language].failure
       : lastResult?.errorMessage
-        ? localizeBackendMessage(lastResult.errorMessage, language)
+        ? stripInternalCodes(localizeBackendMessage(lastResult.errorMessage, language))
         : null
 
   return (
-    <div className="exam-dashboard">
+    <>
       <Head>
         <title>{`${text.dashboard} - Exam Scheduler`}</title>
       </Head>
-      <PageHeader title={text.dashboard} subtitle={text.dashboardSubtitle} />
-
-      <section className="exam-glass exam-panel" aria-labelledby="import-summary">
-        <div className="exam-panel-heading">
-          <h2 id="import-summary">{text.importStatus}</h2>
-          <Link href="/import" className="exam-primary-action">
+      <PageLayout
+        title={text.dashboard}
+        description={text.dashboardSubtitle}
+        actions={
+          <LinkButton href="/import" variant={schedule ? 'secondary' : 'primary'} size="md">
             {text.importData}
-          </Link>
-        </div>
-        {importStatus === null && <p className="exam-muted">{text.noImportStatus}</p>}
-        <ul className="exam-import-grid">
-          {importCategories.map((category) => {
-            const file = importStatus?.[category]
-            return (
-              <li key={category} className="exam-import-card">
-                <h3>{text[category]}</h3>
-                <p className="exam-status" data-status={file?.status}>
-                  {file ? text.status[file.status] : text.statusUnavailable}
-                </p>
-                {file?.status === 'accepted' && (
-                  <p className="exam-muted">
-                    {numbers.format(file.recordCount)} {text.records}
-                  </p>
+          </LinkButton>
+        }
+      >
+        <Card aria-labelledby="import-summary">
+          <CardHeader title={text.importStatus} headingId="import-summary" />
+          {importStatus === null && <p className="exam-muted">{text.noImportStatus}</p>}
+          <ul className="exam-import-grid">
+            {importCategories.map((category) => {
+              const file = importStatus?.[category]
+              return (
+                <li key={category} className="exam-import-card">
+                  <h3 className="text-sm font-semibold text-[var(--color-primary-900)]">
+                    {text[category]}
+                  </h3>
+                  <div>
+                    <Badge status={file?.status} dot>
+                      {file ? text.status[file.status] : text.statusUnavailable}
+                    </Badge>
+                  </div>
+                  {file?.status === 'accepted' && (
+                    <p className="type-caption tabular-nums">
+                      {numbers.format(file.recordCount)} {text.records}
+                    </p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+
+        <Card aria-labelledby="schedule-summary">
+          <CardHeader
+            title={text.lastResult}
+            headingId="schedule-summary"
+            actions={
+              lastResult ? (
+                <Badge status={lastResult.success ? 'accepted' : 'rejected'} dot>
+                  {lastResult.success ? text.generated : text.noValidSchedule}
+                </Badge>
+              ) : undefined
+            }
+          />
+          {lastResult ? (
+            <>
+              {resultMessage && (
+                <Alert
+                  variant={lastResult.success ? 'info' : 'error'}
+                  message={resultMessage}
+                  className="shadow-none"
+                />
+              )}
+              {!demo && lastResult.conflictReport && (
+                <Alert variant="error" title={text.conflictDetails} className="shadow-none">
+                  <div id="schedule-conflicts" className="exam-result-detail space-y-2">
+                    <p className="text-xs font-semibold text-[var(--color-ink-primary)]">
+                      {lastResult.conflictReport.blockedCourseIds.join(', ')}
+                    </p>
+                    <ul className="list-disc space-y-1 ps-4 text-xs text-[var(--color-ink-secondary)]">
+                      {lastResult.conflictReport.reasons.map(
+                        ({ courseId, rule, detail }, index) => (
+                          <li key={index}>
+                            <span className="font-semibold text-[var(--color-ink-primary)]">
+                              {courseId}
+                            </span>
+                            {' · '}
+                            <span className="font-medium text-[var(--color-error-700)]">
+                              {localizeRuleLabel(rule, language)}
+                            </span>
+                            {' · '}
+                            {stripInternalCodes(localizeBackendMessage(detail, language))}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  </div>
+                </Alert>
+              )}
+              {lastResult.relaxationsApplied.length > 0 ? (
+                <div className="exam-result-detail rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3.5">
+                  <h3 className="text-sm font-semibold text-[var(--color-primary-900)]">
+                    {text.adjustments}
+                  </h3>
+                  <ol className="text-[var(--color-ink-secondary)]">
+                    {lastResult.relaxationsApplied.map((step, index) => (
+                      <li key={index}>
+                        {step.kind === 'addDay' ? text.addedDay : text.addedSlot}
+                        {' · '}
+                        {text.dimensions(
+                          numbers.format(step.daysCount),
+                          numbers.format(step.slotsPerDay),
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                <p className="exam-muted">{text.noAdjustments}</p>
+              )}
+              {lastResult.stats && (
+                <dl className="exam-stat-grid">
+                  {stats.map((key) => {
+                    const value = lastResult.stats?.[key]
+                    return (
+                      <div key={key}>
+                        <dt>{text[key]}</dt>
+                        <dd>{value == null ? text.unavailable : numbers.format(value)}</dd>
+                      </div>
+                    )
+                  })}
+                </dl>
+              )}
+            </>
+          ) : (
+            <p className="exam-muted">{text.noRun}</p>
+          )}
+          {schedule && (
+            <>
+              <p className="exam-muted tabular-nums">
+                {text.currentSchedule} · {numbers.format(schedule.assignments.length)}{' '}
+                {text.assignments} ·{' '}
+                {text.dimensions(
+                  numbers.format(schedule.daysCount),
+                  numbers.format(schedule.slotsPerDay),
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-border-subtle)] pt-3">
+                <ExportMenuButton
+                  scope="full"
+                  variant="primary"
+                  label={language === 'tr' ? 'Tam Çizelgeyi Dışa Aktar' : 'Export Full Schedule'}
+                />
+                <ExportMenuButton
+                  scope="rosters"
+                  label={
+                    language === 'tr' ? 'Sınıf Yoklama Listeleri' : 'Classroom Attendance Rosters'
+                  }
+                />
+                <ExportMenuButton
+                  scope="courses"
+                  label={language === 'tr' ? 'Ders Çizelgesi' : 'Courses'}
+                />
+                <ExportMenuButton
+                  scope="classrooms"
+                  label={language === 'tr' ? 'Derslik Çizelgesi' : 'Classrooms'}
+                />
+                <ExportMenuButton
+                  scope="students"
+                  label={language === 'tr' ? 'Öğrenci Çizelgeleri' : 'Students'}
+                />
+              </div>
+            </>
+          )}
+        </Card>
+
+        <Card aria-labelledby="dashboard-views">
+          <CardHeader title={text.views} headingId="dashboard-views" />
+          {!schedule && <p className="exam-muted">{text.viewsLocked}</p>}
+          <ul className="exam-views">
+            {NAVIGATION_ITEMS.filter((item) => item.href !== '/home').map((item) => (
+              <li key={item.href}>
+                {isNavigationAvailable(item, schedule, demo !== null) ? (
+                  <Link href={item.href} className="exam-view-link">
+                    <span>{text[item.label]}</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                ) : (
+                  <span className="exam-view-link" role="link" aria-disabled="true">
+                    <span>{text[item.label]}</span>
+                  </span>
                 )}
               </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <section className="exam-glass exam-panel" aria-labelledby="schedule-summary">
-        <div className="exam-panel-heading">
-          <h2 id="schedule-summary">{text.lastResult}</h2>
-        </div>
-        {lastResult ? (
-          <>
-            <p className="exam-status" data-status={lastResult.success ? 'accepted' : 'rejected'}>
-              {lastResult.success ? text.generated : text.noValidSchedule}
-            </p>
-            {resultMessage && <p className="exam-muted">{resultMessage}</p>}
-            {!demo && lastResult.conflictReport && (
-              <div id="schedule-conflicts" className="exam-result-detail">
-                <h3>{text.conflictDetails}</h3>
-                <p>{lastResult.conflictReport.blockedCourseIds.join(', ')}</p>
-                <ul>
-                  {lastResult.conflictReport.reasons.map(({ courseId, rule, detail }, index) => (
-                    <li key={index}>
-                      {courseId} · {rule} · {detail}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {lastResult.relaxationsApplied.length > 0 ? (
-              <div className="exam-result-detail">
-                <h3>{text.adjustments}</h3>
-                <ol>
-                  {lastResult.relaxationsApplied.map((step, index) => (
-                    <li key={index}>
-                      {step.kind === 'addDay' ? text.addedDay : text.addedSlot}
-                      {' · '}
-                      {text.dimensions(
-                        numbers.format(step.daysCount),
-                        numbers.format(step.slotsPerDay),
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ) : (
-              <p className="exam-muted">{text.noAdjustments}</p>
-            )}
-            {lastResult.stats && (
-              <dl className="exam-stat-grid">
-                {stats.map((key) => {
-                  const value = lastResult.stats?.[key]
-                  return (
-                    <div key={key}>
-                      <dt>{text[key]}</dt>
-                      <dd>{value == null ? text.unavailable : numbers.format(value)}</dd>
-                    </div>
-                  )
-                })}
-              </dl>
-            )}
-          </>
-        ) : (
-          <p className="exam-muted">{text.noRun}</p>
-        )}
-        {schedule && (
-          <>
-            <p className="exam-muted">
-              {text.currentSchedule} · {numbers.format(schedule.assignments.length)}{' '}
-              {text.assignments} ·{' '}
-              {text.dimensions(
-                numbers.format(schedule.daysCount),
-                numbers.format(schedule.slotsPerDay),
-              )}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-              <ExportMenuButton
-                scope="full"
-                variant="primary"
-                label={language === 'tr' ? 'Tam Çizelgeyi Dışa Aktar' : 'Export Full Schedule'}
-              />
-              <ExportMenuButton
-                scope="rosters"
-                label={
-                  language === 'tr' ? 'Sınıf Yoklama Listeleri' : 'Classroom Attendance Rosters'
-                }
-              />
-              <ExportMenuButton
-                scope="courses"
-                label={language === 'tr' ? 'Ders Çizelgesi' : 'Courses'}
-              />
-              <ExportMenuButton
-                scope="classrooms"
-                label={language === 'tr' ? 'Sınıf Çizelgesi' : 'Classrooms'}
-              />
-              <ExportMenuButton
-                scope="students"
-                label={language === 'tr' ? 'Öğrenci Çizelgeleri' : 'Students'}
-              />
-            </div>
-          </>
-        )}
-      </section>
-
-      <section className="exam-glass exam-panel" aria-labelledby="dashboard-views">
-        <div className="exam-panel-heading">
-          <h2 id="dashboard-views">{text.views}</h2>
-        </div>
-        {!schedule && <p className="exam-muted">{text.viewsLocked}</p>}
-        <ul className="exam-views">
-          {NAVIGATION_ITEMS.filter((item) => item.href !== '/home').map((item) => (
-            <li key={item.href}>
-              {isNavigationAvailable(item, schedule, demo !== null) ? (
-                <Link href={item.href} className="exam-view-link">
-                  {text[item.label]}
-                  <span aria-hidden="true">→</span>
-                </Link>
-              ) : (
-                <span className="exam-view-link" role="link" aria-disabled="true">
-                  {text[item.label]}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+            ))}
+          </ul>
+        </Card>
+      </PageLayout>
+    </>
   )
 }

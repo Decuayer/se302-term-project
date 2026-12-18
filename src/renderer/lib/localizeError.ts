@@ -142,3 +142,48 @@ export function localizeIpcError(
   if (detail && localizedDetail !== detail.trim()) return localizedDetail
   return `${base} (${localizedDetail})`
 }
+
+const RULE_LABELS: Record<Language, Record<string, string>> = {
+  en: {
+    'SR-01': 'Daily exam limit (max 2 per day)',
+    'SR-02': 'No consecutive exam slots',
+    'SR-03': 'Classroom capacity',
+    'SR-04': 'No overlapping student exams',
+    'SR-05': 'No overlapping classroom exams',
+    'SR-06': 'Balanced exam days',
+    'SR-07': 'Balanced classroom usage',
+    'SR-08': 'Valid schedule guarantee',
+  },
+  tr: {
+    'SR-01': 'Günlük sınav sınırı (en fazla 2 sınav)',
+    'SR-02': 'Ardışık oturum yasağı',
+    'SR-03': 'Derslik kapasitesi',
+    'SR-04': 'Öğrenci çakışma yasağı',
+    'SR-05': 'Derslik çakışma yasağı',
+    'SR-06': 'Dengeli sınav günleri',
+    'SR-07': 'Dengeli derslik kullanımı',
+    'SR-08': 'Geçerli çizelge güvencesi',
+  },
+}
+
+/**
+ * Translates internal rule codes (e.g. "SR-03" or "SR-03/SR-05") to plain user-facing wording.
+ */
+export function localizeRuleLabel(rule: string, language: Language): string {
+  const labels = RULE_LABELS[language]
+  return rule
+    .split('/')
+    .map((part) => labels[part.trim()] ?? part.trim())
+    .join(' · ')
+}
+
+/**
+ * Removes parenthesized internal reference codes (e.g. "(SR-02)", "(D-04)", "(task D3-4)")
+ * from backend diagnostic strings before displaying them in the UI.
+ */
+export function stripInternalCodes(text: string): string {
+  return text
+    .replace(/\s*\((?:task\s+)?(?:D[1-6]-\d+|T-0|D-\d{2}|FR-\d+|NFR-\d+|SR-\d{2})\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}

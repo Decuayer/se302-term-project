@@ -66,8 +66,8 @@ registerIpcHandlers({
   const mainWindow = createWindow('main', {
     width: 1280,
     height: 800,
-    minWidth: 960,
-    minHeight: 600,
+    minWidth: 1024,
+    minHeight: 700,
     title: 'Exam Scheduler',
     webPreferences: {
       preload: path.join(import.meta.dirname, 'preload.js'),

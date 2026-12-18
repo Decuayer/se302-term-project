@@ -78,7 +78,7 @@ test.describe('Exam Scheduler', () => {
       })
       const importStatus = await window.evaluate(() => globalThis.window.api.getImportStatus())
       if (!importStatus.ok && importStatus.error.code === 'NOT_IMPLEMENTED') {
-        await expect(window.getByText(/backend import service.*D2-4/)).toBeVisible()
+        await expect(window.getByText(/temporarily unavailable/i)).toBeVisible()
       }
       const students = window.locator('[data-category="students"]')
       await expect(students.getByRole('button', { name: 'Choose file' })).toBeEnabled()
@@ -394,7 +394,7 @@ test('SR-08 / D3-6: an impossible dataset shows a conflict report instead of an 
     const conflicts = page.locator('#schedule-conflicts')
     await expect(conflicts).toBeVisible()
     await expect(conflicts).toContainText('CourseCode_')
-    await expect(conflicts).toContainText('SR-03')
+    await expect(conflicts).toContainText('Classroom capacity')
 
     // Help page has Table of Contents and FAQ (#21)
     await openPage(page, 'Help')

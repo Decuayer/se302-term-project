@@ -93,8 +93,7 @@ export const messages = {
     importSubtitle: 'Review the four datasets before generating an exam schedule.',
     importStatusFailure: {
       desktopRequired: 'Open the desktop app to import files and check their status.',
-      backendPending:
-        'Import status is unavailable while the backend import service is being implemented (D2-4).',
+      backendPending: 'Import status is temporarily unavailable.',
       loadFailed: 'Import status could not be loaded.',
     },
     schedulingSetup: 'Exam period and schedule generation',
@@ -242,8 +241,7 @@ export const messages = {
     importStatusFailure: {
       desktopRequired:
         'Dosyaları içe aktarmak ve durumlarını görmek için masaüstü uygulamasını açın.',
-      backendPending:
-        'Arka uçtaki içe aktarma servisi (D2-4) tamamlandığında dosya durumu gösterilecek.',
+      backendPending: 'İçe aktarma durumu geçici olarak kullanılamıyor.',
       loadFailed: 'İçe aktarma durumu yüklenemedi.',
     },
     schedulingSetup: 'Sınav dönemi ve çizelge oluşturma',

@@ -6,11 +6,11 @@
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
  */
 import Head from 'next/head'
-import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { useLanguage } from '../components/LanguageProvider'
 import { useSetupSession } from '../components/Onboarding/SetupSession'
 import { SetupWizard } from '../components/Onboarding/SetupWizard'
+import { Button, LinkButton } from '../components/ui'
 import { importCategories } from '../content/messages'
 import { useAppStore } from '../store/useAppStore'
 
@@ -36,23 +36,24 @@ export default function HomePage() {
       {step === null ? (
         <section className="exam-welcome exam-glass" aria-labelledby="exam-welcome-title">
           <div className="exam-welcome-copy">
-            <p className="exam-muted">{text.university}</p>
+            <p className="type-caption tracking-wide uppercase">{text.university}</p>
             <h1 id="exam-welcome-title" tabIndex={-1}>
               Exam <span>Scheduler</span>
             </h1>
-            <p className="exam-welcome-description">{text.welcome}</p>
+            <p className="exam-welcome-description type-body">{text.welcome}</p>
             <div className="exam-welcome-actions">
-              <button
-                type="button"
+              <Button
                 ref={beginButton}
-                className="exam-primary-action"
+                variant="primary"
+                size="md"
                 onClick={() => setStep(0)}
+                className="min-h-11 px-5 text-base"
               >
                 {text.begin} <span aria-hidden="true">→</span>
-              </button>
-              <Link href="/dashboard" className="exam-text-link">
+              </Button>
+              <LinkButton href="/dashboard" variant="secondary" size="md" className="min-h-11">
                 {text.openDashboard}
-              </Link>
+              </LinkButton>
             </div>
           </div>
           <ol className="exam-welcome-steps" aria-label={text.setup}>
@@ -63,7 +64,7 @@ export default function HomePage() {
                   <span className="exam-step-number" data-complete={accepted} aria-hidden="true">
                     {accepted ? '✓' : index + 1}
                   </span>
-                  {text[category]}
+                  <span>{text[category]}</span>
                   {accepted && <span className="sr-only"> · {text.status.accepted}</span>}
                 </li>
               )

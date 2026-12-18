@@ -2,10 +2,6 @@ import { useMemo, useState } from 'react'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
-import { useAppStore } from '../store/useAppStore'
-import { EmptyState } from './EmptyState'
-import { useEntityDetail } from './EntityDetailDrawer'
-import { ExportMenuButton } from './ExportMenuButton'
 import { indexDailySchedule } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
 import {
@@ -15,11 +11,16 @@ import {
   summarizeStudentExams,
   type StudentExam,
 } from '../lib/studentSchedule'
+import { useAppStore } from '../store/useAppStore'
 import styles from '../styles/studentSchedule.module.css'
 import { DataTable, type DataTableColumn } from './DataTable'
+import { EmptyState } from './EmptyState'
+import { useEntityDetail } from './EntityDetailDrawer'
+import { ExportMenuButton } from './ExportMenuButton'
 import { useLanguage } from './LanguageProvider'
 import { PageHeader } from './PageHeader'
 import { StudentCalendarCard } from './StudentCalendarCard'
+import { Badge, Button, Card, CardHeader, FormField, Input, Select } from './ui'
 
 const messages = {
   en: {
@@ -97,8 +98,6 @@ const messages = {
   },
 }
 
-const fieldClass = 'min-h-11 w-full rounded-md border border-slate-500 bg-white px-3 py-2'
-
 export function StudentScheduleView() {
   const { language, text } = useLanguage()
   const { demo, dispatch } = useDemo()
@@ -110,9 +109,7 @@ export function StudentScheduleView() {
   return (
     <div className={styles.page}>
       <PageHeader title={text.studentSchedule} subtitle={text.studentSubtitle} />
-      <div className="print:hidden">
-        <DemoModeControl />
-      </div>
+      <DemoModeControl />
       {demo && (
         <p className="hidden font-bold print:mb-3 print:block" lang="en">
           DEMO DATA
@@ -130,13 +127,13 @@ export function StudentScheduleView() {
           message={demo ? copy.demoEmpty : copy.realEmpty}
           action={
             demo ? (
-              <button
-                type="button"
-                className="exam-primary-action justify-self-start"
+              <Button
+                variant="primary"
+                className="justify-self-start"
                 onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
               >
                 {copy.loadDemo}
-              </button>
+              </Button>
             ) : undefined
           }
         />
@@ -166,7 +163,7 @@ function StudentTimetable({
   const [query, setQuery] = useState('')
   const [requestedId, setRequestedId] = useState<string | null>(null)
 
-  if (ids.length === 0) return <p className="exam-panel exam-glass">{copy.noStudents}</p>
+  if (ids.length === 0) return <Card>{copy.noStudents}</Card>
 
   const selectedId = requestedId !== null && ids.includes(requestedId) ? requestedId : ids[0]
   const matches = filterStudentIds(ids, query)
@@ -182,7 +179,7 @@ function StudentTimetable({
         row.courseId ? (
           <button
             type="button"
-            className="font-medium text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
+            className="exam-text-link"
             onClick={() => openEntity({ kind: 'course', id: row.courseId })}
           >
             {row.courseId}
@@ -214,7 +211,7 @@ function StudentTimetable({
         row.classroomId ? (
           <button
             type="button"
-            className="font-medium text-[var(--exam-navy)] underline underline-offset-2 hover:text-[var(--exam-orange)]"
+            className="exam-text-link"
             onClick={() => openEntity({ kind: 'classroom', id: row.classroomId })}
           >
             {row.classroomId}
@@ -227,32 +224,26 @@ function StudentTimetable({
   ]
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <section className="exam-panel exam-glass print:hidden" aria-label={copy.studentId}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="student-search" className="mb-1 block font-medium">
-              {copy.search}
-            </label>
-            <input
+    <div className="grid w-full min-w-0 gap-5">
+      <Card aria-label={copy.studentId} className="print:hidden">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            label={copy.search}
+            htmlFor="student-search"
+            helperText={copy.searchHint}
+            helperId="student-search-hint"
+          >
+            <Input
               id="student-search"
               type="search"
-              className={fieldClass}
               aria-describedby="student-search-hint"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
-            <p className="exam-muted mt-1" id="student-search-hint">
-              {copy.searchHint}
-            </p>
-          </div>
-          <div>
-            <label htmlFor="student-id" className="mb-1 block font-medium">
-              {copy.studentId}
-            </label>
-            <select
+          </FormField>
+          <FormField label={copy.studentId} htmlFor="student-id">
+            <Select
               id="student-id"
-              className={fieldClass}
               aria-describedby="student-search-results"
               aria-controls="student-timetable"
               disabled={matches.length === 0}
@@ -267,18 +258,17 @@ function StudentTimetable({
                   {id}
                 </option>
               ))}
-            </select>
-            <p className="exam-muted mt-1" id="student-search-results" role="status">
+            </Select>
+            <p className="type-caption" id="student-search-results" role="status">
               {matches.length > 0 ? copy.matches(numbers.format(matches.length)) : copy.noMatches}
             </p>
-          </div>
+          </FormField>
         </div>
 
-        {/* Clickable student quick-list pills */}
         {matches.length > 0 && (
-          <div className="mt-1 border-t border-slate-200 pt-2.5">
-            <p className="mb-1.5 text-xs font-medium text-slate-600">{copy.quickPick}</p>
-            <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+          <div className="border-t border-[var(--color-border-subtle)] pt-3">
+            <p className="type-caption mb-2">{copy.quickPick}</p>
+            <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto py-1 pe-1">
               {matches.slice(0, 40).map((id) => {
                 const count = byStudent.get(id)?.length ?? 0
                 const active = id === selectedId
@@ -287,70 +277,77 @@ function StudentTimetable({
                     key={id}
                     type="button"
                     onClick={() => setRequestedId(id)}
-                    className={`rounded-md border px-2 py-0.5 text-xs font-medium transition ${
+                    className={[
+                      'rounded-[var(--radius-control)] border px-2.5 py-1 text-xs font-medium transition-colors',
                       active
-                        ? 'border-[var(--exam-orange)] bg-orange-50 font-semibold text-[var(--exam-navy)]'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
-                    }`}
+                        ? 'border-[var(--color-accent-500)] bg-[var(--color-accent-50)] font-semibold text-[var(--color-primary-900)]'
+                        : 'border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] text-[var(--color-ink-secondary)] hover:border-[var(--color-primary-500)]',
+                    ].join(' ')}
                   >
                     {id}{' '}
-                    <span className="text-[10px] text-slate-400">({numbers.format(count)})</span>
+                    <span className="text-[11px] text-[var(--color-ink-muted)] tabular-nums">
+                      ({numbers.format(count)})
+                    </span>
                   </button>
                 )
               })}
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="exam-panel exam-glass" aria-labelledby="student-summary-title">
-        <div className="exam-panel-heading">
-          <h2 id="student-summary-title">{copy.summary}</h2>
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <button
-              type="button"
-              className="exam-secondary-action"
-              onClick={() => openEntity({ kind: 'student', id: selectedId })}
-            >
-              {copy.inspectStudent}
-            </button>
-            <ExportMenuButton scope="student" targetId={selectedId} label={copy.exportStudent} />
-            <ExportMenuButton scope="students" label={copy.exportAllStudents} />
-            <button type="button" className="exam-secondary-action" onClick={() => window.print()}>
-              {copy.print}
-            </button>
-          </div>
-        </div>
+      <Card aria-labelledby="student-summary-title">
+        <CardHeader
+          title={copy.summary}
+          headingId="student-summary-title"
+          actions={
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button
+                variant="secondary"
+                onClick={() => openEntity({ kind: 'student', id: selectedId })}
+              >
+                {copy.inspectStudent}
+              </Button>
+              <ExportMenuButton scope="student" targetId={selectedId} label={copy.exportStudent} />
+              <ExportMenuButton scope="students" label={copy.exportAllStudents} />
+              <Button variant="secondary" onClick={() => window.print()}>
+                {copy.print}
+              </Button>
+            </div>
+          }
+        />
         <div
           aria-live="polite"
-          className="rounded-md border-s-2 border-[var(--exam-orange)] bg-brand-50 p-3"
+          className="rounded-[12px] border border-[var(--color-primary-200)] border-s-4 border-s-[var(--color-accent-500)] bg-[var(--color-primary-50)] p-4"
         >
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div>
-              <dt className="exam-muted">{copy.studentId}</dt>
+          <dl className="grid grid-cols-2 gap-4 text-sm text-[var(--color-primary-900)] lg:grid-cols-4">
+            <div className="space-y-0.5">
+              <dt className="type-caption">{copy.studentId}</dt>
               <dd className="font-semibold">{selectedId}</dd>
             </div>
-            <div>
-              <dt className="exam-muted">{copy.exams}</dt>
-              <dd className="font-semibold">{numbers.format(rows.length)}</dd>
+            <div className="space-y-0.5">
+              <dt className="type-caption">{copy.exams}</dt>
+              <dd className="font-semibold tabular-nums">{numbers.format(rows.length)}</dd>
+            </div>
+            <div className="space-y-0.5">
+              <dt className="type-caption">{incompleteDays ? copy.knownDays : copy.days}</dt>
+              <dd className="font-semibold tabular-nums">{numbers.format(dayCount)}</dd>
             </div>
             <div>
-              <dt className="exam-muted">{incompleteDays ? copy.knownDays : copy.days}</dt>
-              <dd className="font-semibold">{numbers.format(dayCount)}</dd>
-            </div>
-            <div>
-              <dt className="exam-muted">{copy.checks}</dt>
-              <dd className="font-semibold">
-                {issues.length > 0
-                  ? copy.flagged(numbers.format(issues.length))
-                  : incompleteTiming
-                    ? text.unavailable
-                    : copy.noIssues}
+              <dt className="type-caption">{copy.checks}</dt>
+              <dd className="mt-1">
+                {issues.length > 0 ? (
+                  <Badge variant="error">{copy.flagged(numbers.format(issues.length))}</Badge>
+                ) : incompleteTiming ? (
+                  <Badge variant="warning">{text.unavailable}</Badge>
+                ) : (
+                  <Badge variant="success">{copy.noIssues}</Badge>
+                )}
               </dd>
             </div>
           </dl>
           {issues.length > 0 && (
-            <ul className="mt-3 list-disc space-y-1 ps-5 text-sm">
+            <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-[var(--color-error-700)]">
               {issues.map(({ type, dayIndex }) => (
                 <li key={`${dayIndex}-${type}`}>
                   {formatDay(dayIndex)} · {copy.issues[type]}
@@ -358,17 +355,21 @@ function StudentTimetable({
               ))}
             </ul>
           )}
-          {rows.length === 0 && <p className="mt-2 font-medium">{copy.noExams}</p>}
+          {rows.length === 0 && (
+            <p className="mt-2 text-sm font-medium text-[var(--color-ink-primary)]">
+              {copy.noExams}
+            </p>
+          )}
           {incompleteTiming && <p className="exam-muted mt-2">{copy.incomplete}</p>}
         </div>
-        <p className="exam-muted">{copy.checksHint}</p>
-      </section>
+        <p className="type-caption">{copy.checksHint}</p>
+      </Card>
 
-      <section className="exam-panel exam-glass min-w-0" aria-labelledby="student-timetable-title">
-        <h2 id="student-timetable-title">{copy.timetable}</h2>
+      <Card aria-labelledby="student-timetable-title">
+        <CardHeader title={copy.timetable} headingId="student-timetable-title" />
         <div
           id="student-timetable"
-          className={`${styles.tableRegion} overflow-x-auto rounded-md border border-slate-200 [&_table]:min-w-[30rem] [&_table]:text-base [&_th]:bg-brand-50 [&_th]:text-[var(--exam-navy)]`}
+          className={styles.tableRegion}
           role="region"
           aria-labelledby="student-timetable-title"
           tabIndex={0}
@@ -380,10 +381,11 @@ function StudentTimetable({
             emptyMessage={copy.noExams}
           />
         </div>
-      </section>
-      <section className="exam-panel exam-glass print:hidden">
-        <h2>{copy.calendar}</h2>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      </Card>
+
+      <Card className="print:hidden">
+        <CardHeader title={copy.calendar} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: schedule.daysCount }, (_, dayIndex) => (
             <StudentCalendarCard
               key={dayIndex}
@@ -395,7 +397,7 @@ function StudentTimetable({
             />
           ))}
         </div>
-      </section>
+      </Card>
     </div>
   )
 }

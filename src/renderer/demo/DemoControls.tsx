@@ -1,4 +1,5 @@
 import { useLanguage } from '../components/LanguageProvider'
+import { Alert, Button, Card } from '../components/ui'
 import { useDemo } from './DemoProvider'
 import { demoMessages } from './messages'
 
@@ -10,33 +11,49 @@ export function DemoModeControl() {
   if (!available) return null
 
   return (
-    <section className="exam-panel exam-glass mb-4" aria-label={copy.mode}>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={copy.mode}>
-        <button
-          type="button"
-          className="exam-secondary-action aria-pressed:border-[var(--exam-navy)] aria-pressed:bg-brand-50"
-          aria-pressed={demo === null}
-          onClick={exitDemo}
+    <Card aria-label={copy.mode} className="print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-control)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-muted)] p-1"
+          role="group"
+          aria-label={copy.mode}
         >
-          {copy.real}
-        </button>
-        <button
-          type="button"
-          className="exam-secondary-action aria-pressed:border-[var(--exam-navy)] aria-pressed:bg-brand-50"
-          aria-pressed={demo !== null}
-          disabled={loading || entryBlocked}
-          onClick={enterDemo}
-        >
-          {copy.demo}
-        </button>
+          <button
+            type="button"
+            className={[
+              'min-h-9 rounded-[6px] px-3.5 py-1.5 text-sm font-semibold transition-colors',
+              demo === null
+                ? 'bg-[var(--color-primary-900)] text-white shadow-xs'
+                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-primary-900)]',
+            ].join(' ')}
+            aria-pressed={demo === null}
+            onClick={exitDemo}
+          >
+            {copy.real}
+          </button>
+          <button
+            type="button"
+            className={[
+              'min-h-9 rounded-[6px] px-3.5 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              demo !== null
+                ? 'bg-[var(--color-primary-900)] text-white shadow-xs'
+                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-primary-900)]',
+            ].join(' ')}
+            aria-pressed={demo !== null}
+            disabled={loading || entryBlocked}
+            onClick={enterDemo}
+          >
+            {copy.demo}
+          </button>
+        </div>
+        {loading && (
+          <p className="type-small text-[var(--color-ink-muted)]" role="status">
+            {copy.loading}
+          </p>
+        )}
       </div>
-      {loading && (
-        <p className="exam-muted" role="status">
-          {copy.loading}
-        </p>
-      )}
-      {loadFailed && <p role="alert">{copy.loadFailed}</p>}
-    </section>
+      {loadFailed && <Alert variant="error" message={copy.loadFailed} />}
+    </Card>
   )
 }
 
@@ -47,32 +64,40 @@ export function DemoBanner() {
   if (!demo) return null
 
   return (
-    <div className="sticky top-0 z-20 mb-4 rounded-lg border border-orange-300 bg-[#fff2e6] px-4 py-3 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-bold text-[var(--exam-navy)]" lang="en">
+    <div className="sticky top-0 z-20 print:hidden">
+      <Alert
+        variant="warning"
+        role="region"
+        title={
+          <span lang="en" className="font-bold tracking-wide text-[var(--color-primary-900)]">
             DEMO DATA
-          </p>
-          <p className="text-sm text-slate-700">{copy.banner}</p>
-        </div>
-        <button type="button" className="exam-secondary-action" onClick={exitDemo}>
-          {copy.exit}
-        </button>
-      </div>
-      {demo.progress.phase === 'searching' && (
-        <div className="mt-3">
-          <label htmlFor="demo-progress" className="text-sm font-medium">
-            {copy.scenarios.scheduling}
-            {demo.progress.percent !== null && ` · ${numbers.format(demo.progress.percent)}%`}
-          </label>
-          <progress
-            id="demo-progress"
-            max={100}
-            value={demo.progress.percent ?? undefined}
-            className="block h-3 w-full accent-[var(--exam-navy)]"
-          />
-        </div>
-      )}
+          </span>
+        }
+        message={copy.banner}
+        action={
+          <Button variant="secondary" size="sm" onClick={exitDemo}>
+            {copy.exit}
+          </Button>
+        }
+      >
+        {demo.progress.phase === 'searching' && (
+          <div className="mt-2">
+            <label
+              htmlFor="demo-progress"
+              className="text-xs font-semibold text-[var(--color-primary-900)]"
+            >
+              {copy.scenarios.scheduling}
+              {demo.progress.percent !== null && ` · ${numbers.format(demo.progress.percent)}%`}
+            </label>
+            <progress
+              id="demo-progress"
+              max={100}
+              value={demo.progress.percent ?? undefined}
+              className="mt-1 block h-2.5 w-full accent-[var(--color-primary-900)]"
+            />
+          </div>
+        )}
+      </Alert>
     </div>
   )
 }

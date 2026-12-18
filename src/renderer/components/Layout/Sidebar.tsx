@@ -2,8 +2,8 @@
  * @file Sidebar.tsx
  * @module renderer/components/Layout
  *
- * Responsibility: Left navigation between the dashboard, import screen, result views
- * and help.
+ * Responsibility: Left navigation between Home, Import, the four result views, Settings,
+ * and Help, with a collapsible icon-only mode for compact windows.
  *
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
  * References: architecture.png (Dashboard & Help Menu, Views Container), SRS Sec. 6
@@ -24,29 +24,54 @@ const utilityItems = NAVIGATION_ITEMS.filter(
   (item) => item.label === 'settings' || item.label === 'help',
 )
 
-export function Sidebar() {
+interface SidebarProps {
+  collapsed?: boolean
+  onToggleCollapse?: () => void
+}
+
+export function Sidebar({ collapsed = false, onToggleCollapse }: SidebarProps) {
   const { pathname } = useRouter()
   const { demo } = useDemo()
   const schedule = useDisplayedSchedule()
-  const { text } = useLanguage()
+  const { language, text } = useLanguage()
+
+  const toggleLabel = collapsed
+    ? language === 'tr'
+      ? 'Yan menüyü genişlet'
+      : 'Expand sidebar'
+    : language === 'tr'
+      ? 'Yan menüyü daralt'
+      : 'Collapse sidebar'
 
   function renderItem(item: NavigationItem) {
     const current = item.href === pathname ? 'page' : undefined
+    const labelText = text[item.label]
     const content = (
       <>
         <SidebarIcon name={item.icon} />
-        <span>{text[item.label]}</span>
+        <span className={collapsed ? 'sr-only' : 'truncate'}>{labelText}</span>
       </>
     )
 
     return (
-      <li key={item.href}>
+      <li key={item.href} data-tour-nav={item.label}>
         {isNavigationAvailable(item, schedule, demo !== null) ? (
-          <Link href={item.href} className="exam-nav-item" aria-current={current}>
+          <Link
+            href={item.href}
+            className="exam-nav-item"
+            aria-current={current}
+            title={collapsed ? labelText : undefined}
+          >
             {content}
           </Link>
         ) : (
-          <span className="exam-nav-item" role="link" aria-disabled="true" aria-current={current}>
+          <span
+            className="exam-nav-item"
+            role="link"
+            aria-disabled="true"
+            aria-current={current}
+            title={labelText}
+          >
             {content}
           </span>
         )}
@@ -55,13 +80,46 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="exam-sidebar">
-      <Link href="/home" className="exam-brand" aria-label={`Exam Scheduler · ${text.home}`}>
-        <Image src="/brand/ieu-logo-tr-2.png" alt={text.university} width={68} height={48} />
-        <span>
-          Exam <strong>Scheduler</strong>
-        </span>
-      </Link>
+    <aside className="exam-sidebar" data-tour="sidebar">
+      <div className="exam-sidebar-top">
+        <Link
+          href="/home"
+          className="exam-brand"
+          aria-label={`Exam Scheduler · ${text.home}`}
+          title={collapsed ? `Exam Scheduler · ${text.home}` : undefined}
+        >
+          <Image src="/brand/ieu-logo-tr-2.png" alt={text.university} width={40} height={36} />
+          {!collapsed && (
+            <span className="truncate">
+              Exam <strong>Scheduler</strong>
+            </span>
+          )}
+        </Link>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            className="exam-sidebar-toggle"
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            title={toggleLabel}
+            onClick={onToggleCollapse}
+          >
+            <svg
+              width={16}
+              height={16}
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              {collapsed ? <path d="M6 3.5 10.5 8 6 12.5" /> : <path d="M10 3.5 5.5 8 10 12.5" />}
+            </svg>
+          </button>
+        )}
+      </div>
       <nav className="exam-navigation" aria-label={text.navigation}>
         <ul className="exam-navigation-primary">{primaryItems.map(renderItem)}</ul>
         <ul className="exam-navigation-utility">{utilityItems.map(renderItem)}</ul>
