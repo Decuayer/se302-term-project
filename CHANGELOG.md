@@ -2,6 +2,49 @@
 
 All notable changes to Exam Scheduler, grouped by feature. Numbers refer to pull requests. The [Release workflow](.github/workflows/release.yml) publishes the section of the tagged version as the release notes.
 
+## [1.0.0] - 2026-12-18
+
+> **First production release (Milestone 3).** Exam Scheduler is now feature-complete for Student Affairs: import and validate the four university input files (or edit them directly in-app), configure scheduling priorities and period rules, generate a hard-constraint-verified exam timetable in a background worker, inspect it across all four views with search, sorting, pagination and detail drawers, and export complete or scoped schedules to CSV, Excel (`.xlsx`) and PDF.
+
+### Download
+
+| File                                 | Use                                                 |
+| ------------------------------------ | --------------------------------------------------- |
+| `Exam-Scheduler-Setup-1.0.0.exe`     | One-click installer, no administrator rights needed |
+| `Exam-Scheduler-1.0.0-portable.exe`  | Runs without installing                             |
+
+For 64-bit Windows 10 and 11. No other software (no Node.js, no database) is needed. The files are not code-signed: if Windows shows "Windows protected your PC", choose **More info** > **Run anyway**.
+
+### New since 0.2.0-rc.2
+
+- **Conflict report on unsolvable schedules (D3-6, SR-08):** When no valid timetable exists even after period relaxation, the app now builds a structured conflict report naming the blocked courses, affected students, and the exact mandatory rules (`SR-01`–`SR-05`) that prevented placement — and never displays an invalid schedule (#83).
+- **Full & scoped exports to CSV, Excel and PDF (D2-5, D2-6):** Export the complete schedule or any focused view (Courses, Classrooms, Students, Daily Slots, single entity, or classroom proctor attendance rosters with seat numbers and optional signature columns) to UTF-8 CSV (configurable `,` / `;` delimiter and BOM), styled multi-sheet Excel workbooks (`.xlsx`), and print-ready PDF reports with a daily slot matrix (#82, #85, #86).
+- **Configurable Algorithm & System Settings:** Dedicated Settings page with quick presets (*Balanced*, *Minimize Classrooms*, *Day Balance First*, *Chronological Packing*), lexicographic priority ordering, room strategy, course ordering, slot preference, multi-room toggle, period & relaxation bounds, optional calendar start date (with weekend skipping), institution/term branding, timeout control, and persistent storage with one-click reset to T-0 / D-10 defaults (#82).
+- **Post-Import Data Editor:** Inspect and edit students, courses, classrooms and enrollments directly inside the app with referential integrity checks, plus one-click export of edited datasets back to standard CSV files (#82).
+- **Interactive Entity Detail Drawers & Real Classroom Capacities (D5-3, #17):** Classroom cards and tables now display real capacities and occupancy percentages (`students / capacity`), including rooms with zero exams. Selecting a course, classroom, or student opens a detailed side drawer (#82).
+- **Balanced Room & Day Distribution (D4-4, D-10):** Updated soft-goal ranking balances exam load evenly across both days (`SR-06`) and equally fitting classrooms (`SR-07`), while keeping smallest-fitting-room selection (`D-04`) first (#79).
+- **DataTable Sorting, Instant Search & Pagination (D6-4):** All schedule tables support column sorting, instant filtering and configurable pagination (#80).
+- **Complete Student Search (D6-1, #19):** Every imported student — including students with no registered exams — is searchable in the Students view and shows a clear "no exams" state when applicable (#71).
+- **Flexible Attendance Parsing (D2-3, #51):** Attendance lists now accept semicolon (`;`) and whitespace separators in addition to commas (#81).
+- **Offline Help Guide, FAQ & Project Wiki (D5-6, D6-5):** Expanded offline in-app User Guide with table of contents and FAQ, plus updated GitHub Wiki documentation (#83).
+
+### Improvements & Bug Fixes
+
+- **Turkish error localization (D5-5, #22):** Backend, IPC and validation error messages are now properly localized in the Turkish interface (#83).
+- **Unused slot labels (D6-2, #52):** Daily matrix and result views consistently display `D-02` slot time labels (and localized `Ek oturum n` / `Extra slot n` labels) even for slots without exams (#76).
+- **Seat-map prototype removed (#23):** Removed the unused fictional seat-map prototype page and assets from production builds (#83).
+- **Live QA UI fixes:** Refined progress reporting, toast notifications, classroom view layout and daily schedule rendering (#83).
+
+### Performance & Quality
+
+- **Sample-data performance guarantee (D4-5):** Verified by automated test that the 20-course instructor sample solves in well under 5 seconds (~20–40 ms) with 0 hard-constraint violations (#75).
+- **Synthetic dataset generator & benchmark suite (D4-6):** Added `npm run dataset:generate` and `npm run benchmark` with stress tests up to 160 courses under the 60 s timeout (`D-05`) and documented results in `docs/benchmark.md` (#74, #77).
+- **End-to-end Playwright tests in CI (D6-6, #25):** Automated E2E tests covering SRS Section 7 run on every PR and push to `main` alongside `verify` (Linux), `verify-windows` (Windows) and the installed Windows package smoke test (#78).
+
+### Under the hood
+
+- Updated Milestone 3 design document draft, architecture/UML diagrams and README status to reflect the completed system (#70, #77, #83).
+
 ## [0.2.0-rc.2] - 2026-12-11
 
 > **Release candidate for testing. Exam Scheduler now generates real exam timetables.** Import the four files and choose **Generate Schedule**: the app places every exam, checks the timetable against every mandatory rule, and shows it only if no rule is broken. With the sample files you get 20 exams in 7 days with 6 slots per day. The app is not finished yet; see "Known limitations".
