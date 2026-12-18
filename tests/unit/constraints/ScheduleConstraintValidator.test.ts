@@ -1124,7 +1124,7 @@ describe('buildConflictReport [D3-6]', () => {
 
     const studentReport = buildConflictReport([blockedStudent], partial, [])
     expect(studentReport.affectedStudentIds).toEqual(['s2'])
-    expect(studentReport.reasons[0].rule).toBe('SR-01/SR-02')
+    expect(studentReport.reasons[0].rule).toBe('SR-02/SR-04')
     expect(studentReport.reasons[0].detail).toContain('PLACED')
 
     const roomReport = buildConflictReport([blockedRoom], partial, [])
