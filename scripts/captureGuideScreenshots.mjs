@@ -80,8 +80,12 @@ async function main() {
 
     // Dismiss first-run onboarding if present
     const skipTour = page.locator('[data-testid="onboarding-skip"]')
-    if (await skipTour.isVisible().catch(() => false)) {
+    try {
+      await skipTour.waitFor({ state: 'visible', timeout: 3_000 })
       await skipTour.click()
+      await skipTour.waitFor({ state: 'hidden', timeout: 3_000 })
+    } catch {
+      // Onboarding was not shown
     }
 
     await app.evaluate(({ BrowserWindow }) => {

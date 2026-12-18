@@ -967,7 +967,6 @@ export default function SettingsPage() {
         <Modal
           open={resetModalOpen}
           title={copy.resetModalTitle}
-          description={copy.resetModalDescription}
           onClose={() => setResetModalOpen(false)}
           closeLabel={copy.cancel}
           size="sm"
@@ -983,7 +982,7 @@ export default function SettingsPage() {
             </>
           }
         >
-          <p className="type-small text-[var(--color-ink-secondary)]">
+          <p className="type-body text-[var(--color-ink-secondary)]">
             {copy.resetModalDescription}
           </p>
         </Modal>
