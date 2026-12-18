@@ -27,7 +27,7 @@ import { useAppStore } from '../store/useAppStore'
 const naturalCompare = new Intl.Collator('en', { numeric: true }).compare
 
 export default function ClassroomsPage() {
-  const { language, text, numbers } = useLanguage()
+  const { text, numbers } = useLanguage()
   const copy = text.classroomView
   const { demo } = useDemo()
   const schedule = useDisplayedSchedule()
@@ -118,17 +118,14 @@ export default function ClassroomsPage() {
                     variant="secondary"
                     onClick={() => openEntity({ kind: 'classroom', id: classroomId })}
                   >
-                    {language === 'tr' ? 'Sınıf & Yoklama Detayı' : 'Inspect Room & Rosters'}
+                    {copy.inspectRoom}
                   </Button>
                   <ExportMenuButton
                     scope="classroom"
                     targetId={classroomId}
-                    label={language === 'tr' ? 'Bu Sınıfı Aktar' : 'Export Room'}
+                    label={copy.exportRoom}
                   />
-                  <ExportMenuButton
-                    scope="classrooms"
-                    label={language === 'tr' ? 'Tüm Sınıfları Aktar' : 'Export All Rooms'}
-                  />
+                  <ExportMenuButton scope="classrooms" label={copy.exportAllRooms} />
                 </div>
               </div>
 
@@ -160,8 +157,7 @@ export default function ClassroomsPage() {
                         </p>
                         <p className="mt-0.5 text-[var(--color-ink-muted)] tabular-nums">
                           {cap !== undefined ? `${numbers.format(cap)} ` : ''}
-                          {language === 'tr' ? 'koltuk' : 'seats'} · {numbers.format(exams)}{' '}
-                          {language === 'tr' ? 'sınav' : 'exams'}
+                          {copy.seats} · {numbers.format(exams)} {copy.exams}
                         </p>
                       </button>
                       <button
@@ -169,7 +165,7 @@ export default function ClassroomsPage() {
                         className="exam-text-link mt-2 self-start text-xs"
                         onClick={() => openEntity({ kind: 'classroom', id })}
                       >
-                        {language === 'tr' ? 'Öğrenci listesi →' : 'Roster details →'}
+                        {copy.rosterDetails}
                       </button>
                     </div>
                   )
@@ -239,11 +235,7 @@ function ClassroomMatrix({
                     type="button"
                     onClick={() => onSelectCourse(exam.courseId)}
                     className="w-full rounded-[var(--radius-control)] border border-[var(--color-primary-200)] bg-[var(--color-primary-50)] px-2.5 py-2 text-left transition-colors hover:border-[var(--color-accent-500)] hover:bg-[var(--color-accent-50)]"
-                    title={
-                      language === 'tr'
-                        ? `${exam.courseId} sınav detayını ve öğrenci listesini gör`
-                        : `Inspect ${exam.courseId} details and student roster`
-                    }
+                    title={copy.inspectCourseTitle(exam.courseId)}
                   >
                     <p className="font-semibold text-[var(--color-primary-900)]">{exam.courseId}</p>
                     <p className="mt-0.5 text-xs text-[var(--color-ink-secondary)] tabular-nums">

@@ -10,7 +10,7 @@
  */
 import { readFileSync, statSync } from 'node:fs'
 import { basename, extname } from 'node:path'
-import type { ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
+import type { ImportIssueCode, ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
 import type { Classroom } from '../models/Classroom'
 import type { Course } from '../models/Course'
 import type { Student } from '../models/Student'
@@ -26,8 +26,20 @@ const LABELS: Record<InputCategory, string> = {
   attendance: 'attendance lists',
 }
 
-function fileError(fileName: string, message: string): ImportIssueDto {
-  return { severity: 'error', fileName, lineNumber: null, message }
+function fileError(
+  fileName: string,
+  message: string,
+  code?: ImportIssueCode,
+  params?: Record<string, string | number>,
+): ImportIssueDto {
+  return {
+    severity: 'error',
+    fileName,
+    lineNumber: null,
+    message,
+    ...(code ? { code } : {}),
+    ...(params ? { params } : {}),
+  }
 }
 
 // "A, B, C and 4 more"
@@ -48,6 +60,8 @@ export function validateFileBasics(filePath: string, category: InputCategory): I
       fileError(
         fileName,
         `Unsupported file type "${extension || 'none'}". Choose the ${LABELS[category]} file as .csv or .txt.`,
+        'UNSUPPORTED_FILE_TYPE',
+        { extension: extension || 'none', category },
       ),
     ]
   }
@@ -55,17 +69,23 @@ export function validateFileBasics(filePath: string, category: InputCategory): I
   let size: number
   try {
     const stats = statSync(filePath)
-    if (!stats.isFile()) return [fileError(fileName, 'This is not a file.')]
+    if (!stats.isFile()) return [fileError(fileName, 'This is not a file.', 'NOT_A_FILE')]
     size = stats.size
   } catch {
-    return [fileError(fileName, 'The file cannot be found or opened.')]
+    return [fileError(fileName, 'The file cannot be found or opened.', 'FILE_NOT_FOUND')]
   }
-  if (size === 0) return [fileError(fileName, 'The file is empty.')]
+  if (size === 0) return [fileError(fileName, 'The file is empty.', 'FILE_EMPTY')]
 
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(filePath))
   } catch {
-    return [fileError(fileName, 'The file is not UTF-8 text. Save it as UTF-8 and try again.')]
+    return [
+      fileError(
+        fileName,
+        'The file is not UTF-8 text. Save it as UTF-8 and try again.',
+        'NOT_UTF8',
+      ),
+    ]
   }
   return []
 }
@@ -106,6 +126,8 @@ export function detectCategoryMismatch(
   return fileError(
     fileName,
     `This looks like the ${LABELS[guess]} file, not the ${LABELS[expected]} file. Choose the correct file for this card.`,
+    'CATEGORY_MISMATCH',
+    { actual: guess, expected },
   )
 }
 
@@ -129,6 +151,8 @@ export function validateCrossReferences(
       fileError(
         fileName,
         `${unknownCourses.length} course code(s) in the attendance lists are not in the courses file: ${listSome(unknownCourses)}.`,
+        'UNKNOWN_COURSES_IN_ATTENDANCE',
+        { count: unknownCourses.length, sample: listSome(unknownCourses) },
       ),
     )
   }
@@ -138,10 +162,13 @@ export function validateCrossReferences(
     for (const id of studentIds) if (!knownStudents.has(id)) unknownStudents.add(id)
   }
   if (unknownStudents.size > 0) {
+    const list = [...unknownStudents]
     issues.push(
       fileError(
         fileName,
-        `${unknownStudents.size} student ID(s) in the attendance lists are not in the students file: ${listSome([...unknownStudents])}.`,
+        `${unknownStudents.size} student ID(s) in the attendance lists are not in the students file: ${listSome(list)}.`,
+        'UNKNOWN_STUDENTS_IN_ATTENDANCE',
+        { count: unknownStudents.size, sample: listSome(list) },
       ),
     )
   }
@@ -155,6 +182,8 @@ export function validateCrossReferences(
       fileName,
       lineNumber: null,
       message: `${empty.length} course(s) have no registered students and need no exam: ${listSome(empty)}.`,
+      code: 'EMPTY_COURSES_WARNING',
+      params: { count: empty.length, sample: listSome(empty) },
     })
   }
   return issues
@@ -177,5 +206,7 @@ export function validateCapacityFeasibility(
       fileName,
       lineNumber: null,
       message: `${course.courseId} has ${course.registeredCount} students but all classrooms together seat only ${total}.`,
+      code: 'CAPACITY_EXCEEDED_WARNING' as const,
+      params: { courseId: course.courseId, count: course.registeredCount, total },
     }))
 }

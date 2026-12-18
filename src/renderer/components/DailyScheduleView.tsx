@@ -13,70 +13,13 @@ import { ExportMenuButton } from './ExportMenuButton'
 import { useLanguage } from './LanguageProvider'
 import { SlotCard } from './SlotCard'
 
-const messages = {
-  en: {
-    noSchedule: 'No schedule has been generated',
-    realEmpty: 'Import the required data files and generate a schedule to view the daily matrix.',
-    demoEmpty: 'Load the shared sample timetable to preview the daily matrix in Demo Mode.',
-    loadDemo: 'Load sample timetable',
-    noSlots: 'The current schedule does not contain any time slots.',
-    filter: 'Exam day',
-    allDays: 'All days',
-    day: (number: string) => `Day ${number}`,
-    timeSlot: 'Time slot',
-    occupied: 'Occupied',
-    available: 'Available',
-    legend: 'Slot status',
-    matrix: 'Daily exam timetable',
-    students: (number: string) => `${number} students`,
-    exams: (number: string) => `${number} exams`,
-    summary: (exams: string, days: string, slots: string) =>
-      `${exams} exams · ${days} days · ${slots} slots`,
-    print: 'Print',
-    printMenu: 'Print format',
-    readablePrint: 'Readable Print',
-    compactPrint: 'Compact Print',
-    generatedFrom: 'Generated from Exam Scheduler',
-    printedSelection: 'Printed selection',
-    examDetails: 'Exams',
-  },
-  tr: {
-    noSchedule: 'Henüz bir sınav çizelgesi oluşturulmadı',
-    realEmpty:
-      'Günlük oturum tablosunu görmek için gerekli veri dosyalarını içe aktarın ve çizelge oluşturun.',
-    demoEmpty:
-      'Demo Modunda günlük oturum tablosunu incelemek için ortak örnek çizelgeyi yükleyin.',
-    loadDemo: 'Örnek çizelgeyi yükle',
-    noSlots: 'Mevcut çizelgede görüntülenecek bir oturum bulunmuyor.',
-    filter: 'Sınav günü',
-    allDays: 'Tüm günler',
-    day: (number: string) => `${number}. gün`,
-    timeSlot: 'Oturum',
-    occupied: 'Dolu',
-    available: 'Uygun',
-    legend: 'Oturum durumu',
-    matrix: 'Günlük sınav çizelgesi',
-    students: (number: string) => `${number} öğrenci`,
-    exams: (number: string) => `${number} sınav`,
-    summary: (exams: string, days: string, slots: string) =>
-      `${exams} sınav · ${days} gün · ${slots} oturum`,
-    print: 'Yazdır',
-    printMenu: 'Çıktı biçimi',
-    readablePrint: 'Okunaklı Çıktı',
-    compactPrint: 'Kompakt Çıktı',
-    generatedFrom: 'Exam Scheduler tarafından oluşturuldu',
-    printedSelection: 'Yazdırılan seçim',
-    examDetails: 'Sınavlar',
-  },
-}
-
 type PrintMode = 'readable' | 'compact'
 
 export function DailyScheduleView() {
   const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
-  const { language } = useLanguage()
-  const copy = messages[language]
+  const { text } = useLanguage()
+  const copy = text.dailyView
 
   return (
     <div className={styles.page}>
@@ -137,7 +80,7 @@ function PrintMenu({
   copy,
   onPrint,
 }: {
-  copy: (typeof messages)['en']
+  copy: ReturnType<typeof useLanguage>['text']['dailyView']
   onPrint: (mode: PrintMode) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -204,7 +147,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
   const { demo } = useDemo()
   const { openEntity } = useEntityDetail()
   const periodSettings = useAppStore((state) => state.settings.period)
-  const copy = messages[language]
+  const copy = text.dailyView
   const [requestedDay, setRequestedDay] = useState<'all' | number>('all')
   const [printMode, setPrintMode] = useState<PrintMode>('readable')
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null)
@@ -253,12 +196,9 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
           <ExportMenuButton
             scope="daily"
             dayIndex={selectedDay === 'all' ? undefined : selectedDay}
-            label={language === 'tr' ? 'Matrisi Aktar' : 'Export Matrix'}
+            label={copy.exportMatrix}
           />
-          <ExportMenuButton
-            scope="rosters"
-            label={language === 'tr' ? 'Yoklama Listeleri' : 'Export Rosters'}
-          />
+          <ExportMenuButton scope="rosters" label={copy.exportRosters} />
           <PrintMenu
             copy={copy}
             onPrint={(mode) => {
@@ -399,12 +339,12 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                 className="exam-secondary-action"
                 onClick={() => openEntity({ kind: 'course', id: selectedCourse })}
               >
-                {language === 'tr' ? 'Öğrenci Listesi & Detaylar' : 'Student Roster & Details'}
+                {copy.rosterAndDetails}
               </button>
               <ExportMenuButton
                 scope="course"
                 targetId={selectedCourse}
-                label={language === 'tr' ? 'Dersi Aktar' : 'Export Course'}
+                label={copy.exportCourse}
               />
             </div>
           </div>
@@ -458,8 +398,8 @@ function PrintDocument({
   dayExamCounts: number[]
   schedule: ScheduleDto
 }) {
-  const { language, numbers } = useLanguage()
-  const copy = messages[language]
+  const { language, numbers, text } = useLanguage()
+  const copy = text.dailyView
   const visibleExamCount = visibleDays.reduce((count, day) => count + dayExamCounts[day], 0)
   const dayGroups = Array.from({ length: Math.ceil(visibleDays.length / 5) }, (_, index) =>
     visibleDays.slice(index * 5, index * 5 + 5),
@@ -595,7 +535,8 @@ function PrintAssignments({
   numbers: Intl.NumberFormat
   compact?: boolean
 }) {
-  if (assignments.length === 0) return <span aria-label="Empty">—</span>
+  const { text } = useLanguage()
+  if (assignments.length === 0) return <span aria-label={text.common.empty}>—</span>
 
   return (
     <ul data-compact={compact}>

@@ -20,7 +20,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
+import type { ImportIssueCode, ImportIssueDto, InputCategory } from '../../shared/ipcTypes'
 import { Classroom } from '../models/Classroom'
 import { Course } from '../models/Course'
 import { Student } from '../models/Student'
@@ -109,7 +109,14 @@ export class CsvParserService {
     // line number instead of being dropped.
     if (lines.length > 0 && /\s/.test(lines[0].text.split(';')[0].trim())) lines.shift()
     if (lines.length === 0) {
-      throw new ParseError('classrooms', fileName, null, 'The file contains no classrooms.')
+      throw new ParseError(
+        'classrooms',
+        fileName,
+        null,
+        'The file contains no classrooms.',
+        'NO_RECORDS',
+        { category: 'classrooms' },
+      )
     }
 
     const classrooms: Classroom[] = []
@@ -122,6 +129,8 @@ export class CsvParserService {
           fileName,
           lineNumber,
           `Expected "classroomId;capacity", found "${text}".`,
+          'INVALID_CLASSROOM_ROW',
+          { value: text },
         )
       }
       const [classroomId, capacityText] = parts
@@ -133,6 +142,8 @@ export class CsvParserService {
           fileName,
           lineNumber,
           `Capacity of ${classroomId} must be a positive integer, found "${capacityText}".`,
+          'INVALID_CAPACITY',
+          { classroomId, value: capacityText },
         )
       }
       if (this.isFirstOccurrence(firstSeenAt, classroomId, lineNumber, fileName, 'classroom')) {
@@ -151,8 +162,20 @@ export class CsvParserService {
   parseAttendance(filePath: string): AttendanceMap {
     const fileName = basename(filePath)
     this.warnings = []
-    const warn = (lineNumber: number, message: string): void => {
-      this.warnings.push({ severity: 'warning', fileName, lineNumber, message })
+    const warn = (
+      lineNumber: number,
+      message: string,
+      code: ImportIssueCode,
+      params?: Record<string, string | number>,
+    ): void => {
+      this.warnings.push({
+        severity: 'warning',
+        fileName,
+        lineNumber,
+        message,
+        code,
+        ...(params ? { params } : {}),
+      })
     }
 
     const lines = this.readNonEmptyLines(filePath, 'attendance')
@@ -168,15 +191,31 @@ export class CsvParserService {
       const { lineNumber, text } = lines[i]
       i++
       if (text.startsWith('[')) {
-        warn(lineNumber, 'Student list without a course code line; ignored.')
+        warn(
+          lineNumber,
+          'Student list without a course code line; ignored.',
+          'ATTENDANCE_MISSING_COURSE',
+        )
         continue
       }
       if (!ID_PATTERN.test(text)) {
-        warn(lineNumber, `Expected a course code, found "${text}"; ignored.`)
+        warn(
+          lineNumber,
+          `Expected a course code, found "${text}"; ignored.`,
+          'ATTENDANCE_INVALID_COURSE',
+          { value: text },
+        )
         continue
       }
       if (i >= lines.length || !lines[i].text.startsWith('[')) {
-        warn(lineNumber, `Course ${text} has no student list; ignored.`)
+        warn(
+          lineNumber,
+          `Course ${text} has no student list; ignored.`,
+          'ATTENDANCE_NO_STUDENT_LIST',
+          {
+            courseId: text,
+          },
+        )
         continue
       }
 
@@ -189,7 +228,14 @@ export class CsvParserService {
         i++
       }
       if (!listText.endsWith(']')) {
-        warn(listLine, `Student list of ${text} is not closed with "]".`)
+        warn(
+          listLine,
+          `Student list of ${text} is not closed with "]".`,
+          'ATTENDANCE_UNCLOSED_LIST',
+          {
+            courseId: text,
+          },
+        )
       }
 
       const studentIds: string[] = []
@@ -199,11 +245,21 @@ export class CsvParserService {
         const id = entry.replace(/^['"]|['"]$/g, '').trim()
         if (id === '') continue
         if (!ID_PATTERN.test(id)) {
-          warn(listLine, `Unreadable entry "${entry}" in the list of ${text}; ignored.`)
+          warn(
+            listLine,
+            `Unreadable entry "${entry}" in the list of ${text}; ignored.`,
+            'ATTENDANCE_UNREADABLE_ENTRY',
+            { value: entry, courseId: text },
+          )
           continue
         }
         if (inList.has(id)) {
-          warn(listLine, `Student ${id} appears twice in the list of ${text}; ignored.`)
+          warn(
+            listLine,
+            `Student ${id} appears twice in the list of ${text}; ignored.`,
+            'ATTENDANCE_DUPLICATE_STUDENT',
+            { studentId: id, courseId: text },
+          )
           continue
         }
         inList.add(id)
@@ -212,7 +268,12 @@ export class CsvParserService {
 
       const previous = firstSeenAt.get(text)
       if (previous !== undefined) {
-        warn(lineNumber, `Duplicate course "${text}" (first seen on line ${previous}); ignored.`)
+        warn(
+          lineNumber,
+          `Duplicate course "${text}" (first seen on line ${previous}); ignored.`,
+          'ATTENDANCE_DUPLICATE_COURSE',
+          { courseId: text, previousLine: previous },
+        )
         continue
       }
       firstSeenAt.set(text, lineNumber)
@@ -220,7 +281,14 @@ export class CsvParserService {
     }
 
     if (attendance.size === 0) {
-      throw new ParseError('attendance', fileName, null, 'The file contains no course lists.')
+      throw new ParseError(
+        'attendance',
+        fileName,
+        null,
+        'The file contains no course lists.',
+        'NO_RECORDS',
+        { category: 'attendance' },
+      )
     }
     return attendance
   }
@@ -250,11 +318,20 @@ export class CsvParserService {
           fileName,
           lineNumber: heading.lineNumber,
           message: `"${heading.text}" was read as a heading and skipped. If it is a ${label}, add a heading line above it.`,
+          code: 'HEADING_GUESSED',
+          params: { value: heading.text, category },
         })
       }
     }
     if (lines.length === 0) {
-      throw new ParseError(category, fileName, null, `The file contains no ${label}s.`)
+      throw new ParseError(
+        category,
+        fileName,
+        null,
+        `The file contains no ${label}s.`,
+        'NO_RECORDS',
+        { category },
+      )
     }
 
     const ids: string[] = []
@@ -266,6 +343,8 @@ export class CsvParserService {
           fileName,
           lineNumber,
           `Expected a single ${label}, found "${text}".`,
+          'INVALID_ID_ROW',
+          { category, value: text },
         )
       }
       if (this.isFirstOccurrence(firstSeenAt, text, lineNumber, fileName, label)) ids.push(text)
@@ -291,6 +370,8 @@ export class CsvParserService {
         fileName,
         lineNumber,
         message: `Duplicate ${label} "${id}" (first seen on line ${previous}); ignored.`,
+        code: 'DUPLICATE_ENTRY',
+        params: { value: id, previousLine: previous, label },
       })
       return false
     }
@@ -309,6 +390,8 @@ export class CsvParserService {
         basename(filePath),
         null,
         `The file cannot be read (${reason}).`,
+        'FILE_READ_FAILED',
+        { reason },
       )
     }
     return raw

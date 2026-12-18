@@ -62,7 +62,7 @@ export const demoMessages = {
     validate: 'Seçili örnekleri doğrula',
     finishImport: 'Demo içe aktarmasını tamamla',
     validationError:
-      'Noktalı virgülden sonra sınıf kapasitesi için pozitif bir tam sayı bekleniyor.',
+      'Noktalı virgülden sonra derslik kapasitesi için pozitif bir tam sayı bekleniyor.',
     importing: 'Örnek dosya içe aktarılıyor…',
     scheduling: 'İlerleme durumunu inceleyebilmeniz için simülasyon bekletiliyor.',
     ready: 'Dört örnek dosyanın tümü kabul edildi.',

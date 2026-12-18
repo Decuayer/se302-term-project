@@ -2,11 +2,17 @@
  * @file localizeError.ts
  * @module renderer/lib
  *
- * Responsibility: Maps IPC error codes and common English backend/parser/progress
- * messages to localized Turkish & English user-facing strings (#22, NFR-03, NFR-04).
- * English mode returns backend details verbatim so diagnostics stay exact.
+ * Responsibility: Maps every IpcErrorCode, ImportIssueCode, scheduling rule code,
+ * and backend/progress message to localized Turkish & English user-facing strings (#22, NFR-03, NFR-04).
+ * Raw English backend diagnostics are separated into optional `technicalDetails` so they
+ * appear only inside the Alert's collapsible Technical details disclosure.
  */
-import type { IpcErrorCode } from '../../shared/ipcTypes'
+import type {
+  ImportIssueCode,
+  ImportIssueDto,
+  InputCategory,
+  IpcErrorCode,
+} from '../../shared/ipcTypes'
 import type { Language } from '../content/messages'
 
 export const ALL_IPC_ERROR_CODES: readonly IpcErrorCode[] = [
@@ -21,6 +27,34 @@ export const ALL_IPC_ERROR_CODES: readonly IpcErrorCode[] = [
   'TIMEOUT',
   'WORKER_CRASHED',
   'INTERNAL_ERROR',
+]
+
+export const ALL_IMPORT_ISSUE_CODES: readonly ImportIssueCode[] = [
+  'UNSUPPORTED_FILE_TYPE',
+  'NOT_A_FILE',
+  'FILE_NOT_FOUND',
+  'FILE_EMPTY',
+  'NOT_UTF8',
+  'FILE_READ_FAILED',
+  'CATEGORY_MISMATCH',
+  'NO_RECORDS',
+  'INVALID_ID_ROW',
+  'INVALID_CLASSROOM_ROW',
+  'INVALID_CAPACITY',
+  'DUPLICATE_ENTRY',
+  'HEADING_GUESSED',
+  'ATTENDANCE_MISSING_COURSE',
+  'ATTENDANCE_INVALID_COURSE',
+  'ATTENDANCE_NO_STUDENT_LIST',
+  'ATTENDANCE_UNCLOSED_LIST',
+  'ATTENDANCE_UNREADABLE_ENTRY',
+  'ATTENDANCE_DUPLICATE_STUDENT',
+  'ATTENDANCE_DUPLICATE_COURSE',
+  'UNKNOWN_COURSES_IN_ATTENDANCE',
+  'UNKNOWN_STUDENTS_IN_ATTENDANCE',
+  'EMPTY_COURSES_WARNING',
+  'CAPACITY_EXCEEDED_WARNING',
+  'UNEXPECTED_PARSE_ERROR',
 ]
 
 export const IPC_ERROR_MESSAGES: Record<Language, Record<IpcErrorCode, string>> = {
@@ -52,6 +86,121 @@ export const IPC_ERROR_MESSAGES: Record<Language, Record<IpcErrorCode, string>> 
   },
 }
 
+const CATEGORY_LABELS: Record<Language, Record<InputCategory, string>> = {
+  en: {
+    students: 'students',
+    courses: 'courses',
+    classrooms: 'classrooms',
+    attendance: 'attendance lists',
+  },
+  tr: {
+    students: 'öğrenciler',
+    courses: 'dersler',
+    classrooms: 'derslikler',
+    attendance: 'devam listeleri',
+  },
+}
+
+function catLabel(value: string | number | undefined, language: Language): string {
+  const key = String(value ?? '') as InputCategory
+  return CATEGORY_LABELS[language][key] ?? String(value ?? '')
+}
+
+type IssueParams = Record<string, string | number>
+
+const IMPORT_ISSUE_FORMATTERS: Record<
+  Language,
+  Record<ImportIssueCode, (p: IssueParams) => string>
+> = {
+  en: {
+    UNSUPPORTED_FILE_TYPE: (p) =>
+      `Unsupported file type "${p.extension ?? ''}". Choose the ${catLabel(p.category, 'en')} file as .csv or .txt.`,
+    NOT_A_FILE: () => 'The selected path is not a regular file.',
+    FILE_NOT_FOUND: () => 'The file cannot be found or opened.',
+    FILE_EMPTY: () => 'The file is empty.',
+    NOT_UTF8: () => 'The file is not valid UTF-8 text. Save it as UTF-8 and try again.',
+    FILE_READ_FAILED: () => 'The file could not be read from disk.',
+    CATEGORY_MISMATCH: (p) =>
+      `This looks like the ${catLabel(p.actual, 'en')} file, not the ${catLabel(p.expected, 'en')} file. Choose the correct file for this card.`,
+    NO_RECORDS: (p) => `The file contains no ${catLabel(p.category, 'en')} records.`,
+    INVALID_ID_ROW: (p) =>
+      `Expected a single identifier without spaces or punctuation, found "${p.value ?? ''}".`,
+    INVALID_CLASSROOM_ROW: (p) => `Expected "classroomId;capacity", found "${p.value ?? ''}".`,
+    INVALID_CAPACITY: (p) =>
+      `Capacity of ${p.classroomId ?? ''} must be a positive integer, found "${p.value ?? ''}".`,
+    DUPLICATE_ENTRY: (p) =>
+      `Duplicate entry "${p.value ?? ''}" (first seen on line ${p.previousLine ?? ''}); ignored.`,
+    HEADING_GUESSED: (p) =>
+      `"${p.value ?? ''}" was read as a heading and skipped. If it is a data row, add a heading line above it.`,
+    ATTENDANCE_MISSING_COURSE: () => 'Student list without a course code line; ignored.',
+    ATTENDANCE_INVALID_COURSE: (p) => `Expected a course code, found "${p.value ?? ''}"; ignored.`,
+    ATTENDANCE_NO_STUDENT_LIST: (p) => `Course ${p.courseId ?? ''} has no student list; ignored.`,
+    ATTENDANCE_UNCLOSED_LIST: (p) => `Student list of ${p.courseId ?? ''} is not closed with "]".`,
+    ATTENDANCE_UNREADABLE_ENTRY: (p) =>
+      `Unreadable entry "${p.value ?? ''}" in the list of ${p.courseId ?? ''}; ignored.`,
+    ATTENDANCE_DUPLICATE_STUDENT: (p) =>
+      `Student ${p.studentId ?? ''} appears twice in the list of ${p.courseId ?? ''}; ignored.`,
+    ATTENDANCE_DUPLICATE_COURSE: (p) =>
+      `Duplicate course "${p.courseId ?? ''}" (first seen on line ${p.previousLine ?? ''}); ignored.`,
+    UNKNOWN_COURSES_IN_ATTENDANCE: (p) =>
+      `${p.count ?? 0} course code(s) in the attendance lists are not in the courses file: ${p.sample ?? ''}.`,
+    UNKNOWN_STUDENTS_IN_ATTENDANCE: (p) =>
+      `${p.count ?? 0} student ID(s) in the attendance lists are not in the students file: ${p.sample ?? ''}.`,
+    EMPTY_COURSES_WARNING: (p) =>
+      `${p.count ?? 0} course(s) have no registered students and need no exam: ${p.sample ?? ''}.`,
+    CAPACITY_EXCEEDED_WARNING: (p) =>
+      `${p.courseId ?? ''} has ${p.count ?? 0} students, but all classrooms together seat only ${p.total ?? 0}.`,
+    UNEXPECTED_PARSE_ERROR: () =>
+      'The file could not be read. Check that it is a valid input file.',
+  },
+  tr: {
+    UNSUPPORTED_FILE_TYPE: (p) =>
+      `Desteklenmeyen dosya türü "${p.extension ?? ''}". ${catLabel(p.category, 'tr')} dosyasını .csv veya .txt olarak seçin.`,
+    NOT_A_FILE: () => 'Seçilen yol geçerli bir dosya değil.',
+    FILE_NOT_FOUND: () => 'Dosya bulunamadı veya açılamadı.',
+    FILE_EMPTY: () => 'Dosya boş.',
+    NOT_UTF8: () =>
+      'Dosya geçerli UTF-8 metin biçiminde değil. UTF-8 olarak kaydedip tekrar deneyin.',
+    FILE_READ_FAILED: () => 'Dosya diskten okunamadı.',
+    CATEGORY_MISMATCH: (p) =>
+      `Bu dosya "${catLabel(p.expected, 'tr')}" yerine "${catLabel(p.actual, 'tr')}" dosyasına benziyor. Bu kart için doğru dosyayı seçin.`,
+    NO_RECORDS: (p) => `Dosyada ${catLabel(p.category, 'tr')} kaydı bulunamadı.`,
+    INVALID_ID_ROW: (p) =>
+      `Boşluk veya noktalama içermeyen tek bir kod bekleniyordu, bulunan: "${p.value ?? ''}".`,
+    INVALID_CLASSROOM_ROW: (p) =>
+      `"derslikKodu;kapasite" biçimi bekleniyordu, bulunan: "${p.value ?? ''}".`,
+    INVALID_CAPACITY: (p) =>
+      `"${p.classroomId ?? ''}" dersliğinin kapasitesi pozitif bir tam sayı olmalıdır (bulunan: "${p.value ?? ''}").`,
+    DUPLICATE_ENTRY: (p) =>
+      `Yinelenen kayıt "${p.value ?? ''}" (ilk olarak ${p.previousLine ?? ''}. satırda görüldü); yoksayıldı.`,
+    HEADING_GUESSED: (p) =>
+      `"${p.value ?? ''}" başlık satırı olarak okunup atlandı. Eğer bir veri satırıysa üzerine bir başlık satırı ekleyin.`,
+    ATTENDANCE_MISSING_COURSE: () => 'Ders kodu satırı olmayan öğrenci listesi; yoksayıldı.',
+    ATTENDANCE_INVALID_COURSE: (p) =>
+      `Ders kodu bekleniyordu, bulunan: "${p.value ?? ''}"; yoksayıldı.`,
+    ATTENDANCE_NO_STUDENT_LIST: (p) =>
+      `${p.courseId ?? ''} dersinin öğrenci listesi yok; yoksayıldı.`,
+    ATTENDANCE_UNCLOSED_LIST: (p) =>
+      `${p.courseId ?? ''} dersinin öğrenci listesi "]" ile kapatılmamış.`,
+    ATTENDANCE_UNREADABLE_ENTRY: (p) =>
+      `${p.courseId ?? ''} listesinde okunamayan kayıt "${p.value ?? ''}"; yoksayıldı.`,
+    ATTENDANCE_DUPLICATE_STUDENT: (p) =>
+      `${p.studentId ?? ''} öğrencisi ${p.courseId ?? ''} listesinde birden fazla kez geçiyor; yoksayıldı.`,
+    ATTENDANCE_DUPLICATE_COURSE: (p) =>
+      `Yinelenen ders "${p.courseId ?? ''}" (ilk olarak ${p.previousLine ?? ''}. satırda görüldü); yoksayıldı.`,
+    UNKNOWN_COURSES_IN_ATTENDANCE: (p) =>
+      `Devam listelerindeki ${p.count ?? 0} ders kodu dersler dosyasında bulunamadı: ${p.sample ?? ''}.`,
+    UNKNOWN_STUDENTS_IN_ATTENDANCE: (p) =>
+      `Devam listelerindeki ${p.count ?? 0} öğrenci numarası öğrenciler dosyasında bulunamadı: ${p.sample ?? ''}.`,
+    EMPTY_COURSES_WARNING: (p) =>
+      `${p.count ?? 0} derste kayıtlı öğrenci yok ve sınav gerekmiyor: ${p.sample ?? ''}.`,
+    CAPACITY_EXCEEDED_WARNING: (p) =>
+      `${p.courseId ?? ''} dersinde ${p.count ?? 0} öğrenci var ancak tüm dersliklerin toplam kapasitesi ${p.total ?? 0}.`,
+    UNEXPECTED_PARSE_ERROR: () =>
+      'Dosya okunamadı. Geçerli bir girdi dosyası olduğundan emin olun.',
+  },
+}
+
 const TR_PATTERNS: readonly [RegExp, (...args: string[]) => string][] = [
   [/^Schedule generated\.$/i, () => 'Sınav çizelgesi oluşturuldu.'],
   [
@@ -59,6 +208,9 @@ const TR_PATTERNS: readonly [RegExp, (...args: string[]) => string][] = [
     () => 'Zorunlu kuralları sağlayan geçerli bir çizelge oluşturulamadı.',
   ],
   [/^Preparing the input data…$/i, () => 'Girdi verileri hazırlanıyor…'],
+  [/^Starting the scheduler…$/i, () => 'Planlayıcı başlatılıyor…'],
+  [/^Searching for a valid schedule…$/i, () => 'Geçerli sınav çizelgesi aranıyor…'],
+  [/^Scheduler finished\.$/i, () => 'Planlayıcı tamamlandı.'],
   [
     /^Searching: (\d+) of (\d+) exams placed \((\d+) days × (\d+) slots\)…$/i,
     (_m, placed, total, days, slots) =>
@@ -84,27 +236,28 @@ const TR_PATTERNS: readonly [RegExp, (...args: string[]) => string][] = [
   [/^The file is empty\.$/i, () => 'Dosya boş.'],
   [/^The file contains no student IDs\.$/i, () => 'Dosyada öğrenci numarası bulunamadı.'],
   [/^The file contains no course codes\.$/i, () => 'Dosyada ders kodu bulunamadı.'],
-  [/^The file contains no classrooms\.$/i, () => 'Dosyada sınıf kaydı bulunamadı.'],
+  [/^The file contains no classrooms\.$/i, () => 'Dosyada derslik kaydı bulunamadı.'],
   [/^The file contains no attendance lists\.$/i, () => 'Dosyada devam listesi bulunamadı.'],
+  [/^The file contains no course lists\.$/i, () => 'Dosyada ders devam listesi bulunamadı.'],
   [
-    /^This looks like the (\w+) file, not the (\w+) file\. Choose the correct file for this card\.$/i,
+    /^This looks like the (.+) file, not the (.+) file\. Choose the correct file for this card\.$/i,
     (_m, actual, expected) =>
       `Bu dosya "${expected}" yerine "${actual}" dosyasına benziyor. Bu kart için doğru dosyayı seçin.`,
   ],
   [
     /^Capacity of (.+) must be a positive integer, found "([^"]*)"\.$/i,
     (_m, room, found) =>
-      `"${room}" sınıfının kapasitesi pozitif bir tam sayı olmalıdır (bulunan: "${found}").`,
+      `"${room}" dersliğinin kapasitesi pozitif bir tam sayı olmalıdır (bulunan: "${found}").`,
   ],
   [
     /^(\d+) student ID\(s\) in the attendance lists are not in the students file: (.+)\.$/i,
     (_m, count, list) =>
-      `Devam listelerindeki ${count} öğrenci numarası öğrenci dosyasında bulunamadı: ${list}.`,
+      `Devam listelerindeki ${count} öğrenci numarası öğrenciler dosyasında bulunamadı: ${list}.`,
   ],
   [
     /^(\d+) course code\(s\) in the attendance lists are not in the courses file: (.+)\.$/i,
     (_m, count, list) =>
-      `Devam listelerindeki ${count} ders kodu ders dosyasında bulunamadı: ${list}.`,
+      `Devam listelerindeki ${count} ders kodu dersler dosyasında bulunamadı: ${list}.`,
   ],
   [/^Exported: (.+)$/i, (_m, filePath) => `Dışa aktarıldı: ${filePath}`],
 ]
@@ -124,6 +277,65 @@ export function localizeBackendMessage(message: string, language: Language): str
   return message
 }
 
+export interface LocalizedErrorView {
+  summary: string
+  technicalDetails?: string
+}
+
+/**
+ * Maps an ImportIssueDto (using its stable `code` and `params` when available, or fallback
+ * text matching) to a localized user-facing summary plus optional raw English technical detail.
+ */
+export function localizeImportIssue(issue: ImportIssueDto, language: Language): LocalizedErrorView {
+  const location =
+    issue.lineNumber !== null ? `${issue.fileName}:${issue.lineNumber}` : issue.fileName
+  if (issue.code && IMPORT_ISSUE_FORMATTERS[language][issue.code]) {
+    const summary = IMPORT_ISSUE_FORMATTERS[language][issue.code](issue.params ?? {})
+    const rawDetail = issue.message.trim()
+    const showTech =
+      rawDetail.length > 0 &&
+      rawDetail !== summary &&
+      (language === 'tr' || issue.code === 'FILE_READ_FAILED')
+    return {
+      summary,
+      ...(showTech ? { technicalDetails: `${location} · ${rawDetail}` } : {}),
+    }
+  }
+  const translated = localizeBackendMessage(issue.message, language)
+  const rawDetail = issue.message.trim()
+  const showTech = language === 'tr' && rawDetail.length > 0 && translated === issue.message
+  return {
+    summary: translated,
+    ...(showTech ? { technicalDetails: `${location} · ${rawDetail}` } : {}),
+  }
+}
+
+/**
+ * Maps an IPC error code and optional English backend detail into a localized user-facing
+ * summary plus optional `technicalDetails` for collapsible Alert disclosures (#22).
+ */
+export function localizeIpcErrorStructured(
+  code: IpcErrorCode,
+  detail: string | undefined,
+  language: Language,
+): LocalizedErrorView {
+  const base = IPC_ERROR_MESSAGES[language][code]
+  const raw = detail?.trim() ?? ''
+  if (!raw) return { summary: base }
+
+  const localizedDetail = stripInternalCodes(localizeBackendMessage(raw, language))
+  if (language === 'en') {
+    const clean = stripInternalCodes(raw)
+    if (clean === base || !clean) return { summary: base }
+    return { summary: clean, technicalDetails: raw !== clean ? raw : undefined }
+  }
+
+  if (localizedDetail !== raw && localizedDetail !== base) {
+    return { summary: localizedDetail, technicalDetails: raw }
+  }
+  return { summary: base, technicalDetails: raw }
+}
+
 /**
  * Localizes an IPC error by code and optional backend detail message (#22).
  */
@@ -138,7 +350,6 @@ export function localizeIpcError(
   }
   const base = IPC_ERROR_MESSAGES.tr[code]
   if (!localizedDetail || localizedDetail === base) return base
-  // If the detail was translated into Turkish (differs from original), show it directly.
   if (detail && localizedDetail !== detail.trim()) return localizedDetail
   return `${base} (${localizedDetail})`
 }
