@@ -190,34 +190,51 @@ Add to the first paragraph:
 
 ## 3 Graphical User Interface
 
-**Change:** the menu list, the sidebar paragraph, and a new paragraph on Demo Mode. The Import Data paragraph and Figures 12–14 stay. The figures may be replaced by screenshots of the real application.
+**Change:** the menu list, the sidebar and design-system paragraphs, the Settings architecture, the offline illustrated User Guide, and the first-run onboarding tour. Figures 12–19 correspond to the live application WebP screenshots bundled under `src/renderer/public/guide/{en,tr}/`.
 
-> The graphical user interface has one window with a native menu bar, a sidebar on the left and the current page on the right. The menu bar has the following actions:
+> The graphical user interface runs inside a single desktop window with a enforced minimum size of `1024×700` (scaling cleanly up to `1920×1080` and wider without horizontal page scrolling or right-hand layout gaps), a native menu bar, a collapsible left sidebar (`260 px` expanded / `72 px` icon-only mode), and a unified content container (`max-width: 1600 px`) on the right. The native menu bar provides:
 >
 > - File
->   - Import Data (Ctrl+O)
->   - Settings (Ctrl+,)
+>   - Import Data (`Ctrl+O`)
+>   - Settings (`Ctrl+,`)
 >   - Exit
 > - View
 >   - Actual Size, Zoom In, Zoom Out
 >   - Toggle Full Screen
 > - Help
->   - User Guide (F1)
+>   - User Guide (`F1`)
+>   - Show Product Tour
 >   - About Exam Scheduler
 >
-> The About dialog shows the version, the course, the term, the university and the six team members. In development builds, View also contains Reload and Toggle Developer Tools.
+> The About dialog displays the product name, version, course, term, university, and the six team members. In development builds, View also includes Reload and Toggle Developer Tools.
 >
-> The sidebar contains Home, Import Data, Students, Courses, Classrooms, Daily Slots, Settings and Help. The result views unlock once a schedule exists. The Home page welcomes the user and leads through the import. On Import Data, an embedded Post-Import Data Editor allows editing imported students, courses, classroom capacities and enrollments in place with automatic referential integrity and CSV export. The Settings page exposes configurable lexicographic priority ordering, algorithm strategies, editable slot labels, optional calendar start date, relaxation limits, solver timeout, and export preferences (persisted via `electron-store`). The Dashboard, opened from Home, shows the status of the input files, the result of the last run (including period adjustments or the D3-6 conflict report), and scoped export actions. The interface can be switched between English and Turkish, and backend IPC/parser errors are localized in both languages (#22).
-
-Add after Figure 14:
-
-> All tables use the shared `DataTable` component (D6-4) with column sorting, instant text search, and configurable pagination, and every status is written as text as well as colour.
+> ### Design System & Consistent UI Primitives (`docs/md/ui-guidelines.md`)
 >
-> For development and demonstrations there is a Demo Mode, available only in development builds (`NODE_ENV=development`). It fills the views with a sample timetable that is always labelled "DEMO DATA", so it can never be taken for a real result (SR-08). The M2 `/seat-map` prototype with fictional data has been removed from production builds (#23).
-
-Replace the user-guide paragraph:
-
-> As the menu items show, there is a built-in Help document (D5-6, #21). It includes an interactive table of contents with anchor links, exact SRS Section 5 input file formats (including the classrooms heading rule), post-import editing, algorithm settings, scheduling rules, result views, CSV/Excel/PDF exports, and a multi-item FAQ covering common troubleshooting scenarios. It is bundled in English and Turkish and works completely offline.
+> Every screen is built on a single token and component system (`src/renderer/styles/globals.css` and `src/renderer/components/ui/`):
+>
+> - **Tokens:** WCAG AA-verified primary navy (`#003460`), accent orange (`#ff6900`, paired with dark ink `#1a0d00` on filled buttons for 7.2:1 contrast), neutral greys, and semantic success/warning/error/info palettes; a 6-step type scale (`28 / 20 / 17 / 15 / 14 / 12 px`); a 4/8 px spacing scale; unified radii (`16 px` cards, `8 px` controls); and two elevation shadow levels.
+> - **Shared primitives:** `PageLayout` (consistent page header, actions slot, and responsive full-width grid), `Card` (`CardHeader`, `CardBody`, `CardFooter`), `Button` / `LinkButton` (`primary`, `secondary`, `ghost`, `danger`), `Tabs` (segmented in-page navigation visually distinct from action buttons), `Modal` (Escape and backdrop close, focus trap, focus restoration), `Alert` (unified inline error/warning/info/success block with collapsible **Technical details** disclosure), `Toast` (bottom-right stack; errors stay until dismissed), `Badge`, `EmptyState`, `FormField` / `Input` / `Select` / `Checkbox`, and `DataTable` (column sorting, instant search, pagination, text-left/number-right alignment, sticky header, and card-contained horizontal scroll).
+> - **Plain user-facing wording:** Internal project reference codes (task IDs, decision IDs, requirement IDs, issue numbers) are removed from buttons, headings, banners, and error summaries; they appear solely as small muted reference tags inside the Help page's Glossary.
+>
+> ### Navigation, Views & Settings
+>
+> The sidebar contains Home, Import Data, Students, Courses, Classrooms, Daily Slots, Settings, and Help. Result views unlock once a schedule exists. On Import Data, an embedded Post-Import Data Editor allows editing imported students, courses, classroom capacities, and enrollments in place with automatic referential integrity and CSV export. The Dashboard, opened from Home, shows input readiness, the latest scheduling result (including automatic period adjustments or the `D3-6` conflict report), and scoped CSV/Excel/PDF exports.
+>
+> The **Settings** page separates navigation from persistence actions: a top segmented `Tabs` control switches between *Algorithm & Priorities*, *Exam Period & Extension*, and *System & Export*, while an opaque sticky footer bar displays the save status (*All changes saved* / *Unsaved changes*), a ghost *Reset to defaults* button (guarded by a confirmation `Modal`), and the primary *Save settings* button (disabled when nothing has changed). Every numeric and configuration input provides a label, helper text, and an explicit unit (`days`, `slots`, `seconds`, `weight`, `rows`).
+>
+> ### Bilingual Localization & Error Diagnostics (`#22`)
+>
+> Every user-facing string across all pages, components, tooltips, placeholders, aria labels, empty states, and dialogs is centralized in `src/renderer/content/messages.ts` in both Turkish (`tr`, standardized on `sınav`, `oturum`, `derslik`) and English (`en`), guarded by automated TR/EN key-parity and TypeScript AST no-hardcoded-strings unit tests. Every `IpcErrorCode` (11 codes) and `ImportIssueCode` (25 stable parser/validation codes with parameters such as filename, line number, and offending value) is mapped to a localized TR/EN message, while raw English backend diagnostics appear only inside the `Alert`'s collapsible *Technical details* disclosure. Failed runs link directly to the Dashboard conflict report.
+>
+> ### Offline Illustrated User Guide (`D5-6`, `#21`)
+>
+> Reachable from the sidebar and `Help > User Guide` (`F1`), the Help screen is a complete 10-section offline guide with a sticky side-navigation Table of Contents: Getting Started, Preparing Input Files (with styled CSV code blocks for all four formats and acceptance/rejection rules), Generating a Schedule, Reading the Result Views, Settings, Exporting Schedules, Rules and Terms (plain-language Glossary with muted specification references), Troubleshooting (every error message and recovery step), Frequently Asked Questions (10 items), and About & Keyboard Shortcuts. Tabular references use styled tables, and each walkthrough section embeds optimized localized WebP screenshots (`src/renderer/public/guide/{en,tr}/*.webp`, regenerated via `npm run docs:screenshots`).
+>
+> ### First-Run Onboarding Product Tour & Demo Mode
+>
+> On first launch, a skippable welcome `Modal` offers a 7-step guided tour with spotlight highlights and viewport-clamped popovers covering the sidebar, Import Data cards, Generate Schedule, Student/Course views, Daily Slots/Classrooms views, Settings, and Help. During the tour, Exam Scheduler activates a temporary, clearly labelled `DEMO DATA` preview so result views display a realistic 20-exam timetable without touching or overwriting real user data; finishing, skipping, or pressing `Escape` leaves Demo Mode, restores the previous state, and persists completion locally. Users can replay the tour anytime via the Help page (*Show the tour again*) or `Help > Show Product Tour`.
+>
+> Outside the tour, the manual Demo Mode switcher (`Real Mode` / `Demo Mode`, with *Load sample timetable* available on all four result pages) exists only in development builds (`NODE_ENV=development`). The M2 `/seat-map` prototype with fictional data has been removed from production navigation and builds (`#23`).
 
 ---
 
@@ -256,6 +273,13 @@ A short paragraph or appendix in the final document can list the decisions that 
 | 9 | Activity diagram of `backtrackSolver` | Redraw with the changes above | No file in `docs/diagram/` |
 | 10 | Run sequence | Keep the M2 figure with the changes above | No file in `docs/diagram/` |
 | 11 | Run state machine | Keep the M2 figure; "optimizing" is not reported | No file in `docs/diagram/` |
-| 12–14 | Import Data, Students, Daily Slots | Keep the M2 mock-ups, or screenshots of v1.0.0 | **[to be completed: screenshots after the VM run]** |
+| 12 | Home & Guided Setup | `src/renderer/public/guide/en/home.webp` | Current (regenerated via `npm run docs:screenshots`) |
+| 13 | Dashboard & Scoped Exports | `src/renderer/public/guide/en/dashboard.webp` | Current |
+| 14 | Import Data & Validation | `src/renderer/public/guide/en/import.webp` | Current |
+| 15 | Student Schedules | `src/renderer/public/guide/en/students.webp` | Current |
+| 16 | Course Schedules | `src/renderer/public/guide/en/courses.webp` | Current |
+| 17 | Classroom Schedules & Capacities | `src/renderer/public/guide/en/classrooms.webp` | Current |
+| 18 | Daily Slot Matrix | `src/renderer/public/guide/en/daily.webp` | Current |
+| 19 | Algorithm, Period & Export Settings | `src/renderer/public/guide/en/settings.webp` | Current |
 
 **Rendering:** each `.mmd` file in `docs/diagram/` gives its render command in the first lines, for example `npx -y @mermaid-js/mermaid-cli -i uml-engine.mmd -o uml-engine.png -b white`.

@@ -2,6 +2,27 @@
 
 All notable changes to Exam Scheduler, grouped by feature. Numbers refer to pull requests. The [Release workflow](.github/workflows/release.yml) publishes the section of the tagged version as the release notes.
 
+## [0.2.0-rc.3] - 2026-12-19
+
+> **Milestone 3 UI/UX overhaul release candidate.** Complete presentation-layer redesign with a unified WCAG AA design system, responsive `1024×700`–`1920×1080+` layout, separated Settings navigation and persistence bar, an illustrated 10-section offline User Guide, complete TR/EN localization with structured error diagnostics, and a skippable first-run 7-step product tour.
+
+### Download
+
+| File                                     | Use                                                 |
+| ---------------------------------------- | --------------------------------------------------- |
+| `Exam-Scheduler-Setup-0.2.0-rc.3.exe`    | One-click installer, no administrator rights needed |
+| `Exam-Scheduler-0.2.0-rc.3-portable.exe` | Runs without installing                             |
+
+For 64-bit Windows 10 and 11. No other software (no Node.js, no database) is needed. The files are not code-signed: if Windows shows "Windows protected your PC", choose **More info** > **Run anyway**.
+
+### New in 0.2.0-rc.3
+
+- **Unified Design System & Responsive Layout (#89):** Introduced WCAG AA color tokens (navy primary, orange accent, neutral greys, semantic states), a 6-step type scale, 4/8 px spacing, `PageLayout`, `Card`, `Button`, `Tabs`, `Modal`, `Alert`, `Badge`, `FormField`, and enhanced `DataTable` / `Toast` / `EmptyState`. Enforced a `1024×700` minimum window size, added a collapsible icon-only sidebar mode, fixed right-hand layout gaps across Home, Students, Settings, and Help, removed internal project codes from user-facing UI, and added `docs/md/ui-guidelines.md`.
+- **Settings Separation & Illustrated Offline Help Guide (#90, #21):** Replaced button-style Settings section switches with segmented `Tabs`, moved _Save settings_ / _Reset to defaults_ (with confirmation `Modal`) and save-state status into a sticky footer bar, and added labels, helper text, and units to every input. Rebuilt Help into a 10-section offline guide with sticky side-nav Table of Contents, styled CSV code blocks, plain-language Glossary, Troubleshooting table, 10 FAQs, Keyboard Shortcuts, and 16 localized WebP screenshots (`npm run docs:screenshots`).
+- **Complete TR/EN Localization & Structured Error Diagnostics (#91, #22):** Centralized all renderer copy into `src/renderer/content/messages.ts` with consistent Turkish terminology (`sınav`, `oturum`, `derslik`). Added 25 stable `ImportIssueCode` values with parameters alongside all 11 `IpcErrorCode` mappings; raw English diagnostics appear only inside collapsible _Technical details_ disclosures. Added automated TR/EN key-parity and TypeScript AST no-hardcoded-strings tests.
+- **First-Run 7-Step Onboarding Tour (#92):** Added a skippable welcome modal and 7-step spotlight product tour using clearly labelled temporary `DEMO DATA` previews without touching real user data, persisted locally and replayable from the Help page or `Help > Show Product Tour`.
+- **Acceptance & Visual QA Polish (#94, #17, #18, #23):** Added Demo Mode _Load sample timetable_ parity to Courses and Classrooms, extracted `classroomSchedule` helpers + unit tests (#17), verified full Import rejected → replace → accepted → remove E2E acceptance (#18), added a production guard test confirming no `/seat-map` route or page (#23), and fixed minor visual QA issues caught in the 144-screenshot before/after audit.
+
 ## [1.0.0] - 2026-12-18
 
 > **First production release (Milestone 3).** Exam Scheduler is now feature-complete for Student Affairs: import and validate the four university input files (or edit them directly in-app), configure scheduling priorities and period rules, generate a hard-constraint-verified exam timetable in a background worker, inspect it across all four views with search, sorting, pagination and detail drawers, and export complete or scoped schedules to CSV, Excel (`.xlsx`) and PDF.
