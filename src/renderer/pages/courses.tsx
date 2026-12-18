@@ -17,6 +17,7 @@ import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { Button, Card, CardHeader, FormField, Input, PageLayout, Select } from '../components/ui'
+import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
 import { slotLabel } from '../lib/slotLabels'
@@ -27,7 +28,7 @@ const naturalCompare = new Intl.Collator('en', { numeric: true }).compare
 export default function CoursesPage() {
   const { language, text, numbers } = useLanguage()
   const copy = text.courseView
-  const { demo } = useDemo()
+  const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
   const defaultPageSize = useAppStore((state) => state.settings.system.defaultPageSize)
@@ -159,8 +160,24 @@ export default function CoursesPage() {
         <title>{`${text.courseSchedule} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={text.courseSchedule} description={text.courseSubtitle}>
+        <DemoModeControl />
         {!schedule ? (
-          <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
+          demo ? (
+            <EmptyState
+              title={copy.noSchedule}
+              message={copy.demoEmpty}
+              action={
+                <Button
+                  variant="primary"
+                  onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
+                >
+                  {copy.loadDemo}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
+          )
         ) : rows.length === 0 ? (
           <Card>{copy.noExams}</Card>
         ) : (

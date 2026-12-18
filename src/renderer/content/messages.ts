@@ -74,6 +74,8 @@ export const messages = {
       subtitle: 'Exams held in each classroom by day and time slot.',
       importPrompt:
         'Import the required data files and generate a schedule to see classroom exams.',
+      demoEmpty: 'Load the shared sample timetable to explore classroom schedules in Demo Mode.',
+      loadDemo: 'Load sample timetable',
       noExams: 'The current schedule has no classroom assignments.',
       timetable: 'Classroom timetable',
       capacity: (seats: string) => `Capacity: ${seats}`,
@@ -109,6 +111,8 @@ export const messages = {
       dayNumber: (number: string) => `Day ${number}`,
       noSchedule: 'No schedule has been generated',
       importPrompt: 'Import the required data files and generate a schedule to see course exams.',
+      demoEmpty: 'Load the shared sample timetable to explore course schedules in Demo Mode.',
+      loadDemo: 'Load sample timetable',
       noExams: 'The current schedule has no course assignments.',
       noCourseCodes:
         'Course details require a course code. Available exam information is listed below.',
@@ -675,6 +679,9 @@ export const messages = {
       subtitle: 'Her derslikteki sınavları gün ve oturuma göre görüntüleyin.',
       importPrompt:
         'Dersliklerdeki sınavları görmek için gerekli dosyaları içe aktarıp çizelge oluşturun.',
+      demoEmpty:
+        'Demo Modunda derslik çizelgelerini incelemek için ortak örnek çizelgeyi yükleyin.',
+      loadDemo: 'Örnek çizelgeyi yükle',
       noExams: 'Mevcut çizelgede derslik ataması bulunmuyor.',
       timetable: 'Derslik çizelgesi',
       capacity: (seats: string) => `Kapasite: ${seats}`,
@@ -712,6 +719,8 @@ export const messages = {
       noSchedule: 'Henüz bir sınav çizelgesi oluşturulmadı',
       importPrompt:
         'Ders sınavlarını görmek için gerekli veri dosyalarını içe aktarın ve bir çizelge oluşturun.',
+      demoEmpty: 'Demo Modunda ders sınavlarını incelemek için ortak örnek çizelgeyi yükleyin.',
+      loadDemo: 'Örnek çizelgeyi yükle',
       noExams: 'Mevcut çizelgede ders ataması bulunmuyor.',
       noCourseCodes:
         'Ders ayrıntıları için ders kodu gerekir. Mevcut sınav bilgileri aşağıda listelenmiştir.',

@@ -39,6 +39,12 @@ test.describe('Demo navigation', () => {
     await sidebar.getByRole('link', { name: 'Courses', exact: true }).click()
     await expect(page).toHaveURL(/\/courses\/?$/)
     await expect(page.getByText('DEMO DATA', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Load sample timetable' })).toBeVisible()
+
+    await sidebar.getByRole('link', { name: 'Classrooms', exact: true }).click()
+    await expect(page).toHaveURL(/\/classrooms\/?$/)
+    await expect(page.getByText('DEMO DATA', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Load sample timetable' })).toBeVisible()
 
     await sidebar.getByRole('link', { name: 'Daily Slots', exact: true }).click()
     await expect(page).toHaveURL(/\/daily\/?$/)

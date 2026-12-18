@@ -366,6 +366,23 @@ test('SRS 7.1: an unsupported or malformed file shows a visible import error', a
       await expect(card.locator('[data-status="rejected"]')).toHaveText('Rejected')
       await expect(card.locator('.exam-file-issues')).toContainText(reason)
     }
+    // Malformed classrooms card reports filename and exact line number (#18)
+    const classroomsCard = page.locator('[data-category="classrooms"]')
+    await expect(classroomsCard.locator('.exam-file-issues')).toContainText(
+      'AllClassroomsAndTheirCapacities.csv:2',
+    )
+    await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+
+    // Replacing the rejected file with the valid sample accepts it and updates record count (#18)
+    await classroomsCard.locator('input[type="file"]').setInputFiles(SAMPLE_FILES.classrooms)
+    await expect(classroomsCard.locator('[data-status="accepted"]')).toContainText(
+      String(SAMPLE_COUNTS.classrooms),
+    )
+    await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+
+    // Removing the accepted file returns the card to Missing (#18)
+    await classroomsCard.getByRole('button', { name: 'Remove file' }).click()
+    await expect(classroomsCard.locator('[data-status="missing"]')).toHaveText('Missing')
     await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
 
     // the app keeps working: the other pages open and no renderer error occurred
