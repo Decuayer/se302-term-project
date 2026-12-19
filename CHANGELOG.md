@@ -2,26 +2,40 @@
 
 All notable changes to Exam Scheduler, grouped by feature. Numbers refer to pull requests. The [Release workflow](.github/workflows/release.yml) publishes the section of the tagged version as the release notes.
 
-## [0.2.0-rc.3] - 2026-12-19
+## [1.1.0] - 2026-12-19
 
-> **Milestone 3 UI/UX overhaul release candidate.** Complete presentation-layer redesign with a unified WCAG AA design system, responsive `1024×700`–`1920×1080+` layout, separated Settings navigation and persistence bar, an illustrated 10-section offline User Guide, complete TR/EN localization with structured error diagnostics, and a skippable first-run 7-step product tour.
+> **UI/UX Overhaul, First-Run Onboarding, Complete Bilingual Diagnostics & Multi-Page Wiki.** Builds directly on `v1.0.0` (following Semantic Versioning 2.0.0) with a unified WCAG AA design system, responsive `1024×700`–`1920×1080+` layout, separated Settings navigation and persistence bar, an illustrated 10-section offline User Guide, complete TR/EN localization with 25 structured import issue codes, a skippable 7-step first-run product tour, a multi-page Project Wiki, and full open-source repository documentation.
 
 ### Download
 
-| File                                     | Use                                                 |
-| ---------------------------------------- | --------------------------------------------------- |
-| `Exam-Scheduler-Setup-0.2.0-rc.3.exe`    | One-click installer, no administrator rights needed |
-| `Exam-Scheduler-0.2.0-rc.3-portable.exe` | Runs without installing                             |
+| File                                | Use                                                 |
+| ----------------------------------- | --------------------------------------------------- |
+| `Exam-Scheduler-Setup-1.1.0.exe`    | One-click installer, no administrator rights needed |
+| `Exam-Scheduler-1.1.0-portable.exe` | Runs without installing                             |
 
 For 64-bit Windows 10 and 11. No other software (no Node.js, no database) is needed. The files are not code-signed: if Windows shows "Windows protected your PC", choose **More info** > **Run anyway**.
 
-### New in 0.2.0-rc.3
+### Added
 
-- **Unified Design System & Responsive Layout (#89):** Introduced WCAG AA color tokens (navy primary, orange accent, neutral greys, semantic states), a 6-step type scale, 4/8 px spacing, `PageLayout`, `Card`, `Button`, `Tabs`, `Modal`, `Alert`, `Badge`, `FormField`, and enhanced `DataTable` / `Toast` / `EmptyState`. Enforced a `1024×700` minimum window size, added a collapsible icon-only sidebar mode, fixed right-hand layout gaps across Home, Students, Settings, and Help, removed internal project codes from user-facing UI, and added `docs/md/ui-guidelines.md`.
-- **Settings Separation & Illustrated Offline Help Guide (#90, #21):** Replaced button-style Settings section switches with segmented `Tabs`, moved _Save settings_ / _Reset to defaults_ (with confirmation `Modal`) and save-state status into a sticky footer bar, and added labels, helper text, and units to every input. Rebuilt Help into a 10-section offline guide with sticky side-nav Table of Contents, styled CSV code blocks, plain-language Glossary, Troubleshooting table, 10 FAQs, Keyboard Shortcuts, and 16 localized WebP screenshots (`npm run docs:screenshots`).
-- **Complete TR/EN Localization & Structured Error Diagnostics (#91, #22):** Centralized all renderer copy into `src/renderer/content/messages.ts` with consistent Turkish terminology (`sınav`, `oturum`, `derslik`). Added 25 stable `ImportIssueCode` values with parameters alongside all 11 `IpcErrorCode` mappings; raw English diagnostics appear only inside collapsible _Technical details_ disclosures. Added automated TR/EN key-parity and TypeScript AST no-hardcoded-strings tests.
-- **First-Run 7-Step Onboarding Tour (#92):** Added a skippable welcome modal and 7-step spotlight product tour using clearly labelled temporary `DEMO DATA` previews without touching real user data, persisted locally and replayable from the Help page or `Help > Show Product Tour`.
-- **Acceptance & Visual QA Polish (#94, #17, #18, #23):** Added Demo Mode _Load sample timetable_ parity to Courses and Classrooms, extracted `classroomSchedule` helpers + unit tests (#17), verified full Import rejected → replace → accepted → remove E2E acceptance (#18), added a production guard test confirming no `/seat-map` route or page (#23), and fixed minor visual QA issues caught in the 144-screenshot before/after audit.
+- **Unified WCAG AA Design System (#89):** Shared token system (navy primary, orange accent with high-contrast dark ink, neutral greys, semantic states, 6-step type scale, 4/8 px spacing, `16 px` card / `8 px` control radii) and reusable UI primitives (`PageLayout`, `Card`, `Button`, `Tabs`, `Modal`, `Alert`, `Badge`, `FormField`, upgraded `DataTable`, `Toast`, `EmptyState`), documented in `docs/md/ui-guidelines.md`.
+- **First-Run 7-Step Product Onboarding Tour (#92):** Skippable welcome modal and viewport-clamped spotlight tour highlighting the sidebar, Import Data cards, schedule generator, result views, Settings, and Help using clearly labelled temporary `DEMO DATA` previews without touching real user data. Persisted locally and replayable from the Help page (_Show the tour again_) or `Help > Show Product Tour`.
+- **Illustrated 10-Section Offline Help Guide (#90, #21):** Rebuilt Help with a sticky side-navigation Table of Contents, styled CSV format examples, plain-language Glossary (with muted spec references), Troubleshooting table, 10 FAQs, Keyboard Shortcuts, and 16 localized WebP screenshots (`npm run docs:screenshots`).
+- **Structured Import & IPC Error Codes (#91, #22):** Added 25 stable `ImportIssueCode` values with parameters alongside all 11 `IpcErrorCode` mappings; raw English diagnostics appear only inside collapsible _Technical details_ disclosures.
+- **Automated i18n, Classroom & Production Guardrails (#91, #94, #17, #18, #23):** Added TR/EN key-parity tests (`i18nParity.test.ts`), a TypeScript AST no-hardcoded-strings check (`noHardcodedStrings.test.ts`), pure classroom capacity helpers (`classroomSchedule.test.ts`), full Import reject → replace → accept → remove E2E verification, and a `/seat-map` production guard (`noSeatMapRoute.test.ts`).
+- **Multi-Page Project Wiki & Repository Standards (#93, D6-5):** Added 10 wiki pages with 15 up-to-date screenshots and Mermaid/UML diagrams in `wiki/`, plus `LICENSE` (MIT), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub YAML issue forms, and Dependabot configuration.
+
+### Changed
+
+- **Settings Architecture (#90):** Separated in-page navigation (segmented `Tabs`) from persistence actions (opaque sticky footer bar with save status, confirmation-guarded _Reset to defaults_ modal, and dirty-aware _Save settings_ button), and added labels, helper text, and units to every input.
+- **Responsive Shell & Collapsible Sidebar (#89):** Enforced a `1024×700` minimum desktop window size, added an icon-only collapsible sidebar (`260 px` / `72 px`), removed internal project codes from user-facing UI, and eliminated right-hand layout gaps across Home, Students, Settings, and Help.
+- **Complete TR/EN Localization (#91):** Centralized every renderer string in `src/renderer/content/messages.ts` and standardized Turkish terminology (`sınav`, `oturum`, `derslik`).
+- **Demo Mode Parity (#94):** Added _Load sample timetable_ support to Courses and Classrooms (matching Students and Daily Slots).
+
+### Fixed
+
+- Fixed Settings Reset modal duplicate description text and improved `1024 px` Classroom card grid wrapping (#94).
+- Fixed sidebar brand truncation next to the collapse toggle and sticky Settings footer backdrop opacity (#90).
+- Corrected wiki screenshots, release links, onboarding documentation, and exact parser error descriptions (#93).
 
 ## [1.0.0] - 2026-12-18
 

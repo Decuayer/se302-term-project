@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Project Wiki & User Guide
+    url: https://github.com/Decuayer/se302-term-project/tree/main/wiki
+    about: Read installation steps, input file formats, scheduling rules, and troubleshooting first.
+  - name: Security Policy
+    url: https://github.com/Decuayer/se302-term-project/blob/main/SECURITY.md
+    about: Report security vulnerabilities privately instead of opening a public issue.

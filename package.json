@@ -2,10 +2,18 @@
   "private": true,
   "name": "exam-scheduler",
   "productName": "Exam Scheduler",
-  "description": "Automated University Examination Scheduling System - SE302 Team 11",
+  "description": "Offline Windows desktop application for automated university examination scheduling — SE302 Team 11",
   "version": "0.1.0",
   "author": "SE302 Section 1 - Team 11",
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "homepage": "https://github.com/Decuayer/se302-term-project#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Decuayer/se302-term-project.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Decuayer/se302-term-project/issues"
+  },
   "type": "module",
   "main": "app/main.js",
   "engines": {
