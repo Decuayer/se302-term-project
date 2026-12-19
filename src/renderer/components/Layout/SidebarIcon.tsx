@@ -20,6 +20,12 @@ import type { SidebarIconName } from './navigation'
  */
 // Separate SVG groups let only the meaningful part of each icon move.
 const drawings: Record<SidebarIconName, ReactNode> = {
+  overview: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M7 16v-4m5 4V7m5 9v-6" />
+    </>
+  ),
   home: (
     <>
       <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

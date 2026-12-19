@@ -240,6 +240,27 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     ).toBeVisible()
   })
 
+  test('Overview counts the sample rooms under Other and updates with the session', async () => {
+    const { page } = session
+    await openPage(page, 'Overview')
+    const other = page.locator('[data-building="other"]')
+    await expect(other).toBeVisible()
+    for (const slot of [0, 1]) {
+      await page.locator('#campus-slot').selectOption(String(slot))
+      const occupied = new Set(
+        schedule.assignments
+          .filter((a) => a.timeSlot.dayIndex === 0 && a.timeSlot.slotIndex === slot)
+          .map((a) => a.classroomId),
+      )
+      await expect(other).toContainText(occupied.size + ' / ' + result.classrooms.length)
+      await other.locator('button').first().click()
+      const modal = page.getByTestId('campus-details')
+      await expect(modal.locator('tbody tr')).toHaveCount(result.classrooms.length)
+      await expect(modal).toContainText(scheduleDate(schedule, 0, 'en', 'full'))
+      await page.keyboard.press('Escape')
+    }
+    expect(session.pageErrors).toEqual([])
+  })
   test('SRS 7.2: no student has more than two exams on any day', () => {
     expect(studentsOverDailyLimit(schedule)).toEqual([])
   })

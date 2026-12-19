@@ -31,6 +31,10 @@ export type AttendanceMap = Map<string, string[]>
 
 // a single identifier such as Std_ID_001 or CourseCode_01
 const ID_PATTERN = /^[^\s,;'"[\]]+$/
+// Campus identifiers may contain a space. Student list tokenization remains unchanged.
+export const COURSE_CODE = /^\p{L}+ *\d+[\p{L}\d._-]*$/u
+export const ROOM_ID = /^[^\s,;'"[\]]+(?: +[^\s,;'"[\]]+)*$/
+const isCourse = (value: string) => ID_PATTERN.test(value) || COURSE_CODE.test(value)
 
 // quoted entries stay whole, others split on , ; or spaces
 const LIST_ENTRY = /'[^']*'|"[^"]*"|[^\s,;'"]+/g
@@ -107,7 +111,15 @@ export class CsvParserService {
     // contains spaces ("ALL OF THE CLASSROOMS; AND THEIR CAPACITIES IN THE SYSTEM"). A first
     // line shaped like a data row is validated below, so an invalid row is reported with its
     // line number instead of being dropped.
-    if (lines.length > 0 && /\s/.test(lines[0].text.split(';')[0].trim())) lines.shift()
+    if (lines.length > 0) {
+      const [first, second] = lines[0].text.split(';').map((x) => x.trim())
+      if (
+        /\s/.test(first) &&
+        (!second || /capacity|capacities|kapasite/i.test(second)) &&
+        !/\d/.test(first)
+      )
+        lines.shift()
+    }
     if (lines.length === 0) {
       throw new ParseError(
         'classrooms',
@@ -123,7 +135,7 @@ export class CsvParserService {
     const firstSeenAt = new Map<string, number>()
     for (const { lineNumber, text } of lines) {
       const parts = text.split(';').map((part) => part.trim())
-      if (parts.length !== 2 || parts[0] === '' || /[\s,]/.test(parts[0])) {
+      if (parts.length !== 2 || parts[0] === '' || !ROOM_ID.test(parts[0])) {
         throw new ParseError(
           'classrooms',
           fileName,
@@ -180,7 +192,12 @@ export class CsvParserService {
 
     const lines = this.readNonEmptyLines(filePath, 'attendance')
     // optional heading line (has spaces and is not a list)
-    if (lines.length > 0 && !lines[0].text.startsWith('[') && /\s/.test(lines[0].text)) {
+    if (
+      lines.length > 0 &&
+      !lines[0].text.startsWith('[') &&
+      !COURSE_CODE.test(lines[0].text) &&
+      /\s/.test(lines[0].text)
+    ) {
       lines.shift()
     }
 
@@ -198,7 +215,7 @@ export class CsvParserService {
         )
         continue
       }
-      if (!ID_PATTERN.test(text)) {
+      if (!isCourse(text)) {
         warn(
           lineNumber,
           `Expected a course code, found "${text}"; ignored.`,
@@ -223,7 +240,7 @@ export class CsvParserService {
       const listLine = lines[i].lineNumber
       let listText = lines[i].text
       i++
-      while (!listText.endsWith(']') && i < lines.length && !ID_PATTERN.test(lines[i].text)) {
+      while (!listText.endsWith(']') && i < lines.length && !isCourse(lines[i].text)) {
         listText += ' ' + lines[i].text
         i++
       }
@@ -308,7 +325,11 @@ export class CsvParserService {
 
     const lines = this.readNonEmptyLines(filePath, category)
     // skip heading (e.g. "STUDENTS"), files without heading also work
-    if (lines.length > 0 && isHeading(lines[0].text, lines.slice(1, 6))) {
+    if (
+      lines.length > 0 &&
+      !(category === 'courses' && COURSE_CODE.test(lines[0].text)) &&
+      isHeading(lines[0].text, lines.slice(1, 6))
+    ) {
       const heading = lines[0]
       lines.shift()
       // a heading without spaces is only a guess, so report the skipped line (issue #16)
@@ -337,7 +358,7 @@ export class CsvParserService {
     const ids: string[] = []
     const firstSeenAt = new Map<string, number>()
     for (const { lineNumber, text } of lines) {
-      if (/[\s;,]/.test(text)) {
+      if (/[\s;,]/.test(text) && !(category === 'courses' && COURSE_CODE.test(text))) {
         throw new ParseError(
           category,
           fileName,

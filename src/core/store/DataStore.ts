@@ -26,7 +26,13 @@ import type {
 import { Classroom } from '../models/Classroom'
 import { Course } from '../models/Course'
 import { Student } from '../models/Student'
-import { CsvParserService, splitLines, type AttendanceMap } from '../parser/CsvParserService'
+import {
+  COURSE_CODE,
+  ROOM_ID,
+  CsvParserService,
+  splitLines,
+  type AttendanceMap,
+} from '../parser/CsvParserService'
 import { ParseError } from '../parser/ParseError'
 import {
   detectCategoryMismatch,
@@ -45,10 +51,12 @@ function emptyState(category: InputCategory): ImportFileState {
 
 function assertValidId(value: string, label: string): string {
   const trimmed = value.trim()
-  if (!trimmed || !VALID_ID.test(trimmed)) {
-    throw new Error(
-      `${label} "${value}" must be a non-empty identifier without spaces or punctuation.`,
-    )
+  const valid =
+    VALID_ID.test(trimmed) ||
+    (label === 'Course code' && COURSE_CODE.test(trimmed)) ||
+    (label === 'Classroom ID' && ROOM_ID.test(trimmed))
+  if (!trimmed || !valid) {
+    throw new Error(`${label} "${value}" must be a non-empty identifier in the supported format.`)
   }
   return trimmed
 }

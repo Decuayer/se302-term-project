@@ -96,7 +96,7 @@ function guessCategory(lines: string[]): InputCategory | null {
   const sample = nonEmpty.slice(0, 10)
 
   if (sample.some((line) => line.startsWith('['))) return 'attendance'
-  if (sample.slice(1).some((line) => /^[^\s;,]+\s*;\s*\d+$/.test(line))) return 'classrooms'
+  if (sample.slice(1).some((line) => /^[^;,]+;\s*\d+$/.test(line))) return 'classrooms'
 
   const heading = nonEmpty[0].toUpperCase()
   if (/\s/.test(heading)) {

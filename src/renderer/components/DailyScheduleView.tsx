@@ -1,3 +1,4 @@
+import { CampusFilters, useCampusFilters } from './CampusFilters'
 import { PrinterIcon } from './PrinterIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { scheduleDate } from '../../core/config/examPeriod'
@@ -105,7 +106,10 @@ function PrintMenu({
   )
 }
 
-function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
+function DailyMatrix({ schedule: source }: { schedule: ScheduleDto }) {
+  const view = useCampusFilters(source)
+  const schedule = view.schedule ?? source
+  const filtered = schedule !== source
   const { language, numbers, text } = useLanguage()
   const { demo } = useDemo()
   const { openEntity } = useEntityDetail()
@@ -179,6 +183,9 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
         </div>
       </div>
 
+      <div className="px-6 pb-3">
+        <CampusFilters {...view} />
+      </div>
       <div className={styles.toolbar}>
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label={copy.filter}>
           <Button
@@ -227,7 +234,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
           </span>
           <span>
             <i data-status="available" aria-hidden="true" />
-            {copy.available}
+            {filtered ? text.campus.empty : copy.available}
           </span>
         </div>
       </div>
@@ -309,7 +316,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                       ) : (
                         <div className={styles.availableCell}>
                           <span aria-hidden="true" />
-                          {copy.available}
+                          {filtered ? text.campus.empty : copy.available}
                         </div>
                       )}
                     </td>
@@ -362,6 +369,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
         </section>
       )}
       <PrintDocument
+        filtered={filtered}
         mode={printMode}
         demo={demo !== null}
         visibleDays={visibleDays}
@@ -375,6 +383,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
 }
 
 function PrintDocument({
+  filtered,
   mode,
   demo,
   visibleDays,
@@ -383,6 +392,7 @@ function PrintDocument({
   dayExamCounts,
   schedule,
 }: {
+  filtered: boolean
   mode: PrintMode
   demo: boolean
   visibleDays: number[]
@@ -411,7 +421,7 @@ function PrintDocument({
           <p className={styles.printSource}>{copy.generatedFrom}</p>
           <h1>{copy.matrix}</h1>
           <p>
-            {copy.printedSelection}: {selectionLabel}
+            {copy.printedSelection}: {selectionLabel} {filtered && text.campus.shown}
           </p>
           <p>
             {copy.summary(

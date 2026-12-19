@@ -1,3 +1,4 @@
+import { CampusFilters, useCampusFilters } from '../components/CampusFilters'
 import { scheduleDate } from '../../core/config/examPeriod'
 /**
  * @file courses.tsx
@@ -29,7 +30,8 @@ export default function CoursesPage() {
   const { language, text, numbers } = useLanguage()
   const copy = text.courseView
   const { demo, dispatch } = useDemo()
-  const schedule = useDisplayedSchedule()
+  const view = useCampusFilters(useDisplayedSchedule())
+  const { schedule } = view
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
   const defaultPageSize = useAppStore((state) => state.settings.system.defaultPageSize)
   const { openEntity } = useEntityDetail()
@@ -160,6 +162,11 @@ export default function CoursesPage() {
         <title>{`${text.courseSchedule} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={text.courseSchedule} description={text.courseSubtitle}>
+        {schedule && (
+          <Card>
+            <CampusFilters {...view} coursesOnly />
+          </Card>
+        )}
         {!schedule ? (
           demo ? (
             <EmptyState
@@ -178,7 +185,7 @@ export default function CoursesPage() {
             <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
           )
         ) : rows.length === 0 ? (
-          <Card>{copy.noExams}</Card>
+          <Card>{text.campus.empty}</Card>
         ) : (
           <div className="grid w-full min-w-0 gap-5">
             {selectedExams && courseCode ? (
@@ -338,7 +345,7 @@ export default function CoursesPage() {
                 columns={columns}
                 rows={rows}
                 getRowKey={({ key }) => String(key)}
-                searchPlaceholder={copy.searchPlaceholder}
+
                 pageSize={defaultPageSize > 0 ? defaultPageSize : undefined}
                 ariaLabel={text.courseSchedule}
               />

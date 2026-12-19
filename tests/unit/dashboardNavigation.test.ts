@@ -6,9 +6,10 @@ import {
 import type { ScheduleDto } from '../../src/shared/ipcTypes'
 
 describe('D5-1 navigation', () => {
-  it('lists all eight routes in the existing user flow including settings', () => {
+  it('lists all nine routes in the existing user flow including settings', () => {
     expect(NAVIGATION_ITEMS.map(({ href }) => href)).toEqual([
       '/home',
+      '/overview',
       '/import',
       '/students',
       '/courses',
@@ -24,6 +25,7 @@ describe('D5-1 navigation', () => {
       NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, null)).map(({ href }) => href),
     ).toEqual([
       '/home',
+      '/overview',
       '/import',
       '/students',
       '/courses',
@@ -42,6 +44,7 @@ describe('D5-1 navigation', () => {
       ),
     ).toEqual([
       '/home',
+      '/overview',
       '/import',
       '/students',
       '/courses',
@@ -59,6 +62,7 @@ describe('D5-1 navigation', () => {
 
     expect(available).toEqual([
       '/home',
+      '/overview',
       '/import',
       '/students',
       '/courses',

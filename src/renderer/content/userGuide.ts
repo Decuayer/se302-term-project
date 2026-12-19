@@ -67,6 +67,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         body: 'Exam Scheduler helps Student Affairs import student, course, classroom, and attendance lists, generate a conflict-free exam timetable, inspect every view, and export ready-to-share documents. The desktop application runs 100% offline—no internet connection, external database, or runtime setup is required.',
         bullets: [
           'Start from Home and select Get Started for a step-by-step import wizard, or jump directly to Import Data in the sidebar.',
+          'In Overview, select an exam date and session. Select a building or floor to inspect each room. Room occupancy counts unique occupied physical rooms. Seat utilization divides assigned students by physical capacity. ONLINE is excluded from both. Period utilization counts occupied room sessions across all dates and times.',
+          'Search SE302 or SE 302 in any course filter. Use the same original spelling in the course and attendance files. Filters do not change exports.',
           'Open Dashboard from Home at any time to monitor file readiness, scheduling statistics, automatic period adjustments, and quick export links.',
           'Switch between Turkish (TR) and English (EN) at the bottom of the sidebar. You can also collapse the sidebar to icon-only mode for extra table width on compact screens.',
         ],
@@ -84,6 +86,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         body: 'Exam Scheduler, Öğrenci İşleri ekiplerinin öğrenci, ders, derslik ve devam listelerini içe aktarmasına, çakışmasız sınav çizelgesi üretmesine, tüm görünümleri incelemesine ve paylaşıma hazır belgeler dışa aktarmasına yardımcı olur. Masaüstü uygulaması tamamen çevrimdışı çalışır; internet bağlantısı, harici veritabanı veya ek kurulum gerektirmez.',
         bullets: [
           'Dört veri dosyasını adım adım yüklemek için Ana Sayfa’da Başlayalım’ı seçin veya yan menüden doğrudan Veri İçe Aktar ekranına geçin.',
+          'Genel Bakış ekranında tarih ve oturum seçin. Derslikleri incelemek için bina veya kata tıklayın. Derslik doluluğu benzersiz dolu dersliklerin oranıdır. Koltuk kullanımı yerleştirilen öğrenci sayısının kapasiteye oranıdır. ONLINE bu hesaplara katılmaz. Dönem kullanımı tüm gün ve oturumlardaki dolu derslikleri esas alır.',
+          'Ders filtrelerinde SE302 veya SE 302 arayabilirsiniz. Dersler ve devam listelerinde kodun aynı yazımını kullanın. Filtreler dışa aktarılan verileri değiştirmez.',
           'Dosya hazırlık durumunu, planlama istatistiklerini, dönem genişletmelerini ve hızlı dışa aktarma seçeneklerini görmek için Ana Sayfa’dan Kontrol Paneli’ni açın.',
           'Yan menünün altından Türkçe (TR) ve İngilizce (EN) arasında geçiş yapabilirsiniz. Küçük ekranlarda tablolara daha fazla yer açmak için yan menüyü simge moduna daraltabilirsiniz.',
         ],
@@ -126,14 +130,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Courses',
                 '.csv or .txt (UTF-8)',
                 'Optional heading line',
-                'One unique course code per line (no spaces or commas)',
-                'Empty file, spaces inside codes, or swapped with Students/Classrooms file',
+                'One course code per line, such as SE 302 or CE323',
+                'Empty file, commas or a different file type',
               ],
               [
                 'Classrooms',
                 '.csv or .txt (UTF-8)',
                 'Heading must contain at least one space before ";"',
-                'roomId;capacity where capacity is a positive whole number',
+                'roomId;capacity with a positive whole number, e.g. M 403;40',
                 'Heading without a space, missing ";", zero/negative/text capacity (e.g. "forty")',
               ],
               [
@@ -203,8 +207,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Dersler',
                 '.csv veya .txt (UTF-8)',
                 'İsteğe bağlı başlık satırı',
-                'Her satırda benzersiz bir ders kodu (boşluk/virgül yok)',
-                'Boş dosya, ders kodu içinde boşluk veya başka dosya türüyle karıştırılması',
+                'Her satırda SE 302 veya CE323 gibi tek bir ders kodu',
+                'Boş dosya, virgül veya yanlış dosya türü',
               ],
               [
                 'Derslikler',

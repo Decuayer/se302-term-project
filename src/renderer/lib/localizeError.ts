@@ -123,8 +123,7 @@ const IMPORT_ISSUE_FORMATTERS: Record<
     CATEGORY_MISMATCH: (p) =>
       `This looks like the ${catLabel(p.actual, 'en')} file, not the ${catLabel(p.expected, 'en')} file. Choose the correct file for this card.`,
     NO_RECORDS: (p) => `The file contains no ${catLabel(p.category, 'en')} records.`,
-    INVALID_ID_ROW: (p) =>
-      `Expected a single identifier without spaces or punctuation, found "${p.value ?? ''}".`,
+    INVALID_ID_ROW: (p) => `Expected one valid identifier per line, found "${p.value ?? ''}".`,
     INVALID_CLASSROOM_ROW: (p) => `Expected "classroomId;capacity", found "${p.value ?? ''}".`,
     INVALID_CAPACITY: (p) =>
       `Capacity of ${p.classroomId ?? ''} must be a positive integer, found "${p.value ?? ''}".`,
@@ -166,7 +165,7 @@ const IMPORT_ISSUE_FORMATTERS: Record<
       `Bu dosya "${catLabel(p.expected, 'tr')}" yerine "${catLabel(p.actual, 'tr')}" dosyasına benziyor. Bu kart için doğru dosyayı seçin.`,
     NO_RECORDS: (p) => `Dosyada ${catLabel(p.category, 'tr')} kaydı bulunamadı.`,
     INVALID_ID_ROW: (p) =>
-      `Boşluk veya noktalama içermeyen tek bir kod bekleniyordu, bulunan: "${p.value ?? ''}".`,
+      `Her satırda geçerli tek bir kod bekleniyordu, bulunan: "${p.value ?? ''}".`,
     INVALID_CLASSROOM_ROW: (p) =>
       `"derslikKodu;kapasite" biçimi bekleniyordu, bulunan: "${p.value ?? ''}".`,
     INVALID_CAPACITY: (p) =>

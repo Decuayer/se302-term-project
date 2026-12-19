@@ -765,3 +765,18 @@ describe('attendance list separators [issue #51]', () => {
     expect(warnings[0].message).toMatch(/Std ID 002/)
   })
 })
+
+it('preserves spaced campus identifiers even on the first line without a heading', () => {
+  const parser = new CsvParserService()
+  expect(
+    parser.parseClassrooms(tempFile('campus.csv', 'M 403;25\nK Lab;40')).map((r) => r.classroomId),
+  ).toEqual(['M 403', 'K Lab'])
+  expect(
+    parser.parseCourses(tempFile('courses-spaced.csv', 'SE 302\nCE323')).map((c) => c.courseId),
+  ).toEqual(['SE 302', 'CE323'])
+  expect(
+    parser
+      .parseAttendance(tempFile('attendance-spaced.csv', "SE 302\n['S1']\nCE323\n['S2']"))
+      .get('SE 302'),
+  ).toEqual(['S1'])
+})
