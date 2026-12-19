@@ -23,7 +23,7 @@ export function SchedulerProgress() {
   const hasConflicts = useAppStore((state) => !!state.lastResult?.conflictReport)
   const { language, text } = useLanguage()
 
-  if (progress.phase === 'idle') {
+  if (progress.phase === 'idle' || progress.phase === 'completed') {
     return null
   }
 
@@ -38,13 +38,7 @@ export function SchedulerProgress() {
       : undefined
 
   const variant: AlertVariant =
-    progress.phase === 'completed'
-      ? 'success'
-      : progress.phase === 'failed'
-        ? 'error'
-        : progress.phase === 'cancelled'
-          ? 'warning'
-          : 'info'
+    progress.phase === 'failed' ? 'error' : progress.phase === 'cancelled' ? 'warning' : 'info'
 
   return (
     <Alert

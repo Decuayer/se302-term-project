@@ -11,7 +11,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 import { Button, FormField, Input, Select } from './ui'
 
-import { useLocations } from '../store/locations'
+import { useCampusPlan, useLocations } from '../store/locations'
 type Copy = ReturnType<typeof useLanguage>['text']['campus']
 export function buildingLabel(name: string, t: Copy) {
   if (name === 'other') return t.other
@@ -19,7 +19,7 @@ export function buildingLabel(name: string, t: Copy) {
 }
 export function floorLabel(name: string, t: Copy) {
   if (name === 'unknown') return t.unknown
-  return /^\d+$/.test(name) ? t.floor + ' ' + name : name
+  return /^-?\d+$/.test(name) ? t.floor + ' ' + name : name
 }
 export function useCampusFilters(source: ScheduleDto | null) {
   const [filters, setFilters] = useState(emptyFilters)
@@ -66,11 +66,17 @@ export function CampusFilters({
     [rooms, dataset, rules],
   )
   const prefixes = useCoursePrefixes(source)
-  const buildings = [...new Set(locations.map((r) => r.building))].sort()
+  const plan = useCampusPlan()
+  const buildings = [
+    ...new Set([...locations.map((r) => r.building), ...plan.buildings.map((b) => b.name)]),
+  ].sort()
   const floors = [
-    ...new Set(
-      locations.filter((r) => !f.building || r.building === f.building).map((r) => r.floor),
-    ),
+    ...new Set([
+      ...locations.filter((r) => !f.building || r.building === f.building).map((r) => r.floor),
+      ...plan.buildings
+        .filter((b) => !f.building || b.name === f.building)
+        .flatMap((b) => b.floors),
+    ]),
   ].sort()
   const active = Object.values(f).some(Boolean)
   const choice = (

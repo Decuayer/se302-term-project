@@ -47,9 +47,16 @@ function compareIndex(a: number | null, b: number | null): number {
   return a - b
 }
 
+function startTime(exam: StudentExam) {
+  const time = exam.timeLabel?.match(/^(\d{1,2}):(\d{2})/)
+  return time ? Number(time[1]) * 60 + Number(time[2]) : Number.MAX_SAFE_INTEGER
+}
 export function summarizeStudentExams(exams: StudentExam[]) {
   const rows = [...exams].sort(
-    (a, b) => compareIndex(a.dayIndex, b.dayIndex) || compareIndex(a.slotIndex, b.slotIndex),
+    (a, b) =>
+      compareIndex(a.dayIndex, b.dayIndex) ||
+      startTime(a) - startTime(b) ||
+      compareIndex(a.slotIndex, b.slotIndex),
   )
   const days = new Map<number, { count: number; slots: Map<number, number> }>()
   const issues: { type: TimingIssueKind; dayIndex: number }[] = []

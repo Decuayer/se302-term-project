@@ -4,7 +4,7 @@
  *
  * Responsibility: Stack of transient notifications (success, error, warning, info)
  * in one bottom-right position with semantic icons and styles. Non-error toasts
- * auto-dismiss after 5 s; error toasts stay until explicitly dismissed.
+ * auto-dismiss after 4–5 s; error toasts stay until explicitly dismissed.
  *
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-5
  * References: SRS FR-06, FR-09, SR-08, NFR-03
@@ -124,9 +124,10 @@ export function ToastContainer() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          data-kind={toast.kind}
           role={toast.kind === 'error' ? 'alert' : 'status'}
           className={[
-            'pointer-events-auto flex items-start gap-3 rounded-[12px] border border-s-4 p-3.5 text-sm shadow-[var(--shadow-elevated)]',
+            'exam-toast pointer-events-auto flex items-start gap-3 rounded-[12px] border border-s-4 p-3.5 text-sm shadow-[var(--shadow-elevated)]',
             STYLES[toast.kind].container,
           ].join(' ')}
         >

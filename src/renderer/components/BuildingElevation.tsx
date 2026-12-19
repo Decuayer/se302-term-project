@@ -9,7 +9,7 @@ export function usePercent() {
   return (n: number | null) => (n === null ? '—' : fmt.format(n / 100))
 }
 
-function Facade({ value }: { value: number }) {
+export function Facade({ value }: { value: number }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 120 24" preserveAspectRatio="none">
       <rect width="120" height="24" fill="#e8eef3" />
@@ -39,10 +39,12 @@ function Facade({ value }: { value: number }) {
 export function BuildingElevation({
   name,
   rooms,
+  floors = [],
   open,
 }: {
   name: string
   rooms: RoomUse[]
+  floors?: string[]
   open: (floor?: string) => void
 }) {
   const { text } = useLanguage()
@@ -50,9 +52,12 @@ export function BuildingElevation({
     pct = usePercent()
   const title = buildingLabel(name, t)
   const stat = occupancy(rooms)
-  const levels = groups(rooms, (r) => r.floor)
-  const numbered = levels.filter(([key]) => /^\d+$/.test(key)).reverse()
-  const special = levels.filter(([key]) => !/^\d+$/.test(key))
+  const grouped = new Map(groups(rooms, (r) => r.floor))
+  const numbered = [...new Set([...floors, ...grouped.keys()])]
+    .filter((f) => f !== 'unknown')
+    .sort((a,b)=>Number.isFinite(Number(a))&&Number.isFinite(Number(b))?Number(b)-Number(a):b.localeCompare(a,'en',{numeric:true}))
+    .map((f) => [f, grouped.get(f) ?? []] as const)
+  const special = [...grouped].filter(([key]) => key === 'unknown')
   const label =
     title +
     ' · ' +
@@ -64,12 +69,10 @@ export function BuildingElevation({
     ' / ' +
     stat.total
   return (
-    <article className={styles.building} data-building={name}>
+    <article className={styles.building} data-building={name} data-vacant={!stat.total}>
       <button className={styles.head} aria-label={label} onClick={() => open()}>
         <strong>{pct(stat.percent)}</strong>
-        <span>
-          {stat.occupied} / {stat.total}
-        </span>
+        <span>{stat.total ? stat.occupied + ' / ' + stat.total : text.buildings.none}</span>
       </button>
       <div className={styles.tower}>
         <button className={styles.roof} aria-label={title} onClick={() => open()}>
@@ -100,7 +103,7 @@ export function BuildingElevation({
               data-level={key}
               onClick={() => open(key)}
             >
-              <span>{key}</span>
+              <span title={key}>{key}</span>
               <Facade value={use.percent ?? 0} />
               <b>{pct(use.percent)}</b>
             </button>

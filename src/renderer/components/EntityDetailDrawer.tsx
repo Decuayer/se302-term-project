@@ -608,13 +608,18 @@ function StudentDetailBody({
         </div>
       </dl>
 
-      <h3 className="text-sm font-bold text-[var(--exam-navy)]">{copy.personalTimetable}</h3>
+      {summary.issues.map((issue) => (
+        <p key={issue.dayIndex + issue.type} role="alert" className="text-sm text-red-700">
+          {formatDay(issue.dayIndex)} · {text.studentView.issues[issue.type]}
+        </p>
+      ))}
+      <h3 className="type-card-title">{copy.personalTimetable}</h3>
 
       {summary.rows.length === 0 ? (
-        <p className="exam-muted">{copy.noExamsStudent}</p>
+        <p className="exam-muted">{text.studentView.noExams}</p>
       ) : (
         <div className="grid gap-2.5">
-          {summary.rows.map((exam) => {
+          {summary.rows.map((exam, i) => {
             const seat =
               exam.dayIndex !== null && exam.slotIndex !== null
                 ? seatLookup.get(
@@ -622,38 +627,39 @@ function StudentDetailBody({
                   )
                 : undefined
             return (
-              <div
-                key={exam.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs"
-              >
-                <div className="grid gap-0.5">
-                  <button
-                    type="button"
-                    className="exam-text-link text-left text-base"
-                    onClick={() => onNavigate({ kind: 'course', id: exam.courseId })}
-                  >
-                    {exam.courseId}
-                  </button>
-                  <p className="text-xs text-slate-600">
-                    {exam.dayIndex !== null ? formatDay(exam.dayIndex) : '—'} ·{' '}
-                    {exam.slotIndex !== null
-                      ? slotLabel(exam.slotIndex, exam.timeLabel, language)
-                      : exam.timeLabel}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="rounded-lg border border-slate-300 bg-brand-50 px-3 py-1 text-xs font-semibold text-[var(--exam-navy)] hover:bg-brand-50/80"
-                    onClick={() => onNavigate({ kind: 'classroom', id: exam.classroomId })}
-                  >
-                    {exam.classroomId}
-                  </button>
-                  {seat !== undefined && (
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
-                      {copy.seat} #{seat}
-                    </span>
-                  )}
+              <div key={exam.key}>
+                {exam.dayIndex !== null && exam.dayIndex !== summary.rows[i - 1]?.dayIndex && (
+                  <h4 className="type-small font-semibold">{formatDay(exam.dayIndex)}</h4>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-2">
+                  <div className="grid gap-0.5">
+                    <button
+                      type="button"
+                      className="exam-text-link text-left text-base"
+                      onClick={() => onNavigate({ kind: 'course', id: exam.courseId })}
+                    >
+                      {exam.courseId}
+                    </button>
+                    <p className="text-xs text-slate-600">
+                      {exam.slotIndex !== null
+                        ? slotLabel(exam.slotIndex, exam.timeLabel, language)
+                        : exam.timeLabel}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="rounded-lg border border-slate-300 bg-brand-50 px-3 py-1 text-xs font-semibold text-[var(--exam-navy)] hover:bg-brand-50/80"
+                      onClick={() => onNavigate({ kind: 'classroom', id: exam.classroomId })}
+                    >
+                      {exam.classroomId}
+                    </button>
+                    {seat !== undefined && (
+                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
+                        {copy.seat} #{seat}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             )

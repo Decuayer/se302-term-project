@@ -4,7 +4,6 @@ import { PrinterIcon } from './PrinterIcon'
 import { useMemo, useState } from 'react'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
-import { indexDailySchedule } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
 import {
   filterStudentIds,
@@ -79,7 +78,6 @@ function StudentTimetable({
   const copy = text.studentView
   const { courseView } = text
   const byStudent = useMemo(() => indexStudentExams(schedule), [schedule])
-  const slots = useMemo(() => indexDailySchedule(schedule).rows, [schedule])
   const ids = useMemo(
     () =>
       listStudentIds(studentIds, byStudent, new Intl.Collator(language, { numeric: true }).compare),
@@ -103,6 +101,13 @@ function StudentTimetable({
   const { rows, dayCount, incompleteDays, incompleteTiming, issues } = summarizeStudentExams(
     byStudent.get(selectedId) ?? [],
   )
+  const days = new Map<number, StudentExam[]>()
+  for (const exam of rows)
+    if (exam.dayIndex !== null) {
+      const list = days.get(exam.dayIndex) ?? []
+      list.push(exam)
+      days.set(exam.dayIndex, list)
+    }
   const formatDay = (index: number) => scheduleDate(schedule, index, language)
   const columns: DataTableColumn<StudentExam>[] = [
     {
@@ -214,56 +219,56 @@ function StudentTimetable({
               </div>
             }
           />
-          <div
-            aria-live="polite"
-            className="rounded-[12px] border border-[var(--color-primary-200)] border-s-4 border-s-[var(--color-accent-500)] bg-[var(--color-primary-50)] p-4"
-          >
-            <dl className="grid grid-cols-2 gap-4 text-sm text-[var(--color-primary-900)] lg:grid-cols-4">
-              <div className="space-y-0.5">
-                <dt className="type-caption">{copy.studentId}</dt>
-                <dd className="font-semibold">{selectedId}</dd>
-              </div>
-              <div className="space-y-0.5">
-                <dt className="type-caption">{copy.exams}</dt>
-                <dd className="font-semibold tabular-nums">{numbers.format(rows.length)}</dd>
-              </div>
-              <div className="space-y-0.5">
-                <dt className="type-caption">{incompleteDays ? copy.knownDays : copy.days}</dt>
-                <dd className="font-semibold tabular-nums">{numbers.format(dayCount)}</dd>
-              </div>
-              <div>
-                <dt className="type-caption">{copy.checks}</dt>
-                <dd className="mt-1">
-                  {issues.length > 0 ? (
-                    <Badge variant="error">{copy.flagged(numbers.format(issues.length))}</Badge>
-                  ) : incompleteTiming ? (
-                    <Badge variant="warning">{text.unavailable}</Badge>
-                  ) : (
-                    <Badge variant="success">{copy.noIssues}</Badge>
-                  )}
-                </dd>
-              </div>
-            </dl>
-            {issues.length > 0 && (
-              <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-[var(--color-error-700)]">
-                {issues.map(({ type, dayIndex }) => (
-                  <li key={`${dayIndex}-${type}`}>
-                    {formatDay(dayIndex)} · {copy.issues[type]}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {rows.length === 0 && (
-              <p className="mt-2 text-sm font-medium text-[var(--color-ink-primary)]">
-                {copy.noExams}
-              </p>
-            )}
-            {incompleteTiming && <p className="exam-muted mt-2">{copy.incomplete}</p>}
-          </div>
-          <p className="type-caption">{copy.checksHint}</p>
+          {rows.length === 0 ? (
+            <p id="student-timetable" role="status">
+              {copy.noExams}
+            </p>
+          ) : (
+            <div
+              aria-live="polite"
+              className="rounded-[12px] border border-[var(--color-primary-200)] border-s-4 border-s-[var(--color-accent-500)] bg-[var(--color-primary-50)] p-4"
+            >
+              <dl className="grid grid-cols-2 gap-4 text-sm text-[var(--color-primary-900)] lg:grid-cols-4">
+                <div className="space-y-0.5">
+                  <dt className="type-caption">{copy.studentId}</dt>
+                  <dd className="font-semibold">{selectedId}</dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="type-caption">{copy.exams}</dt>
+                  <dd className="font-semibold tabular-nums">{numbers.format(rows.length)}</dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="type-caption">{incompleteDays ? copy.knownDays : copy.days}</dt>
+                  <dd className="font-semibold tabular-nums">{numbers.format(dayCount)}</dd>
+                </div>
+                <div>
+                  <dt className="type-caption">{copy.checks}</dt>
+                  <dd className="mt-1">
+                    {issues.length > 0 ? (
+                      <Badge variant="error">{copy.flagged(numbers.format(issues.length))}</Badge>
+                    ) : incompleteTiming ? (
+                      <Badge variant="warning">{text.unavailable}</Badge>
+                    ) : (
+                      <Badge variant="success">{copy.noIssues}</Badge>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              {issues.length > 0 && (
+                <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-[var(--color-error-700)]">
+                  {issues.map(({ type, dayIndex }) => (
+                    <li key={`${dayIndex}-${type}`}>
+                      {formatDay(dayIndex)} · {copy.issues[type]}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {incompleteTiming && <p className="exam-muted mt-2">{copy.incomplete}</p>}
+            </div>
+          )}
         </Card>
-      )}{' '}
-      {selectedId && (
+      )}
+      {selectedId && rows.length > 0 && (
         <>
           <Card aria-labelledby="student-timetable-title">
             <CardHeader title={copy.timetable} headingId="student-timetable-title" />
@@ -283,21 +288,20 @@ function StudentTimetable({
             </div>
           </Card>
 
-          <Card className="print:hidden">
-            <CardHeader title={copy.calendar} />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: schedule.daysCount }, (_, dayIndex) => (
-                <StudentCalendarCard
-                  key={dayIndex}
-                  date={formatDay(dayIndex)}
-                  slotLabels={slots.map(({ slotIndex, timeLabel }) =>
-                    slotLabel(slotIndex, timeLabel, language),
-                  )}
-                  exams={rows.filter((exam) => exam.dayIndex === dayIndex)}
-                />
-              ))}
-            </div>
-          </Card>
+          {days.size > 0 && (
+            <section className="print:hidden" data-testid="personal-calendar">
+              <h2 className="type-card-title mb-3">{copy.calendar}</h2>
+              <div className="exam-days">
+                {[...days].map(([day, exams]) => (
+                  <StudentCalendarCard
+                    key={day}
+                    date={scheduleDate(schedule, day, language, 'full')}
+                    exams={exams}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
       {all && (

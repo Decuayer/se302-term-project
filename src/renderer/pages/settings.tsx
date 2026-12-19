@@ -7,6 +7,7 @@
  * confirmation modal, and Save button). Every setting includes a label, helper text,
  * and explicit unit.
  */
+import { BuildingManager } from '../components/BuildingManager'
 import Head from 'next/head'
 import { useState } from 'react'
 import {
@@ -39,7 +40,7 @@ import {
 } from '../components/ui'
 import { useAppStore } from '../store/useAppStore'
 
-type SettingsTab = 'algorithm' | 'period' | 'system'
+type SettingsTab = 'campus' | 'algorithm' | 'period' | 'system'
 
 function relaxOrderKey(order: RelaxationStepDto['kind'][]): string {
   if (order.length === 2 && order[0] === 'addSlotPerDay') return 'slotThenDay'
@@ -158,10 +159,16 @@ export default function SettingsPage() {
               { value: 'algorithm', label: copy.tabs.algorithm },
               { value: 'period', label: copy.tabs.period },
               { value: 'system', label: copy.tabs.system },
+              { value: 'campus', label: text.buildings.title },
             ]}
           />
         </div>
 
+        {tab === 'campus' && (
+          <Card role="tabpanel">
+            <BuildingManager settings />
+          </Card>
+        )}
         {/* TAB 1: ALGORITHM & PRIORITIES */}
         {tab === 'algorithm' && (
           <div className="grid w-full min-w-0 gap-5" role="tabpanel">
@@ -922,7 +929,7 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* Dedicated Footer Action Bar (clearly separated from section tabs) */}
+        {(tab!=='campus'||isDirty)&&(
         <Card
           as="div"
           padding="none"
@@ -962,7 +969,7 @@ export default function SettingsPage() {
               {saving ? copy.saving : copy.save}
             </Button>
           </div>
-        </Card>
+        </Card>)}
 
         <Modal
           open={resetModalOpen}

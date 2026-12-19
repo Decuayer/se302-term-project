@@ -1,3 +1,5 @@
+import { BuildingManager } from '../components/BuildingManager'
+import { useCampusPlan } from '../store/locations'
 import Head from 'next/head'
 import { useMemo, useState } from 'react'
 import { scheduleDate } from '../../core/config/examPeriod'
@@ -22,7 +24,8 @@ export default function Overview() {
   const schedule = useAppStore((s) => s.schedule)
   const data = useAppStore((s) => s.dataset)
   const status = useAppStore((s) => s.importStatus)
-  const totals = [
+
+ const totals = [
     ['students', data?.studentIds.length],
     ['courses', data?.courses.length],
     ['classrooms', data?.classrooms.length],
@@ -46,9 +49,14 @@ export default function Overview() {
         }
       >
         {schedule ? (
-          <Campus schedule={schedule} />
+          <Campus schedule={schedule}/>
         ) : (
-          <EmptyState title={text.dailyView.noSchedule} message={text.dailyView.realEmpty} />
+          <>
+            <Card>
+              <BuildingManager settings />
+            </Card>
+            <EmptyState title={text.dailyView.noSchedule} message={text.dailyView.realEmpty} />
+          </>
         )}
       </PageLayout>
     </>
@@ -66,6 +74,7 @@ function Campus({ schedule }: { schedule: ScheduleDto }) {
   const [selection, select] = useState<{ building: string; floor?: string } | null>(null)
   const view = useCampusFilters(schedule)
   const { filters } = view
+const updated=()=>view.setFilters({...filters,building:'',floor:''})
   const filtered = Boolean(filters.query.trim() || filters.prefix)
   const report = useMemo(
     () =>
@@ -80,8 +89,17 @@ function Campus({ schedule }: { schedule: ScheduleDto }) {
       ),
     [rooms, data, schedule, day, slot, filters, view.rules],
   )
+  const plan = useCampusPlan()
+  const configured = plan.buildings.filter(
+    (b) =>
+      (!filters.building || b.name === filters.building) &&
+      (!filters.floor ||
+        b.floors.includes(filters.floor) ||
+        report.list.some((r) => r.building === b.name)),
+  )
   const { stats, buildings, invalid, list, collisions } = report
-  const date = scheduleDate(schedule, day, language, 'full')
+const single=buildings.find(b=>b.name===configured[0]?.name)??occupancy([])
+ const date = scheduleDate(schedule, day, language, 'full')
   const time = schedule.period?.slotLabels[slot] ?? text.unavailable
   const unknown = list.filter((r) => r.physical && r.capacity === null)
   const over = list.filter((r) => r.physical && r.capacity !== null && r.students.size > r.capacity)
@@ -181,26 +199,55 @@ function Campus({ schedule }: { schedule: ScheduleDto }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="type-card-title">{t.architecture}</h2>
-            <p className="type-caption mt-1">{t.hint}</p>
           </div>
-          <div className={styles.period} title={t.periodHint}>
-            {t.period} <strong>{pct(report.period)}</strong>
-          </div>
+          {plan.buildings.length > 0 && <BuildingManager updated={updated}/>}
         </div>
-        {!stats.total && <p className="type-caption">{t.noPhysical}</p>}
-        <div className={styles.campus}>
-          {buildings
-            .filter((b) => b.total > 0)
-            .map((b) => (
+        {!plan.buildings.length && <BuildingManager updated={updated}/>}
+        <div className={styles.campus} data-count={configured.length}>
+          {configured.map((b) => {
+            const items = buildings.find((group) => group.name === b.name)?.items ?? []
+
+            return (
               <BuildingElevation
                 key={b.name}
                 name={b.name}
-                rooms={b.items}
+                floors={filters.floor ? [filters.floor] : b.floors}
+                rooms={items}
                 open={(floor) => select({ building: b.name, floor })}
               />
-            ))}
+            )
+          })}
+          {configured.length === 1 && (
+            <div className={styles.breakdown}>
+              <h3 className="type-card-title">{buildingLabel(configured[0].name, t)}</h3>
+              <span>
+                {t.occupied} <b>{single.occupied}</b>
+              </span>
+              <span>
+                {t.free} <b>{single.free}</b>
+              </span>
+              <span>
+                {t.seats} <b>{pct(single.seats)}</b>
+              </span>
+            </div>
+          )}
         </div>
         <div className={styles.footer}>
+          <div className={styles.period} title={t.periodHint}>
+            {t.period} <strong>{pct(report.period)}</strong>
+          </div>
+          {buildings
+            .filter((b) => b.name === 'other')
+            .map((b) => (
+              <button
+                key={b.name}
+                data-testid="unassigned-detail"
+                className="exam-text-link"
+                onClick={() => select({ building: b.name })}
+              >
+                {t.other} · {b.occupied} / {b.total}
+              </button>
+            ))}
           {filtered && (
             <span>
               {t.matched}{' '}

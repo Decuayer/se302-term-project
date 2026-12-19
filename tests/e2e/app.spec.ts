@@ -211,7 +211,9 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     const end = await page.locator('[data-date]').nth(12).getAttribute('data-date')
     if (!start || !end) throw Error('Missing calendar dates')
     await generate.click()
-    await expect(progressStatus(page, 'Complete')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('Schedule generated.', { exact: true })).toBeVisible({
+      timeout: 30_000,
+    })
     await expect(page.locator('#daily-slot-matrix')).toBeVisible()
     // The schedule as the app's IPC returns it. The engine is deterministic, so this is the
     // schedule the views show; the course view test below compares them row by row.
@@ -240,10 +242,12 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     ).toBeVisible()
   })
 
-  test('Overview counts the sample rooms under Other and updates with the session', async () => {
+  test('Overview counts unassigned sample rooms and updates with the session', async () => {
     const { page } = session
     await openPage(page, 'Overview')
-    const other = page.locator('[data-building="other"]')
+    await expect(page.locator('[data-building="other"]')).toHaveCount(0)
+    await expect(page.getByText('No buildings configured')).toBeVisible()
+    const other = page.getByTestId('unassigned-detail')
     await expect(other).toBeVisible()
     for (const slot of [0, 1]) {
       await page.locator('#campus-slot').selectOption(String(slot))
@@ -253,7 +257,7 @@ test.describe.serial('sample data: import, generate and inspect the four views',
           .map((a) => a.classroomId),
       )
       await expect(other).toContainText(occupied.size + ' / ' + result.classrooms.length)
-      await other.locator('button').first().click()
+      await other.click()
       const modal = page.getByTestId('campus-details')
       await expect(modal.locator('tbody tr')).toHaveCount(result.classrooms.length)
       await expect(modal).toContainText(scheduleDate(schedule, 0, 'en', 'full'))
@@ -261,7 +265,49 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     }
     expect(session.pageErrors).toEqual([])
   })
-  test('SRS 7.2: no student has more than two exams on any day', () => {
+test('creates, renames, restores and removes a five-floor campus without losing the schedule',async()=>{
+ const {page}=session
+ const dialog=page.getByTestId('building-manager')
+ const button=(name:string)=>page.getByRole('button',{name,exact:true})
+ const click=(name:string)=>dialog.getByRole('button',{name,exact:true}).click()
+ await button('+ Create building').click()
+ await page.locator('#building-name').fill('Building 1')
+ await page.locator('#building-count').fill('5')
+ await expect(dialog.locator('[data-floor]')).toHaveCount(5)
+ await click('Next')
+ for(const id of ['Classroom_01','Classroom_02'])await dialog.getByRole('checkbox',{name:id}).check()
+ await dialog.locator('[data-floor="4"]').click()
+ await click('Next')
+ await expect(dialog.locator('dl')).toContainText('80')
+ await click('Save')
+ await expect(page.locator('[data-building="Building 1"]')).toContainText('/ 2')
+ await button('Manage Buildings').click()
+ await click('Edit')
+ await page.locator('#building-name').fill('Science')
+ await click('Next')
+ await click('Next')
+ await click('Save')
+ await expect(page.locator('[data-building="Science"]')).toContainText('/ 2')
+ await button('Manage Buildings').click()
+ await dialog.getByRole('button',{name:/Use Izmir/}).click()
+ await expect(dialog).toContainText('10 unassigned classrooms')
+ await dialog.getByLabel('Classroom_01 · Building').selectOption('M')
+ await dialog.getByLabel('Classroom_01 · Floor').selectOption('4')
+ await click('Apply preset')
+ await expect(page.locator('[data-building=M]')).toContainText('/ 1')
+ await openPage(page,'Settings')
+ await page.getByRole('tab',{name:'Campus configuration'}).click()
+ await button('Remove preset').click()
+ await click('Remove preset')
+ await openPage(page,'Overview')
+ await expect(page.locator('[data-building="Science"]')).toContainText('/ 2')
+ await button('Manage Buildings').click()
+ await click('Remove building · Science')
+ await click('Remove building')
+ await expect(page.getByText('No buildings configured')).toBeVisible()
+ await expect(page.getByTestId('unassigned-detail')).toContainText('/ 10')
+})
+ test('SRS 7.2: no student has more than two exams on any day', () => {
     expect(studentsOverDailyLimit(schedule)).toEqual([])
   })
 
@@ -293,7 +339,9 @@ test.describe.serial('sample data: import, generate and inspect the four views',
         exam.classroomId,
       ])
     expect(expected.length).toBeGreaterThan(0)
-    await expect(rows).toHaveCount(expected.length)
+await expect(page.locator('.exam-day li')).toHaveCount(expected.length)
+ await expect(page.locator('.exam-day')).toHaveCount(new Set(expected.map(e=>e[1])).size)
+ await expect(rows).toHaveCount(expected.length)
     for (const cells of expected) {
       await expect(rows.filter({ hasText: cells[0] })).toContainText(cells.join(''))
     }
@@ -321,6 +369,7 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     await search.fill('013')
     await page.getByRole('option', { name: 'Std_ID_013' }).click()
     await expect(page.getByText('No exams scheduled for this student.').first()).toBeVisible()
+await expect(page.locator('.exam-day')).toHaveCount(0)
     await expect(page.locator('#student-timetable')).not.toContainText('CourseCode_')
   })
 
@@ -741,7 +790,7 @@ test('custom campus, manual enrollments, classification and schedule invalidatio
     await expect(page.locator('#daily-slot-matrix')).toBeVisible()
     await expect(page.getByText(/Data changed. Generate/)).toHaveCount(0)
     await openPage(page, 'Overview')
-    for (const name of ['S', 'B', 'Z', 'X', 'North', 'other'])
+    for (const name of ['S', 'B', 'Z', 'X', 'North'])
       await expect(page.locator('[data-building="' + name + '"]')).toBeVisible()
     await openPage(page, 'Courses', 'Course Schedule')
     await page.locator('#course-prefix').selectOption('ART')

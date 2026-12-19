@@ -401,13 +401,18 @@ export const useAppStore = create<AppState>()((set, get) => ({
       ...(meta?.errorCode ? { errorCode: meta.errorCode } : {}),
       ...(meta?.hasConflictReport ? { hasConflictReport: meta.hasConflictReport } : {}),
     }
-    set(({ toasts }) => ({ toasts: [...toasts.slice(-2), toast] }))
+    set(({ toasts }) => ({
+      toasts: [
+        ...toasts.filter((t,i) => t.kind === 'error' || i >= toasts.length - 2),
+        toast,
+      ],
+    }))
     if (
       kind !== 'error' &&
       typeof window !== 'undefined' &&
       typeof window.setTimeout === 'function'
     ) {
-      window.setTimeout(() => get().dismissToast(id), 5000)
+      window.setTimeout(() => get().dismissToast(id), kind === 'success' ? 4000 : 5000)
     }
   },
   dismissToast: (id) =>

@@ -107,7 +107,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Preparing Input Files',
-        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk. Add students, courses and classrooms there, then regenerate the schedule. Building and floor overrides are local display preferences for that classroom file. Leave both fields blank to restore automatic classification.',
+        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk. Add students, courses and classrooms there, then regenerate the schedule. Building and floor overrides are local display preferences for that classroom file. Leave both fields blank to restore automatic classification. In Overview, choose Manage Buildings to create floors or assign rooms. Settings includes an optional campus preset.',
         tables: [
           {
             caption: 'Required input files and validation rules',
@@ -184,7 +184,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Veri Dosyalarını Hazırlama',
-        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz. Öğrenci, ders ve derslik ekledikten sonra programı yeniden oluşturun. Bina ve kat tercihleri derslik dosyasına göre bu cihazda saklanır. Otomatik sınıflandırmaya dönmek için iki alanı boş bırakın.',
+        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz. Öğrenci, ders ve derslik ekledikten sonra programı yeniden oluşturun. Bina ve kat tercihleri derslik dosyasına göre bu cihazda saklanır. Otomatik sınıflandırmaya dönmek için iki alanı boş bırakın. Genel Bakış ekranında Binaları Yönet ile kat ekleyebilir ve derslik atayabilirsiniz. Ayarlar üzerinden isteğe bağlı kampüs ön ayarını yönetebilirsiniz.',
         tables: [
           {
             caption: 'Gerekli girdi dosyaları ve doğrulama kuralları',
@@ -313,7 +313,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               [
                 'Students',
-                'Personal exam table, timing compliance checks, and per-day calendar cards with x / 2 daily exam badges.',
+                'Personal exam table, timing compliance checks, and a calendar showing only exam dates.',
                 'Choose Show All Students or type part of an ID and select a suggestion with the arrow keys and Enter, or confirm a complete ID with Enter. Clear with ×. The printer icon prints the selected schedule. All-student export works without a selection.',
               ],
               [
@@ -371,7 +371,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               [
                 'Öğrenciler',
-                'Kişisel sınav tablosu, çakışma kontrolleri ve günlük x / 2 sınav rozetli takvim kartları.',
+                'Kişisel sınav tablosu, çakışma kontrolleri ve yalnızca sınav günlerini içeren takvim.',
                 'Tüm Öğrencileri Getir düğmesini kullanın ya da numaranın bir bölümünü yazıp yön tuşları ve Enter ile seçin veya tam numarayı Enter ile onaylayın. × seçimi temizler. Yazıcı simgesi seçilen çizelgeyi yazdırır. Tüm öğrencileri seçim yapmadan aktarabilirsiniz.',
               ],
               [
