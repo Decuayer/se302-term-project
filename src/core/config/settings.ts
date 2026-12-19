@@ -94,7 +94,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     defaultSlotsPerDay: DEFAULT_SCHEDULER_CONFIG.slotsPerDay,
     slotLabels: [...DEFAULT_SCHEDULER_CONFIG.slotLabels],
     startDate: null,
-    skipWeekends: true,
+    skipWeekends: false,
   },
   relaxation: {
     enabled: true,

@@ -202,6 +202,10 @@ const IMPORT_ISSUE_FORMATTERS: Record<
 }
 
 const TR_PATTERNS: readonly [RegExp, (...args: string[]) => string][] = [
+  [
+    /^Required period: (\d+) × (\d+)$/,
+    (_m, d, s) => d + ' gün ve günde ' + s + ' oturum gerekiyor.',
+  ],
   [/^Schedule generated\.$/i, () => 'Sınav çizelgesi oluşturuldu.'],
   [
     /^No valid schedule could be generated\.?$/i,

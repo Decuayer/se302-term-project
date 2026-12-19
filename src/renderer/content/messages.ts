@@ -19,7 +19,7 @@ export const messages = {
     students: 'Students',
     courses: 'Courses',
     classrooms: 'Classrooms',
-    daily: 'Daily Slots',
+    daily: 'Daily Sessions',
     attendance: 'Attendance Lists',
     settings: 'Settings',
     settingsSubtitle: 'Configure algorithm priorities, exam period rules, and export defaults.',
@@ -161,7 +161,7 @@ export const messages = {
       gap: 'Gap between exams',
       badge: (count: string, limit: string) => `${count} of ${limit} exams allowed on this day`,
     },
-    dailySchedule: 'Daily Slot Matrix',
+    dailySchedule: 'Daily Sessions',
     dailySubtitle: 'All exams by day and time slot.',
     dailyPlaceholder: 'Day and time slot grid with exam cards.',
     dailyView: {
@@ -386,14 +386,14 @@ export const messages = {
       allowMultiRoomHint:
         'Only used when no single classroom is large enough to hold all enrolled students.',
       periodHeading: 'Default Exam Period & Slot Time Labels',
-      periodHint: 'Initial period values pre-filled on Import Data and labels shown in all views.',
+      periodHint: 'Initial period values for Daily Sessions and labels shown in all views.',
       defaultDays: 'Default Exam Days',
-      defaultDaysHint: 'Initial number of exam days selected on the Import screen.',
+      defaultDaysHint: 'Initial number of exam days selected in Daily Sessions.',
       defaultSlots: 'Default Slots per Day',
-      defaultSlotsHint: 'Initial number of daily exam sessions selected on the Import screen.',
+      defaultSlotsHint: 'Initial number of daily exam sessions selected in Daily Sessions.',
       startDate: 'Exam Period Start Date (optional)',
       startDateHint:
-        'Leave empty to display "Day 1, Day 2…". Set a date to include calendar dates in views and exports.',
+        'Preselects a range using the default exam days. You can change it in Daily Sessions.',
       skipWeekends: 'Skip Saturdays & Sundays when computing calendar dates',
       skipWeekendsHint: 'Exam days advance Monday through Friday when a start date is set.',
       slotLabelsHeading: 'Slot Time Labels',
@@ -482,8 +482,7 @@ export const messages = {
       welcomeTitle: 'Welcome to Exam Scheduler',
       welcomeDescription:
         'Import your four CSV lists, generate a conflict-free exam timetable, and inspect or export every schedule offline.',
-      welcomeBody:
-        'Take a quick 7-step tour to see where each workflow lives. The tour previews clearly labelled sample data (DEMO DATA) so your own files are never touched.',
+      welcomeBody: 'Take a quick 7-step tour to see where each workflow lives.',
       startTour: 'Start tour',
       skipTour: 'Skip for now',
       skip: 'Skip',
@@ -502,14 +501,14 @@ export const messages = {
         },
         generateSchedule: {
           title: 'Configure period & generate',
-          body: 'Set the exam days and daily slots, then click Generate Schedule. The scheduler checks every mandatory student and capacity rule automatically.',
+          body: 'Select start and end dates and daily sessions, then click Generate Schedule. The scheduler checks every mandatory student and capacity rule automatically.',
         },
         studentView: {
           title: 'Student & Course result views',
           body: 'Search any student to inspect their daily exam calendar, or open Courses to review assigned rooms, seated rosters, and export options.',
         },
         dailyView: {
-          title: 'Daily Slots & Classrooms views',
+          title: 'Daily Sessions & Classrooms views',
           body: 'Review the full exam timetable by day and time slot, filter by day, check classroom seat usage, and print or export attendance rosters.',
         },
         settings: {
@@ -555,6 +554,22 @@ export const messages = {
       desktopRequired: 'Open the desktop app to import files and check their status.',
       backendPending: 'Import status is temporarily unavailable.',
       loadFailed: 'Import status could not be loaded.',
+    },
+    calendar: {
+      previousDay: 'Previous day',
+      nextDay: 'Next day',
+      previous: 'Previous month',
+      next: 'Next month',
+      start: 'Select a start date',
+      end: 'Select an end date',
+      clear: 'Clear',
+      weekdays: 'Skip weekends',
+      count: (n: number) => n + (n === 1 ? ' examination day' : ' examination days'),
+      invalid: (n: number) => 'Select 1–' + n + ' examination days.',
+      times: 'Set session times in Settings',
+      required: (size: string) =>
+        'The solver needs ' + size + '. Adjust the range or sessions and generate again.',
+      edit: 'Edit exam period',
     },
     schedulingSetup: 'Exam period and schedule generation',
     days: 'Exam days',
@@ -770,7 +785,7 @@ export const messages = {
       gap: 'Sınavlar arası boşluk',
       badge: (count: string, limit: string) => `Bu gün ${count} sınav var, en fazla ${limit}`,
     },
-    dailySchedule: 'Günlük Oturum Tablosu',
+    dailySchedule: 'Günlük Oturumlar',
     dailySubtitle: 'Gün ve oturuma göre tüm sınavlar.',
     dailyPlaceholder: 'Gün ve oturuma göre sınav kartları.',
     dailyView: {
@@ -1004,14 +1019,15 @@ export const messages = {
         'Yalnızca tüm kayıtlı öğrencileri tek başına alabilen bir derslik yoksa uygulanır.',
       periodHeading: 'Varsayılan Sınav Dönemi ve Oturum Saatleri',
       periodHint:
-        'Veri İçe Aktar ekranındaki başlangıç değerleri ve çizelgelerdeki oturum etiketleri.',
+        'Günlük Oturumlar ekranındaki başlangıç değerleri ve çizelgelerdeki oturum etiketleri.',
       defaultDays: 'Varsayılan Sınav Günü Sayısı',
-      defaultDaysHint: 'Veri İçe Aktar ekranında varsayılan olarak seçilen sınav günü sayısı.',
+      defaultDaysHint: 'Günlük Oturumlar ekranında varsayılan olarak seçilen sınav günü sayısı.',
       defaultSlots: 'Varsayılan Günlük Oturum Sayısı',
-      defaultSlotsHint: 'Veri İçe Aktar ekranında varsayılan olarak seçilen günlük oturum sayısı.',
+      defaultSlotsHint:
+        'Günlük Oturumlar ekranında varsayılan olarak seçilen günlük oturum sayısı.',
       startDate: 'Sınav Dönemi Başlangıç Tarihi (opsiyonel)',
       startDateHint:
-        'Boş bırakılırsa "1. gün, 2. gün…" gösterilir. Tarih girilirse görünümlerde ve çıktılarda takvim tarihleri yer alır.',
+        'Varsayılan gün sayısına göre tarih aralığı önerir. Günlük Oturumlar’da değiştirebilirsiniz.',
       skipWeekends: 'Takvim tarihleri hesaplanırken Cumartesi ve Pazar günlerini atla',
       skipWeekendsHint: 'Başlangıç tarihi girildiğinde sınav günleri yalnızca hafta içi ilerler.',
       slotLabelsHeading: 'Oturum Saat Etiketleri',
@@ -1099,7 +1115,7 @@ export const messages = {
       welcomeDescription:
         'Dört CSV listenizi içe aktarın, çakışmasız sınav çizelgesi oluşturun ve tüm programları çevrimdışı inceleyip dışa aktarın.',
       welcomeBody:
-        'Her ekranın ne işe yaradığını görmek için kısa 7 adımlık tura katılabilirsiniz. Tur, açıkça DEMO DATA olarak etiketlenen örnek verileri kullanır ve kendi dosyalarınıza dokunmaz.',
+        'Her ekranın ne işe yaradığını görmek için kısa 7 adımlık tura katılabilirsiniz.',
       startTour: 'Turu başlat',
       skipTour: 'Şimdilik atla',
       skip: 'Atla',
@@ -1118,7 +1134,7 @@ export const messages = {
         },
         generateSchedule: {
           title: 'Sınav dönemini ayarlayın ve oluşturun',
-          body: 'Sınav günü ile günlük oturum sayısını belirleyip Çizelge Oluştur’a tıklayın. Planlayıcı tüm zorunlu öğrenci ve kapasite kurallarını otomatik doğrular.',
+          body: 'Başlangıç ve bitiş tarihleri ile günlük oturum sayısını belirleyip Çizelge Oluştur’a tıklayın. Planlayıcı tüm zorunlu öğrenci ve kapasite kurallarını otomatik doğrular.',
         },
         studentView: {
           title: 'Öğrenci ve Ders görünümleri',
@@ -1173,6 +1189,22 @@ export const messages = {
         'Dosyaları içe aktarmak ve durumlarını görmek için masaüstü uygulamasını açın.',
       backendPending: 'İçe aktarma durumu geçici olarak kullanılamıyor.',
       loadFailed: 'İçe aktarma durumu yüklenemedi.',
+    },
+    calendar: {
+      previousDay: 'Önceki gün',
+      nextDay: 'Sonraki gün',
+      previous: 'Önceki ay',
+      next: 'Sonraki ay',
+      start: 'Başlangıç tarihi seçin',
+      end: 'Bitiş tarihi seçin',
+      clear: 'Temizle',
+      weekdays: 'Hafta sonlarını atla',
+      count: (n: number) => n + ' sınav günü',
+      invalid: (n: number) => '1–' + n + ' sınav günü seçin.',
+      times: 'Ayarlardan oturum saatlerini belirleyin',
+      required: (size: string) =>
+        'Gereken süre ' + size + '. Tarihleri veya oturumları düzenleyip yeniden oluşturun.',
+      edit: 'Sınav dönemini düzenle',
     },
     schedulingSetup: 'Sınav dönemi ve çizelge oluşturma',
     days: 'Sınav günü sayısı',

@@ -1,6 +1,7 @@
+import { scheduleDate } from '../../core/config/examPeriod'
+import { PrinterIcon } from './PrinterIcon'
 import { useMemo, useState } from 'react'
 import type { ScheduleDto } from '../../shared/ipcTypes'
-import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { indexDailySchedule } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
@@ -20,7 +21,7 @@ import { ExportMenuButton } from './ExportMenuButton'
 import { useLanguage } from './LanguageProvider'
 import { PageHeader } from './PageHeader'
 import { StudentCalendarCard } from './StudentCalendarCard'
-import { Badge, Button, Card, CardHeader, FormField, Input, Select } from './ui'
+import { Badge, Button, Card, CardHeader, FormField, Input } from './ui'
 
 export function StudentScheduleView() {
   const { text } = useLanguage()
@@ -33,7 +34,6 @@ export function StudentScheduleView() {
   return (
     <div className={styles.page}>
       <PageHeader title={text.studentSchedule} subtitle={text.studentSubtitle} />
-      <DemoModeControl />
       {demo && (
         <p className="hidden font-bold print:mb-3 print:block" lang="en">
           DEMO DATA
@@ -87,14 +87,21 @@ function StudentTimetable({
   const [query, setQuery] = useState('')
   const [requestedId, setRequestedId] = useState<string | null>(null)
 
-  if (ids.length === 0) return <Card>{copy.noStudents}</Card>
-
-  const selectedId = requestedId !== null && ids.includes(requestedId) ? requestedId : ids[0]
-  const matches = filterStudentIds(ids, query)
+  const selectedId = requestedId && ids.includes(requestedId) ? requestedId : ''
+  const [active, setActive] = useState(-1)
+  const [open, setOpen] = useState(false)
+  const matches = query.trim() && !selectedId ? filterStudentIds(ids, query.trim()).slice(0, 6) : []
+  if (!ids.length) return <Card>{copy.noStudents}</Card>
+  const choose = (id: string) => {
+    setRequestedId(id || null)
+    setQuery(id)
+    setOpen(false)
+    setActive(-1)
+  }
   const { rows, dayCount, incompleteDays, incompleteTiming, issues } = summarizeStudentExams(
     byStudent.get(selectedId) ?? [],
   )
-  const formatDay = (index: number) => courseView.dayNumber(numbers.format(index + 1))
+  const formatDay = (index: number) => scheduleDate(schedule, index, language)
   const columns: DataTableColumn<StudentExam>[] = [
     {
       key: 'course',
@@ -150,74 +157,104 @@ function StudentTimetable({
   return (
     <div className="grid w-full min-w-0 gap-5">
       <Card aria-label={copy.studentId} data-tour="student-view" className="print:hidden">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label={copy.search}
-            htmlFor="student-search"
-            helperText={copy.searchHint}
-            helperId="student-search-hint"
-          >
+        <FormField label={copy.search} htmlFor="student-search">
+          <div className="relative max-w-xl">
+            <svg
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="M15 15l6 6" />
+            </svg>
             <Input
               id="student-search"
-              type="search"
-              aria-describedby="student-search-hint"
+              autoComplete="off"
+              style={{ paddingInline: '40px' }}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="student-options"
+              aria-expanded={open && matches.length > 0}
+              aria-activedescendant={open && active >= 0 ? 'student-' + active : undefined}
               value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
+              onFocus={() => setOpen(true)}
+              onBlur={() => setOpen(false)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setRequestedId(null)
+                setActive(-1)
+                setOpen(true)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setOpen(false)
+                  setActive(-1)
+                }
+                if (!matches.length) return
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  setOpen(true)
+                  setActive(
+                    e.key === 'ArrowDown'
+                      ? (active + 1) % matches.length
+                      : active <= 0
+                        ? matches.length - 1
+                        : active - 1,
+                  )
+                }
+                if (e.key === 'Enter') {
+                  const id =
+                    open && active >= 0 ? matches[active] : ids.find((id) => id === query.trim())
+                  if (id) choose(id)
+                }
+              }}
             />
-          </FormField>
-          <FormField label={copy.studentId} htmlFor="student-id">
-            <Select
-              id="student-id"
-              aria-describedby="student-search-results"
-              aria-controls="student-timetable"
-              disabled={matches.length === 0}
-              value={matches.includes(selectedId) ? selectedId : ''}
-              onChange={(event) => setRequestedId(event.currentTarget.value)}
-            >
-              <option value="" disabled>
-                {copy.choose}
-              </option>
-              {matches.map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
-            </Select>
-            <p className="type-caption" id="student-search-results" role="status">
-              {matches.length > 0 ? copy.matches(numbers.format(matches.length)) : copy.noMatches}
-            </p>
-          </FormField>
-        </div>
-
-        {matches.length > 0 && (
-          <div className="border-t border-[var(--color-border-subtle)] pt-3">
-            <p className="type-caption mb-2">{copy.quickPick}</p>
-            <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto py-1 pe-1">
-              {matches.slice(0, 40).map((id) => {
-                const count = byStudent.get(id)?.length ?? 0
-                const active = id === selectedId
-                return (
-                  <button
+            {query && (
+              <button
+                type="button"
+                aria-label={text.calendar.clear}
+                className="absolute right-2 top-1/2 h-7 w-7 -translate-y-1/2 rounded-full text-lg hover:bg-slate-100"
+                onClick={() => {
+                  choose('')
+                  document.getElementById('student-search')?.focus()
+                }}
+              >
+                ×
+              </button>
+            )}
+            {open && matches.length > 0 && (
+              <ul
+                role="listbox"
+                id="student-options"
+                className="absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+              >
+                {matches.map((id, i) => (
+                  <li
                     key={id}
-                    type="button"
-                    onClick={() => setRequestedId(id)}
-                    className={[
-                      'rounded-[var(--radius-control)] border px-2.5 py-1 text-xs font-medium transition-colors',
-                      active
-                        ? 'border-[var(--color-accent-500)] bg-[var(--color-accent-50)] font-semibold text-[var(--color-primary-900)]'
-                        : 'border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] text-[var(--color-ink-secondary)] hover:border-[var(--color-primary-500)]',
-                    ].join(' ')}
+                    id={'student-' + i}
+                    role="option"
+                    aria-selected={active === i}
+                    className="cursor-pointer rounded-lg px-3 py-2 text-sm hover:bg-slate-100 aria-selected:bg-orange-100"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(id)}
                   >
-                    {id}{' '}
-                    <span className="text-[11px] text-[var(--color-ink-muted)] tabular-nums">
-                      ({numbers.format(count)})
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                    {id}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        )}
+          {query.trim() && !selectedId && !matches.length && (
+            <p role="status" className="type-caption">
+              {copy.noMatches}
+            </p>
+          )}
+        </FormField>
       </Card>
 
       <Card aria-labelledby="student-summary-title">
@@ -228,100 +265,121 @@ function StudentTimetable({
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               <Button
                 variant="secondary"
+                disabled={!selectedId}
                 onClick={() => openEntity({ kind: 'student', id: selectedId })}
               >
                 {copy.inspectStudent}
               </Button>
-              <ExportMenuButton scope="student" targetId={selectedId} label={copy.exportStudent} />
+              <ExportMenuButton
+                scope="student"
+                targetId={selectedId || undefined}
+                label={copy.exportStudent}
+              />
               <ExportMenuButton scope="students" label={copy.exportAllStudents} />
-              <Button variant="secondary" onClick={() => window.print()}>
-                {copy.print}
+              <Button
+                variant="secondary"
+                disabled={!rows.length}
+                aria-label={copy.print}
+                title={copy.print}
+                onClick={() => window.print()}
+              >
+                <PrinterIcon />
               </Button>
             </div>
           }
         />
-        <div
-          aria-live="polite"
-          className="rounded-[12px] border border-[var(--color-primary-200)] border-s-4 border-s-[var(--color-accent-500)] bg-[var(--color-primary-50)] p-4"
-        >
-          <dl className="grid grid-cols-2 gap-4 text-sm text-[var(--color-primary-900)] lg:grid-cols-4">
-            <div className="space-y-0.5">
-              <dt className="type-caption">{copy.studentId}</dt>
-              <dd className="font-semibold">{selectedId}</dd>
-            </div>
-            <div className="space-y-0.5">
-              <dt className="type-caption">{copy.exams}</dt>
-              <dd className="font-semibold tabular-nums">{numbers.format(rows.length)}</dd>
-            </div>
-            <div className="space-y-0.5">
-              <dt className="type-caption">{incompleteDays ? copy.knownDays : copy.days}</dt>
-              <dd className="font-semibold tabular-nums">{numbers.format(dayCount)}</dd>
-            </div>
-            <div>
-              <dt className="type-caption">{copy.checks}</dt>
-              <dd className="mt-1">
-                {issues.length > 0 ? (
-                  <Badge variant="error">{copy.flagged(numbers.format(issues.length))}</Badge>
-                ) : incompleteTiming ? (
-                  <Badge variant="warning">{text.unavailable}</Badge>
-                ) : (
-                  <Badge variant="success">{copy.noIssues}</Badge>
-                )}
-              </dd>
-            </div>
-          </dl>
-          {issues.length > 0 && (
-            <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-[var(--color-error-700)]">
-              {issues.map(({ type, dayIndex }) => (
-                <li key={`${dayIndex}-${type}`}>
-                  {formatDay(dayIndex)} · {copy.issues[type]}
-                </li>
-              ))}
-            </ul>
-          )}
-          {rows.length === 0 && (
-            <p className="mt-2 text-sm font-medium text-[var(--color-ink-primary)]">
-              {copy.noExams}
-            </p>
-          )}
-          {incompleteTiming && <p className="exam-muted mt-2">{copy.incomplete}</p>}
-        </div>
-        <p className="type-caption">{copy.checksHint}</p>
-      </Card>
-
-      <Card aria-labelledby="student-timetable-title">
-        <CardHeader title={copy.timetable} headingId="student-timetable-title" />
-        <div
-          id="student-timetable"
-          className={styles.tableRegion}
-          role="region"
-          aria-labelledby="student-timetable-title"
-          tabIndex={0}
-        >
-          <DataTable
-            columns={columns}
-            rows={rows}
-            getRowKey={(row) => row.key}
-            emptyMessage={copy.noExams}
-          />
-        </div>
-      </Card>
-
-      <Card className="print:hidden">
-        <CardHeader title={copy.calendar} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: schedule.daysCount }, (_, dayIndex) => (
-            <StudentCalendarCard
-              key={dayIndex}
-              dayIndex={dayIndex}
-              slotLabels={slots.map(({ slotIndex, timeLabel }) =>
-                slotLabel(slotIndex, timeLabel, language),
+        {!selectedId ? (
+          <p className="exam-muted">{copy.choose}</p>
+        ) : (
+          <>
+            <div
+              aria-live="polite"
+              className="rounded-[12px] border border-[var(--color-primary-200)] border-s-4 border-s-[var(--color-accent-500)] bg-[var(--color-primary-50)] p-4"
+            >
+              <dl className="grid grid-cols-2 gap-4 text-sm text-[var(--color-primary-900)] lg:grid-cols-4">
+                <div className="space-y-0.5">
+                  <dt className="type-caption">{copy.studentId}</dt>
+                  <dd className="font-semibold">{selectedId}</dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="type-caption">{copy.exams}</dt>
+                  <dd className="font-semibold tabular-nums">{numbers.format(rows.length)}</dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="type-caption">{incompleteDays ? copy.knownDays : copy.days}</dt>
+                  <dd className="font-semibold tabular-nums">{numbers.format(dayCount)}</dd>
+                </div>
+                <div>
+                  <dt className="type-caption">{copy.checks}</dt>
+                  <dd className="mt-1">
+                    {issues.length > 0 ? (
+                      <Badge variant="error">{copy.flagged(numbers.format(issues.length))}</Badge>
+                    ) : incompleteTiming ? (
+                      <Badge variant="warning">{text.unavailable}</Badge>
+                    ) : (
+                      <Badge variant="success">{copy.noIssues}</Badge>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              {issues.length > 0 && (
+                <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-[var(--color-error-700)]">
+                  {issues.map(({ type, dayIndex }) => (
+                    <li key={`${dayIndex}-${type}`}>
+                      {formatDay(dayIndex)} · {copy.issues[type]}
+                    </li>
+                  ))}
+                </ul>
               )}
-              exams={rows.filter((exam) => exam.dayIndex === dayIndex)}
-            />
-          ))}
-        </div>
+              {rows.length === 0 && (
+                <p className="mt-2 text-sm font-medium text-[var(--color-ink-primary)]">
+                  {copy.noExams}
+                </p>
+              )}
+              {incompleteTiming && <p className="exam-muted mt-2">{copy.incomplete}</p>}
+            </div>
+            <p className="type-caption">{copy.checksHint}</p>
+          </>
+        )}
       </Card>
+
+      {selectedId && (
+        <>
+          <Card aria-labelledby="student-timetable-title">
+            <CardHeader title={copy.timetable} headingId="student-timetable-title" />
+            <div
+              id="student-timetable"
+              className={styles.tableRegion}
+              role="region"
+              aria-labelledby="student-timetable-title"
+              tabIndex={0}
+            >
+              <DataTable
+                columns={columns}
+                rows={rows}
+                getRowKey={(row) => row.key}
+                emptyMessage={copy.noExams}
+              />
+            </div>
+          </Card>
+
+          <Card className="print:hidden">
+            <CardHeader title={copy.calendar} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: schedule.daysCount }, (_, dayIndex) => (
+                <StudentCalendarCard
+                  key={dayIndex}
+                  date={formatDay(dayIndex)}
+                  slotLabels={slots.map(({ slotIndex, timeLabel }) =>
+                    slotLabel(slotIndex, timeLabel, language),
+                  )}
+                  exams={rows.filter((exam) => exam.dayIndex === dayIndex)}
+                />
+              ))}
+            </div>
+          </Card>
+        </>
+      )}
     </div>
   )
 }

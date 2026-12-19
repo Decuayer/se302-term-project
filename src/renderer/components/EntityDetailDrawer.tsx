@@ -16,7 +16,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { formatExamDayDate } from '../../core/config/settings'
+import { scheduleDate } from '../../core/config/examPeriod'
 import type { ExamAssignmentDto } from '../../shared/ipcTypes'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { slotLabel } from '../lib/slotLabels'
@@ -97,12 +97,11 @@ function EntityDetailDrawer({
   onClose: () => void
   onNavigate: (next: InspectedEntity) => void
 }) {
-  const { language, numbers, text } = useLanguage()
+  const { language, text } = useLanguage()
   const copy = text.entityDrawer
   const { demo } = useDemo()
   const schedule = useDisplayedSchedule()
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
-  const settings = useAppStore((state) => state.settings)
   const [studentFilter, setStudentFilter] = useState('')
 
   useEffect(() => {
@@ -127,16 +126,7 @@ function EntityDetailDrawer({
     return map
   }, [demo, realClassrooms])
 
-  const formatDay = (dayIndex: number) => {
-    const base = copy.dayNum(numbers.format(dayIndex + 1))
-    const dateStr = formatExamDayDate(
-      dayIndex,
-      settings.period.startDate,
-      settings.period.skipWeekends,
-      language,
-    )
-    return dateStr ? `${base} (${dateStr})` : base
-  }
+  const formatDay = (index: number) => scheduleDate(schedule, index, language, 'full')
 
   return (
     <div

@@ -37,7 +37,7 @@ export function indexDailySchedule(schedule: ScheduleDto): DailyScheduleIndex {
   return {
     rows: Array.from({ length: schedule.slotsPerDay }, (_, slotIndex) => ({
       slotIndex,
-      timeLabel: timeLabels.get(slotIndex) ?? getSlotLabel(slotIndex),
+      timeLabel: timeLabels.get(slotIndex) ?? getSlotLabel(slotIndex, schedule.period?.slotLabels),
     })),
     assignmentsByCell,
   }

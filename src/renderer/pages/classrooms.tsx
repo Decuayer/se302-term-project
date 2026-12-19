@@ -11,7 +11,7 @@
  */
 import Head from 'next/head'
 import { useMemo, useState } from 'react'
-import { formatExamDayDate } from '../../core/config/settings'
+import { scheduleDate } from '../../core/config/examPeriod'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
 import { EmptyState } from '../components/EmptyState'
@@ -19,7 +19,6 @@ import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { Badge, Button, Card, CardHeader, FormField, PageLayout, Select } from '../components/ui'
-import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import {
   buildClassroomCapacityMap,
@@ -66,7 +65,6 @@ export default function ClassroomsPage() {
         <title>{`${copy.title} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={copy.title} description={copy.subtitle}>
-        <DemoModeControl />
         {!schedule ? (
           demo ? (
             <EmptyState
@@ -202,7 +200,7 @@ function ClassroomMatrix({
   onSelectCourse: (courseId: string) => void
 }) {
   const { language, text, numbers } = useLanguage()
-  const periodSettings = useAppStore((state) => state.settings.period)
+  const periodSettings = schedule.period
   const copy = text.classroomView
   const { rows, assignmentsByCell } = useMemo(() => indexDailySchedule(schedule), [schedule])
   const columns: DataTableColumn<DailySlotRow>[] = [
@@ -211,21 +209,14 @@ function ClassroomMatrix({
       header: text.courseView.time,
       render: ({ timeLabel, slotIndex }) => (
         <span className="font-semibold text-[var(--color-primary-900)] whitespace-nowrap tabular-nums">
-          {slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)}
+          {slotLabel(slotIndex, timeLabel, language, periodSettings?.slotLabels)}
         </span>
       ),
     },
     ...Array.from({ length: schedule.daysCount }, (_, dayIndex): DataTableColumn<DailySlotRow> => {
-      const baseDay = text.courseView.dayNumber(numbers.format(dayIndex + 1))
-      const dateStr = formatExamDayDate(
-        dayIndex,
-        periodSettings.startDate,
-        periodSettings.skipWeekends,
-        language,
-      )
       return {
         key: `day-${dayIndex}`,
-        header: dateStr ? `${baseDay} (${dateStr})` : baseDay,
+        header: scheduleDate(schedule, dayIndex, language),
         render: ({ slotIndex }) => {
           const exams = getClassroomSlotExams(
             assignmentsByCell.get(dailyCellKey(dayIndex, slotIndex)),

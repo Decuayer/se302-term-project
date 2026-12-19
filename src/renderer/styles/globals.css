@@ -668,7 +668,7 @@ a.exam-nav-item[aria-current='page']:hover::before {
 
 .exam-stepper {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   padding: 20px var(--space-card-pad);
   border-bottom: 1px solid var(--color-border-subtle);
@@ -742,8 +742,8 @@ a.exam-nav-item[aria-current='page']:hover::before {
   width: 100%;
   min-width: 0;
   align-content: start;
-  gap: 10px;
-  padding: var(--space-card-pad);
+  gap: 8px;
+  padding: 14px 16px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-card);
@@ -760,29 +760,6 @@ a.exam-nav-item[aria-current='page']:hover::before {
 .exam-file-issues {
   display: grid;
   gap: 6px;
-}
-
-.exam-ready-list {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-}
-
-.exam-ready-list div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 12px 16px;
-}
-
-.exam-ready-list div + div {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.exam-ready-list dd {
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 
 .exam-import-grid,

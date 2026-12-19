@@ -22,10 +22,19 @@ describe('D5-1 navigation', () => {
   it('keeps implemented empty-state views accessible before a real schedule exists', () => {
     expect(
       NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, null)).map(({ href }) => href),
-    ).toEqual(['/home', '/import', '/students', '/courses', '/classrooms', '/settings', '/help'])
+    ).toEqual([
+      '/home',
+      '/import',
+      '/students',
+      '/courses',
+      '/classrooms',
+      '/daily',
+      '/settings',
+      '/help',
+    ])
   })
 
-  it('unlocks the schedule-dependent daily matrix when a real schedule exists', () => {
+  it('keeps the daily matrix available when a real schedule exists', () => {
     const schedule: ScheduleDto = { daysCount: 5, slotsPerDay: 4, assignments: [] }
     expect(
       NAVIGATION_ITEMS.filter((item) => isNavigationAvailable(item, schedule)).map(

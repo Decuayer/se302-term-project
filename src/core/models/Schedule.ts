@@ -17,6 +17,7 @@ export class Schedule {
     public readonly daysCount: number,
     public readonly slotsPerDay: number,
     public assignments: ExamAssignment[] = [],
+    public readonly period?: ScheduleDto['period'],
   ) {}
 
   /**
@@ -67,6 +68,7 @@ export class Schedule {
     return {
       daysCount: this.daysCount,
       slotsPerDay: this.slotsPerDay,
+      ...(this.period && { period: this.period }),
       assignments: this.assignments.map((exam) => ({
         courseId: exam.courseId,
         classroomId: exam.classroomId,

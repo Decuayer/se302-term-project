@@ -14,13 +14,13 @@ import { useLanguage } from './LanguageProvider'
 import { Badge } from './ui/Badge'
 
 export interface StudentCalendarCardProps {
-  dayIndex: number
+  date: string
   slotLabels: string[]
   /** The student's exams on this day. */
   exams: StudentExam[]
 }
 
-export function StudentCalendarCard({ dayIndex, slotLabels, exams }: StudentCalendarCardProps) {
+export function StudentCalendarCard({ date, slotLabels, exams }: StudentCalendarCardProps) {
   const { text, numbers } = useLanguage()
   const copy = text.studentCalendar
   const { examCount, overLimit, gapSlots } = summarizeDay(exams)
@@ -30,9 +30,7 @@ export function StudentCalendarCard({ dayIndex, slotLabels, exams }: StudentCale
   return (
     <div className="w-full min-w-0 rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] p-3.5">
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--color-primary-900)]">
-          {text.courseView.dayNumber(numbers.format(dayIndex + 1))}
-        </h3>
+        <h3 className="text-sm font-semibold text-[var(--color-primary-900)]">{date}</h3>
         <Badge
           variant={overLimit ? 'error' : examCount > 0 ? 'info' : 'neutral'}
           title={copy.badge(count, limit)}

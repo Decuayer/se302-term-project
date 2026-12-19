@@ -58,7 +58,7 @@ export function ExportMenuButton({
     }
   }, [open])
 
-  const disabled = exporting || demo !== null
+  const disabled = (scope === 'student' && !targetId) || exporting || demo !== null
 
   function trigger(format: ExportFormat) {
     setOpen(false)

@@ -1,3 +1,4 @@
+import { scheduleDate } from '../../core/config/examPeriod'
 /**
  * @file courses.tsx
  * @module renderer/pages
@@ -17,7 +18,6 @@ import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { Button, Card, CardHeader, FormField, Input, PageLayout, Select } from '../components/ui'
-import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
 import { slotLabel } from '../lib/slotLabels'
@@ -75,7 +75,7 @@ export default function CoursesPage() {
       key: 'day',
       header: copy.day,
       value: ({ dayNumber }: CourseScheduleRow) =>
-        dayNumber === null ? text.unavailable : copy.dayNumber(numbers.format(dayNumber)),
+        dayNumber === null ? text.unavailable : scheduleDate(schedule, dayNumber - 1, language),
       sortValue: ({ dayNumber, slotNumber }) =>
         (dayNumber ?? Number.MAX_SAFE_INTEGER) * 100 + (slotNumber ?? 99),
     },
@@ -160,7 +160,6 @@ export default function CoursesPage() {
         <title>{`${text.courseSchedule} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={text.courseSchedule} description={text.courseSubtitle}>
-        <DemoModeControl />
         {!schedule ? (
           demo ? (
             <EmptyState

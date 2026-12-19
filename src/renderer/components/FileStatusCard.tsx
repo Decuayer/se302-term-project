@@ -99,7 +99,9 @@ export function FileStatusCard({
         </Badge>
       </div>
 
-      <p className="type-small text-[var(--color-ink-muted)]">{text.formatHints[category]}</p>
+      {(error || hasErrors) && (
+        <p className="type-small text-[var(--color-ink-muted)]">{text.formatHints[category]}</p>
+      )}
 
       {fileName && (
         <p

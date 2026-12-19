@@ -126,6 +126,11 @@ describe('slot labels in the result views on the 7 × 6 sample result (D6-2, #52
       const html = renderToStaticMarkup(
         createElement(DemoProvider, { children: createElement(Page) }),
       )
+      if (name === 'Students') {
+        expect(html).toContain('id="student-search"')
+        expect(html).not.toContain('09:00')
+        continue
+      }
       // used slots: the course view lists only these
       for (const label of ['09:00–11:00', '14:00–16:00', 'Ek oturum 5']) {
         expect(html, `${name}: ${label}`).toContain(label)

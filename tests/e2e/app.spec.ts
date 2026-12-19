@@ -1,3 +1,4 @@
+import { scheduleDate } from '../../src/core/config/examPeriod'
 /**
  * End-to-end tests driving the packaged Electron app with Playwright.
  * Owner: Utku Durmaz - D6-6
@@ -91,7 +92,7 @@ test.describe('Exam Scheduler', () => {
       await expect(
         students.getByRole('alert').or(students.locator('[data-status="accepted"]')),
       ).toBeVisible()
-      await expect(window.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+      await expect(window.getByRole('link', { name: 'Go to scheduling' })).toHaveCount(0)
       expect(pageErrors).toEqual([])
     } finally {
       await app.close()
@@ -145,6 +146,9 @@ async function importFiles(page: Page, files: Record<Category, string>) {
     await card.locator('input[type="file"]').setInputFiles(file)
     await expect(card.locator('[data-status="accepted"]')).toBeVisible()
   }
+  await page.getByRole('link', { name: 'Go to scheduling' }).click()
+  await page.locator('[data-date]').first().click()
+  await page.locator('[data-date]').nth(12).click()
 }
 
 function progressStatus(page: Page, phase: string) {
@@ -179,25 +183,52 @@ test.describe.serial('sample data: import, generate and inspect the four views',
 
   test('imports the four sample files and generates a schedule', async () => {
     const { page } = session
-    await importFiles(page, SAMPLE_FILES)
+    await page.getByRole('button', { name: 'Get Started' }).click()
+    for (const category of ['students', 'courses', 'classrooms', 'attendance'] as const) {
+      const card = page.locator('[data-category="' + category + '"]')
+      await card.locator('input[type=file]').setInputFiles(SAMPLE_FILES[category])
+      if (category !== 'attendance') await page.getByRole('button', { name: 'Continue' }).click()
+    }
+    await expect(page.getByRole('heading', { name: 'Daily Sessions', exact: true })).toBeVisible()
     const generate = page.getByRole('button', { name: 'Generate Schedule' })
+    await page.locator('[data-date]').first().click()
+    await page.locator('[data-date]').nth(4).click()
+    await generate.click()
+    await expect(page.getByText(/The solver needs 7 days, 6 slots per day/)).toBeVisible()
+    await expect(page.locator('#daily-slot-matrix')).toHaveCount(0)
+    await page
+      .getByRole('group', { name: 'Slots per day' })
+      .getByRole('button', { name: '6' })
+      .click()
+    await expect(generate).toBeDisabled()
+    await page
+      .getByRole('group', { name: 'Slots per day' })
+      .getByRole('button', { name: '4' })
+      .click()
+    await page.locator('[data-date]').first().click()
+    await page.locator('[data-date]').nth(12).click()
+    const start = await page.locator('[data-date]').first().getAttribute('data-date')
+    const end = await page.locator('[data-date]').nth(12).getAttribute('data-date')
+    if (!start || !end) throw Error('Missing calendar dates')
     await generate.click()
     await expect(progressStatus(page, 'Complete')).toBeVisible({ timeout: 30_000 })
-    // 20 pairwise conflicting exams need 7 days × 6 slots (D-01, D-03)
-    await expect(
-      page.getByText(/adjusting the exam period to 7 days with 6 slots per day/),
-    ).toBeVisible()
-
+    await expect(page.locator('#daily-slot-matrix')).toBeVisible()
     // The schedule as the app's IPC returns it. The engine is deterministic, so this is the
     // schedule the views show; the course view test below compares them row by row.
-    const response = await page.evaluate(() =>
-      globalThis.window.api.runScheduler({ daysCount: 5, slotsPerDay: 4 }),
+    const response = await page.evaluate(
+      ({ start, end }) =>
+        globalThis.window.api.runScheduler({
+          daysCount: 13,
+          slotsPerDay: 4,
+          period: { start, end, skipWeekends: false },
+        }),
+      { start, end },
     )
     if (!response.ok) throw new Error(`Scheduling failed: ${response.error.message}`)
     result = response.data
     expect(result.success).toBe(true)
     schedule = result.schedule!
-    expect([schedule.daysCount, schedule.slotsPerDay]).toEqual([7, 6])
+    expect([schedule.daysCount, schedule.slotsPerDay]).toEqual([13, 4])
     expect(new Set(schedule.assignments.map((exam) => exam.courseId)).size).toBe(
       SAMPLE_COUNTS.courses,
     )
@@ -225,18 +256,18 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     const { page } = session
     await openPage(page, 'Students', 'Student Schedules')
     const search = page.locator('#student-search')
-    const select = page.locator('#student-id')
+    await expect(search).toHaveValue('')
     const rows = page.locator('#student-timetable tbody tr')
-    // every imported student can be selected, also the 11 without exams (#19)
-    await expect(select.locator('option:not([disabled])')).toHaveCount(SAMPLE_COUNTS.students)
+    await expect(rows).toHaveCount(0)
 
     await search.fill('017')
-    await select.selectOption('Std_ID_017')
+    await search.press('ArrowDown')
+    await search.press('Enter')
     const expected = schedule.assignments
       .filter((exam) => exam.studentIds.includes('Std_ID_017'))
       .map((exam) => [
         exam.courseId,
-        `Day ${exam.timeSlot.dayIndex + 1}`,
+        scheduleDate(schedule, exam.timeSlot.dayIndex, 'en'),
         exam.timeSlot.timeLabel,
         exam.classroomId,
       ])
@@ -246,8 +277,22 @@ test.describe.serial('sample data: import, generate and inspect the four views',
       await expect(rows.filter({ hasText: cells[0] })).toContainText(cells.join(''))
     }
 
+    await page.evaluate(() => {
+      window.print = () => {
+        document.body.dataset.printed = 'true'
+      }
+    })
+    await page.getByRole('button', { name: 'Print timetable' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-printed', 'true')
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(search).toHaveValue('')
+    await expect(rows).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Print timetable' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Export All Students' })).toBeEnabled()
+    await search.fill('does-not-exist')
+    await expect(page.getByText('No student IDs match your search.')).toBeVisible()
     await search.fill('013')
-    await select.selectOption('Std_ID_013')
+    await page.getByRole('option', { name: 'Std_ID_013' }).click()
     await expect(page.getByText('No exams scheduled for this student.').first()).toBeVisible()
     await expect(page.locator('#student-timetable')).not.toContainText('CourseCode_')
   })
@@ -258,8 +303,8 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     const rows = page.getByRole('region', { name: 'Course Schedule' }).locator('tbody tr')
     await expect(rows).toHaveCount(schedule.assignments.length)
     for (const exam of schedule.assignments) {
-      await expect(rows.filter({ hasText: new RegExp(`^${exam.courseId}Day`) })).toHaveText(
-        `${exam.courseId}Day ${exam.timeSlot.dayIndex + 1}${exam.timeSlot.timeLabel}${exam.classroomId}${exam.studentIds.length}`,
+      await expect(rows.filter({ hasText: new RegExp(`^${exam.courseId}`) })).toHaveText(
+        `${exam.courseId}${scheduleDate(schedule, exam.timeSlot.dayIndex, 'en')}${exam.timeSlot.timeLabel}${exam.classroomId}${exam.studentIds.length}`,
       )
     }
 
@@ -268,7 +313,7 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     await rows.getByRole('button', { name: course.courseId, exact: true }).click()
     const details = page.locator('#course-details')
     await expect(details).toContainText(course.courseId)
-    await expect(details).toContainText(`Day ${course.timeSlot.dayIndex + 1}`)
+    await expect(details).toContainText(scheduleDate(schedule, course.timeSlot.dayIndex, 'en'))
     await expect(details).toContainText(course.classroomId)
   })
 
@@ -323,17 +368,15 @@ test.describe.serial('sample data: import, generate and inspect the four views',
 
   test('SRS 7.5: the daily view shows every exam and the D-02 label of every slot', async () => {
     const { page } = session
-    await openPage(page, 'Daily Slots', 'Daily Slot Matrix')
+    await openPage(page, 'Daily Sessions')
+    await page.getByRole('button', { name: 'All days' }).click()
     await expect(page.locator('[data-exam-slot-card]')).toHaveCount(schedule.assignments.length)
-    // slots 2, 4 and 6 hold no exam, but keep their labels (D-02, #52)
     const matrix = page.locator('[aria-labelledby="daily-matrix-heading"] table').first()
     await expect(matrix.locator('tbody > tr > th')).toHaveText([
       '09:00–11:00',
       '11:30–13:30',
       '14:00–16:00',
       '16:30–18:30',
-      'Extra slot 5',
-      'Extra slot 6',
     ])
     expect(session.pageErrors).toEqual([])
   })
@@ -371,19 +414,19 @@ test('SRS 7.1: an unsupported or malformed file shows a visible import error', a
     await expect(classroomsCard.locator('.exam-file-issues')).toContainText(
       'AllClassroomsAndTheirCapacities.csv:2',
     )
-    await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+    await expect(page.getByRole('link', { name: 'Go to scheduling' })).toHaveCount(0)
 
     // Replacing the rejected file with the valid sample accepts it and updates record count (#18)
     await classroomsCard.locator('input[type="file"]').setInputFiles(SAMPLE_FILES.classrooms)
     await expect(classroomsCard.locator('[data-status="accepted"]')).toContainText(
       String(SAMPLE_COUNTS.classrooms),
     )
-    await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+    await expect(page.getByRole('link', { name: 'Go to scheduling' })).toHaveCount(0)
 
     // Removing the accepted file returns the card to Missing (#18)
     await classroomsCard.getByRole('button', { name: 'Remove file' }).click()
     await expect(classroomsCard.locator('[data-status="missing"]')).toHaveText('Missing')
-    await expect(page.getByRole('button', { name: 'Generate Schedule' })).toBeDisabled()
+    await expect(page.getByRole('link', { name: 'Go to scheduling' })).toHaveCount(0)
 
     // the app keeps working: the other pages open and no renderer error occurred
     await openPage(page, 'Dashboard')
@@ -461,7 +504,6 @@ test('SRS 7.6: the interface stays usable while scheduling, and Cancel stops a r
     const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
 
     // 1. While a run is active, every available page opens and the renderer answers at once.
-    // (Students, Classrooms and Daily Slots stay disabled until a first schedule exists.)
     await generate.click()
     await expect(cancel).toBeVisible()
     const delays: number[] = []
@@ -479,7 +521,7 @@ test('SRS 7.6: the interface stays usable while scheduling, and Cancel stops a r
     await openPage(page, 'Home', 'Exam Scheduler')
     delays.push(await rendererDelayMs(page))
     // a second run can't start while one is active
-    await openPage(page, 'Import Data')
+    await openPage(page, 'Daily Sessions')
     await expect(generate).toBeDisabled()
     // still the same run: the progress panel and its Cancel button are shown on every page
     await expect(cancel).toBeVisible()
@@ -505,7 +547,7 @@ test('SRS 7.6: the interface stays usable while scheduling, and Cancel stops a r
   }
 })
 
-test('first-run onboarding tour previews DEMO DATA safely, persists completion, and replays from Help and menu', async () => {
+test('first-run onboarding tour leaves imported data intact, persists completion, and replays from Help and menu', async () => {
   const app = await electron.launch({
     args: [
       ...SANDBOX_ARGS,
@@ -523,14 +565,12 @@ test('first-run onboarding tour previews DEMO DATA safely, persists completion, 
     await expect(page.getByTestId('onboarding-welcome-modal')).toBeVisible()
     await page.getByTestId('onboarding-start').click()
 
-    // Guided 7-step tour activates clearly labelled DEMO DATA preview.
     const popover = page.getByTestId('onboarding-popover')
     await expect(popover).toBeVisible()
-    await expect(page.getByText('DEMO DATA', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0)
     await expect(page.getByTestId('onboarding-step-indicator')).toContainText('1 / 7')
     await expect(page.getByTestId('onboarding-back')).toBeDisabled()
 
-    // Step forward through all 7 steps, verifying Back works and DEMO DATA stays visible.
     await page.getByTestId('onboarding-next').click()
     await expect(page.getByTestId('onboarding-step-indicator')).toContainText('2 / 7')
     await expect(page.getByTestId('onboarding-back')).toBeEnabled()
@@ -542,7 +582,6 @@ test('first-run onboarding tour previews DEMO DATA safely, persists completion, 
       await expect(page.getByTestId('onboarding-step-indicator')).toContainText(`${step} / 7`)
     }
 
-    // Finishing the tour exits Demo Mode, returns to Real Mode, and persists completion.
     await page.getByTestId('onboarding-next').click()
     await expect(popover).toBeHidden()
     await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0)
@@ -563,7 +602,7 @@ test('first-run onboarding tour previews DEMO DATA safely, persists completion, 
     await expect(page.getByTestId('replay-tour-button')).toBeVisible()
     await page.getByTestId('replay-tour-button').click()
     await expect(popover).toBeVisible()
-    await expect(page.getByText('DEMO DATA', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(popover).toBeHidden()
     await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0)

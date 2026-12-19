@@ -3,7 +3,7 @@
  * @module renderer/components/Layout
  *
  * Responsibility: Application shell shared by every page: collapsible sidebar,
- * unified content container, scheduling progress banner, Demo Mode banner,
+ * unified content container, scheduling progress banner,
  * first-run product tour, and toast stack.
  *
  * Owner: Kutluay Aydın (Frontend - Import & Dashboard) - D5-1
@@ -11,8 +11,6 @@
  */
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { DemoBanner } from '../../demo/DemoControls'
-import { useDemo } from '../../demo/DemoProvider'
 import { useMenuCommands } from '../../hooks/useMenuCommands'
 import { useAppStore } from '../../store/useAppStore'
 import { EntityDetailProvider } from '../EntityDetailDrawer'
@@ -27,7 +25,6 @@ interface AppLayoutProps {
 
 function AppShell({ children }: AppLayoutProps) {
   const { events } = useRouter()
-  const { demo } = useDemo()
   const { startTour } = useOnboarding()
   const workspace = useRef<HTMLElement>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -71,11 +68,11 @@ function AppShell({ children }: AppLayoutProps) {
         />
         <main className="exam-workspace" ref={workspace}>
           <div className="exam-container">
-            {demo ? <DemoBanner /> : <SchedulerProgress />}
+            <SchedulerProgress />
             {children}
           </div>
         </main>
-        {!demo && <ToastContainer />}
+        <ToastContainer />
       </div>
     </EntityDetailProvider>
   )

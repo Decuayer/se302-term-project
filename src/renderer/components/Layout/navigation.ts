@@ -61,6 +61,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   },
   {
     href: '/daily',
+    availableWithoutSchedule: true,
     requiresSchedule: true,
     demoCompatible: true,
     label: 'daily',

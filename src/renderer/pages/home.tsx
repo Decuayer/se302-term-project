@@ -18,6 +18,9 @@ export default function HomePage() {
   const { text } = useLanguage()
   const { step, setStep } = useSetupSession()
   const importStatus = useAppStore((state) => state.importStatus)
+  const firstIncomplete = importCategories.findIndex(
+    (id) => importStatus?.[id].status !== 'accepted',
+  )
   const beginButton = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
 
@@ -42,15 +45,26 @@ export default function HomePage() {
             </h1>
             <p className="exam-welcome-description type-body">{text.welcome}</p>
             <div className="exam-welcome-actions">
-              <Button
-                ref={beginButton}
-                variant="primary"
-                size="md"
-                onClick={() => setStep(0)}
-                className="min-h-11 px-5 text-base"
-              >
-                {text.begin} <span aria-hidden="true">→</span>
-              </Button>
+              {firstIncomplete === -1 ? (
+                <LinkButton
+                  href="/daily"
+                  variant="primary"
+                  size="md"
+                  className="min-h-11 px-5 text-base"
+                >
+                  {text.dailySchedule} →
+                </LinkButton>
+              ) : (
+                <Button
+                  ref={beginButton}
+                  variant="primary"
+                  size="md"
+                  onClick={() => setStep(firstIncomplete)}
+                  className="min-h-11 px-5 text-base"
+                >
+                  {text.begin} <span aria-hidden="true">→</span>
+                </Button>
+              )}
               <LinkButton href="/dashboard" variant="secondary" size="md" className="min-h-11">
                 {text.openDashboard}
               </LinkButton>

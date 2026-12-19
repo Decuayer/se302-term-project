@@ -197,6 +197,7 @@ export interface SchedulerConfigDto {
 // ---------------------------------------------------------------------------
 
 export interface SchedulerRunRequest {
+  period?: import('../core/config/examPeriod').ExamPeriod
   daysCount: number
   slotsPerDay: number
 }
@@ -233,6 +234,7 @@ export interface ExamAssignmentDto {
 }
 
 export interface ScheduleDto {
+  period?: import('../core/config/examPeriod').SchedulePeriod
   daysCount: number
   slotsPerDay: number
   assignments: ExamAssignmentDto[]
@@ -269,6 +271,7 @@ export interface ScheduleStatsDto {
 
 /** Response of the `scheduler:run` channel. */
 export interface SchedulerRunResponse {
+  requiredPeriod?: { daysCount: number; slotsPerDay: number }
   success: boolean
   schedule: ScheduleDto | null
   relaxationsApplied: RelaxationStepDto[]

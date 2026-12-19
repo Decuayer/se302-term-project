@@ -104,6 +104,9 @@ async function main() {
       await card.locator('input[type="file"]').setInputFiles(filePath)
       await card.locator('[data-status="accepted"]').waitFor({ state: 'visible', timeout: 15_000 })
     }
+    await navigateTo(page, '/daily')
+    await page.locator('[data-date]').first().click()
+    await page.locator('[data-date]').nth(12).click()
     await page.getByRole('button', { name: /Generate Schedule/i }).click()
     await page
       .getByRole('status')
@@ -132,6 +135,11 @@ async function main() {
 
       for (const screen of GUIDE_SCREENS) {
         await navigateTo(page, screen.path)
+        if (screen.slug === 'students') {
+          const search = page.locator('#student-search')
+          await search.fill('Std_ID_017')
+          await search.press('Enter')
+        }
         await page.mouse.move(10, 10)
         await page.waitForTimeout(150)
         const png = await page.screenshot({ type: 'png' })
