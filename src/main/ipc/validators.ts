@@ -253,8 +253,16 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
 
   switch (raw.kind) {
     case 'addStudent':
-      expectKeys(raw, ['kind', 'studentId'])
-      return [{ kind: 'addStudent', studentId: parseNonEmptyString(raw.studentId, 'Student ID') }]
+      expectKeys(raw, ['kind', 'studentId', 'courseIds'])
+      return [
+        {
+          kind: 'addStudent',
+          ...(raw.courseIds === undefined
+            ? {}
+            : { courseIds: parseStringArray(raw.courseIds, 'Course codes') }),
+          studentId: parseNonEmptyString(raw.studentId, 'Student ID'),
+        },
+      ]
     case 'renameStudent':
       expectKeys(raw, ['kind', 'oldId', 'newId'])
       return [
@@ -270,8 +278,16 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
         { kind: 'deleteStudent', studentId: parseNonEmptyString(raw.studentId, 'Student ID') },
       ]
     case 'addCourse':
-      expectKeys(raw, ['kind', 'courseId'])
-      return [{ kind: 'addCourse', courseId: parseNonEmptyString(raw.courseId, 'Course code') }]
+      expectKeys(raw, ['kind', 'courseId', 'studentIds'])
+      return [
+        {
+          kind: 'addCourse',
+          ...(raw.studentIds === undefined
+            ? {}
+            : { studentIds: parseStringArray(raw.studentIds, 'Student IDs') }),
+          courseId: parseNonEmptyString(raw.courseId, 'Course code'),
+        },
+      ]
     case 'renameCourse':
       expectKeys(raw, ['kind', 'oldId', 'newId'])
       return [
@@ -290,7 +306,11 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
         {
           kind: 'addClassroom',
           classroomId: parseNonEmptyString(raw.classroomId, 'Classroom ID'),
-          capacity: parseBoundedInteger(raw.capacity, 'Classroom capacity', 10_000),
+          capacity: parseBoundedInteger(
+            raw.capacity,
+            'Classroom capacity',
+            Number.MAX_SAFE_INTEGER,
+          ),
         },
       ]
     case 'updateClassroom':
@@ -300,7 +320,11 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
           kind: 'updateClassroom',
           oldId: parseNonEmptyString(raw.oldId, 'Old classroom ID'),
           classroomId: parseNonEmptyString(raw.classroomId, 'Classroom ID'),
-          capacity: parseBoundedInteger(raw.capacity, 'Classroom capacity', 10_000),
+          capacity: parseBoundedInteger(
+            raw.capacity,
+            'Classroom capacity',
+            Number.MAX_SAFE_INTEGER,
+          ),
         },
       ]
     case 'deleteClassroom':

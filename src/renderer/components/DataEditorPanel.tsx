@@ -6,6 +6,10 @@
  * inspect, add, rename, edit capacities, manage course/student enrollments, delete records,
  * and save edited datasets back to standard SRS CSV files without leaving the app.
  */
+import { RecordDialog, type RecordKind } from './RecordDialog'
+import { useLocations, saveLocation } from '../store/locations'
+import { classifyRoom } from '../lib/campus'
+import { buildingLabel, floorLabel } from './CampusFilters'
 import { useEffect, useMemo, useState } from 'react'
 import type { InputCategory, IpcErrorCode } from '../../shared/ipcTypes'
 import { localizeIpcErrorStructured } from '../lib/localizeError'
@@ -33,12 +37,8 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
   const [error, setError] = useState<{ code: IpcErrorCode; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // Add-form state
-  const [newStudentId, setNewStudentId] = useState('')
-  const [newCourseId, setNewCourseId] = useState('')
-  const [newRoomId, setNewRoomId] = useState('')
-  const [newRoomCap, setNewRoomCap] = useState('40')
-
+  const [dialog, setDialog] = useState<RecordKind | null>(null)
+  const rules = useLocations()
   // Inline edit state
   const [editingStudent, setEditingStudent] = useState<string | null>(null)
   const [editingStudentValue, setEditingStudentValue] = useState('')
@@ -48,9 +48,6 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
   const [editingCourseValue, setEditingCourseValue] = useState('')
 
   const [editingRoom, setEditingRoom] = useState<string | null>(null)
-  const [editingRoomId, setEditingRoomId] = useState('')
-  const [editingRoomCap, setEditingRoomCap] = useState('')
-
   // Attendance tab state
   const [selectedCourseId, setSelectedCourseId] = useState<string>('')
   const [availableSearch, setAvailableSearch] = useState('')
@@ -197,6 +194,39 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
           )
         })()}
 
+      <div className="flex flex-wrap gap-2">
+        {(['addStudent', 'addCourse', 'addClassroom'] as const).map((kind) => (
+          <Button
+            key={kind}
+            disabled={disabled || !dataset}
+            onClick={() => {
+              setError(null)
+              setEditingRoom(null)
+              setDialog(kind)
+            }}
+          >
+            {text.lookup[kind]}
+          </Button>
+        ))}
+      </div>
+      {dialog && (
+        <RecordDialog
+          kind={dialog}
+          room={classrooms.find((r) => r.classroomId === editingRoom)}
+          close={() => setDialog(null)}
+          saved={() => {
+            setActiveTab(
+              dialog === 'addStudent'
+                ? 'students'
+                : dialog === 'addCourse'
+                  ? 'courses'
+                  : 'classrooms',
+            )
+            setSearch('')
+            setDialog(null)
+          }}
+        />
+      )}
       {/* Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
         <Tabs
@@ -239,35 +269,6 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
       {/* STUDENTS TAB */}
       {activeTab === 'students' && (
         <div className="grid gap-3">
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!newStudentId.trim()) return
-              void runMutation(() =>
-                mutateDataset({ kind: 'addStudent', studentId: newStudentId.trim() }),
-              ).then((ok) => {
-                if (ok) setNewStudentId('')
-              })
-            }}
-          >
-            <input
-              type="text"
-              value={newStudentId}
-              onChange={(e) => setNewStudentId(e.currentTarget.value)}
-              placeholder={copy.studentIdPlaceholder}
-              className={`${fieldClass} min-w-56 flex-1`}
-              disabled={disabled}
-            />
-            <button
-              type="submit"
-              className="exam-primary-action"
-              disabled={disabled || !newStudentId.trim()}
-            >
-              + {copy.add}
-            </button>
-          </form>
-
           {managingStudentId && (
             <div className="rounded-xl border border-brand-500/40 bg-brand-50 p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -443,35 +444,6 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
       {/* COURSES TAB */}
       {activeTab === 'courses' && (
         <div className="grid gap-3">
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!newCourseId.trim()) return
-              void runMutation(() =>
-                mutateDataset({ kind: 'addCourse', courseId: newCourseId.trim() }),
-              ).then((ok) => {
-                if (ok) setNewCourseId('')
-              })
-            }}
-          >
-            <input
-              type="text"
-              value={newCourseId}
-              onChange={(e) => setNewCourseId(e.currentTarget.value)}
-              placeholder={copy.courseIdPlaceholder}
-              className={`${fieldClass} min-w-56 flex-1`}
-              disabled={disabled}
-            />
-            <button
-              type="submit"
-              className="exam-primary-action"
-              disabled={disabled || !newCourseId.trim()}
-            >
-              + {copy.add}
-            </button>
-          </form>
-
           {courses.length === 0 ? (
             <p className="exam-muted">{copy.noCourses}</p>
           ) : filteredCourses.length === 0 ? (
@@ -620,52 +592,6 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
               {copy.totalSeats(numbers.format(totalCapacity), numbers.format(classrooms.length))}
             </p>
           </div>
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const cap = Number.parseInt(newRoomCap, 10)
-              if (!newRoomId.trim() || !Number.isInteger(cap) || cap < 1) return
-              void runMutation(() =>
-                mutateDataset({
-                  kind: 'addClassroom',
-                  classroomId: newRoomId.trim(),
-                  capacity: cap,
-                }),
-              ).then((ok) => {
-                if (ok) {
-                  setNewRoomId('')
-                  setNewRoomCap('40')
-                }
-              })
-            }}
-          >
-            <input
-              type="text"
-              value={newRoomId}
-              onChange={(e) => setNewRoomId(e.currentTarget.value)}
-              placeholder={copy.classroomIdPlaceholder}
-              className={`${fieldClass} min-w-52 flex-1`}
-              disabled={disabled}
-            />
-            <input
-              type="number"
-              min={1}
-              max={10000}
-              value={newRoomCap}
-              onChange={(e) => setNewRoomCap(e.currentTarget.value)}
-              placeholder={copy.capacityPlaceholder}
-              className={`${fieldClass} w-28`}
-              disabled={disabled}
-            />
-            <button
-              type="submit"
-              className="exam-primary-action"
-              disabled={disabled || !newRoomId.trim()}
-            >
-              + {copy.add}
-            </button>
-          </form>
 
           {classrooms.length === 0 ? (
             <p className="exam-muted">{copy.noClassrooms}</p>
@@ -685,102 +611,50 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
                 </thead>
                 <tbody>
                   {filteredClassrooms.map((room) => {
-                    const isEditing = editingRoom === room.classroomId
+                    const location = classifyRoom(room.classroomId, rules)
                     return (
                       <tr
                         key={room.classroomId}
                         className="border-b border-slate-100 hover:bg-slate-50"
                       >
                         <td className="px-3 py-2 font-medium">
-                          {isEditing ? (
-                            <input
-                              type="text"
-                              value={editingRoomId}
-                              onChange={(e) => setEditingRoomId(e.currentTarget.value)}
-                              className={`${fieldClass} w-44`}
-                              autoFocus
-                            />
-                          ) : (
-                            room.classroomId
-                          )}
+                          {room.classroomId}
+                          <div className="type-caption">
+                            {buildingLabel(location.building, text.campus)} ·{' '}
+                            {floorLabel(location.floor, text.campus)}
+                          </div>
                         </td>
-                        <td className="px-3 py-2">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              min={1}
-                              max={10000}
-                              value={editingRoomCap}
-                              onChange={(e) => setEditingRoomCap(e.currentTarget.value)}
-                              className={`${fieldClass} w-24`}
-                            />
-                          ) : (
-                            numbers.format(room.capacity)
-                          )}
-                        </td>
+                        <td className="px-3 py-2">{numbers.format(room.capacity)}</td>
                         <td className="px-3 py-2 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            {isEditing ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="rounded border border-emerald-600 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white"
-                                  disabled={disabled}
-                                  onClick={() => {
-                                    const cap = Number.parseInt(editingRoomCap, 10)
-                                    void runMutation(() =>
-                                      mutateDataset({
-                                        kind: 'updateClassroom',
-                                        oldId: room.classroomId,
-                                        classroomId: editingRoomId.trim(),
-                                        capacity: cap,
-                                      }),
-                                    ).then((ok) => {
-                                      if (ok) setEditingRoom(null)
-                                    })
-                                  }}
-                                >
-                                  {copy.save}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700"
-                                  onClick={() => setEditingRoom(null)}
-                                >
-                                  {copy.cancel}
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-[var(--exam-navy)] hover:bg-slate-100"
-                                  disabled={disabled}
-                                  onClick={() => {
-                                    setEditingRoom(room.classroomId)
-                                    setEditingRoomId(room.classroomId)
-                                    setEditingRoomCap(String(room.capacity))
-                                  }}
-                                >
-                                  {copy.edit}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="rounded border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-                                  disabled={disabled}
-                                  onClick={() =>
-                                    void runMutation(() =>
-                                      mutateDataset({
-                                        kind: 'deleteClassroom',
-                                        classroomId: room.classroomId,
-                                      }),
-                                    )
-                                  }
-                                >
-                                  {copy.delete}
-                                </button>
-                              </>
-                            )}
+                            <button
+                              type="button"
+                              className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold text-[var(--exam-navy)] hover:bg-slate-100"
+                              disabled={disabled}
+                              onClick={() => {
+                                setEditingRoom(room.classroomId)
+                                setDialog('addClassroom')
+                              }}
+                            >
+                              {copy.edit}
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                              disabled={disabled}
+                              onClick={() =>
+                                void runMutation(() =>
+                                  mutateDataset({
+                                    kind: 'deleteClassroom',
+                                    classroomId: room.classroomId,
+                                  }),
+                                ).then((ok) => {
+                                  if (ok) saveLocation(room.classroomId)
+                                })
+                              }
+                            >
+                              {copy.delete}
+                            </button>
                           </div>
                         </td>
                       </tr>

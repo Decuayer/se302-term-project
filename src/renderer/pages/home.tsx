@@ -39,7 +39,6 @@ export default function HomePage() {
       {step === null ? (
         <section className="exam-welcome exam-glass" aria-labelledby="exam-welcome-title">
           <div className="exam-welcome-copy">
-            <p className="type-caption tracking-wide uppercase">{text.university}</p>
             <h1 id="exam-welcome-title" tabIndex={-1}>
               Exam <span>Scheduler</span>
             </h1>

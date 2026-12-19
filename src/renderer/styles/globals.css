@@ -569,6 +569,12 @@ a.exam-nav-item[aria-current='page']:hover::before {
 /* ---------------------------------------------------------------------------
  * Home & Guided Setup (aligned to shared container grid)
  * --------------------------------------------------------------------------- */
+.exam-container:has(.exam-welcome) {
+  min-height: 100%;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .exam-home {
   display: grid;
   width: 100%;

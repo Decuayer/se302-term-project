@@ -98,10 +98,10 @@ export interface DatasetSnapshotDto {
 
 /** Validated in-memory mutations applied to DataStore after import. */
 export type DatasetMutation =
-  | { kind: 'addStudent'; studentId: string }
+  | { kind: 'addStudent'; studentId: string; courseIds?: string[] }
   | { kind: 'renameStudent'; oldId: string; newId: string }
   | { kind: 'deleteStudent'; studentId: string }
-  | { kind: 'addCourse'; courseId: string }
+  | { kind: 'addCourse'; courseId: string; studentIds?: string[] }
   | { kind: 'renameCourse'; oldId: string; newId: string }
   | { kind: 'deleteCourse'; courseId: string }
   | { kind: 'addClassroom'; classroomId: string; capacity: number }

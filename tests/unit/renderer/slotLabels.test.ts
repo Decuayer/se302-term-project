@@ -126,20 +126,18 @@ describe('slot labels in the result views on the 7 × 6 sample result (D6-2, #52
       const html = renderToStaticMarkup(
         createElement(DemoProvider, { children: createElement(Page) }),
       )
-      if (name === 'Students') {
-        expect(html).toContain('id="student-search"')
+      if (name === 'Students' || name === 'Courses') {
+        expect(html).toContain(name === 'Students' ? 'id="student-search"' : 'id="course-search"')
         expect(html).not.toContain('09:00')
         continue
       }
-      // used slots: the course view lists only these
+      // Used slots
       for (const label of ['09:00–11:00', '14:00–16:00', 'Ek oturum 5']) {
         expect(html, `${name}: ${label}`).toContain(label)
       }
-      if (name !== 'Courses') {
-        // slots that no exam uses, in the slot matrices and the student calendar
-        for (const label of ['11:30–13:30', '16:30–18:30', 'Ek oturum 6']) {
-          expect(html, `${name}: ${label}`).toContain(label)
-        }
+      // Unused slots still appear in the matrices.
+      for (const label of ['11:30–13:30', '16:30–18:30', 'Ek oturum 6']) {
+        expect(html, `${name}: ${label}`).toContain(label)
       }
       // no generic slot number and no untranslated extra-slot label is left
       expect(html, name).not.toMatch(/\d\. oturum|Extra slot/)

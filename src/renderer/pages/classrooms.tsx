@@ -51,10 +51,10 @@ export default function ClassroomsPage() {
     const matching = new Set(schedule?.assignments.map((a) => a.classroomId))
     return listClassroomIds(schedule, capacityMap).filter(
       (id) =>
-        matchesRoom(id, view.filters) &&
+        matchesRoom(id, view.filters, view.rules) &&
         (!(view.filters.prefix || view.filters.query.trim()) || matching.has(id)),
     )
-  }, [schedule, capacityMap, view.filters])
+  }, [schedule, capacityMap, view.filters, view.rules])
 
   const examCountsByRoom = useMemo(() => countExamsByClassroom(schedule), [schedule])
 

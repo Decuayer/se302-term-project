@@ -308,7 +308,13 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     await page.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(search).toHaveValue('')
     await expect(rows).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Print timetable' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Print timetable' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show All Students' }).click()
+    await page.getByRole('button', { name: 'Std_ID_001', exact: true }).click()
+    await expect(page.locator('#student-summary-title')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(page.locator('main table')).toHaveCount(0)
+    await expect(search).toHaveValue('')
     await expect(page.getByRole('button', { name: 'Export All Students' })).toBeEnabled()
     await search.fill('does-not-exist')
     await expect(page.getByText('No student IDs match your search.')).toBeVisible()
@@ -322,6 +328,9 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     const { page } = session
     await openPage(page, 'Courses', 'Course Schedule')
     const rows = page.getByRole('region', { name: 'Course Schedule' }).locator('tbody tr')
+    await expect(rows).toHaveCount(0)
+    await expect(page.locator('#course-details')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show All Courses' }).click()
     await expect(rows).toHaveCount(schedule.assignments.length)
     for (const exam of schedule.assignments) {
       await expect(rows.filter({ hasText: new RegExp(`^${exam.courseId}`) })).toHaveText(
@@ -336,6 +345,9 @@ test.describe.serial('sample data: import, generate and inspect the four views',
     await expect(details).toContainText(course.courseId)
     await expect(details).toContainText(scheduleDate(schedule, course.timeSlot.dayIndex, 'en'))
     await expect(details).toContainText(course.classroomId)
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(details).toHaveCount(0)
+    await expect(rows).toHaveCount(0)
   })
 
   test("SRS 7.5: the classroom view shows the selected room's exams in their cells", async () => {
@@ -376,6 +388,8 @@ test.describe.serial('sample data: import, generate and inspect the four views',
   test('opens entity detail drawer from Courses, Classrooms, and Students and inspects rosters', async () => {
     const { page } = session
     await openPage(page, 'Courses', 'Course Schedule')
+    await page.locator('#course-search').fill(schedule.assignments[0].courseId)
+    await page.locator('#course-search').press('Enter')
     await page.getByRole('button', { name: 'Open Full Inspector' }).click()
     const drawer = page.getByTestId('entity-detail-drawer')
     await expect(drawer).toBeVisible()
@@ -635,6 +649,131 @@ test('first-run onboarding tour leaves imported data intact, persists completion
     await expect(popover).toBeVisible()
     await page.getByTestId('onboarding-popover-skip').click()
     await expect(popover).toBeHidden()
+    expect(pageErrors).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('custom campus, manual enrollments, classification and schedule invalidation', async () => {
+  const { page, app, pageErrors } = await launchApp(test.info().outputPath('profile'))
+  try {
+    if (process.platform !== 'darwin')
+      expect(
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].isMenuBarVisible(),
+        ),
+      ).toBe(false)
+    for (const state of ['Collapse sidebar', 'Expand sidebar']) {
+      const center = await page.locator('.exam-welcome').evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const main = el.closest('main')!.getBoundingClientRect()
+        return Math.max(
+          Math.abs(r.left + r.right - main.left - main.right),
+          Math.abs(r.top + r.bottom - main.top - main.bottom),
+        )
+      })
+      expect(center).toBeLessThan(3)
+      await page.getByRole('button', { name: state }).click()
+    }
+    const names = [
+      'S101',
+      'S102',
+      'S302',
+      'B201',
+      'Z405',
+      'X501',
+      'Classroom_01',
+      'Room 12',
+      'LAB-A',
+      'Main Hall',
+      'ONLINE',
+      'CustomRoomName',
+    ]
+    const roster = ['A-01', '00034', 'u_x9', ...Array.from({ length: 9 }, (_, i) => 'X.' + i)]
+    const files = {
+      students: ['ALL STUDENTS', ...roster].join('\n'),
+      courses: 'ALL COURSES\nBIO101',
+      classrooms: ['ALL CLASSROOMS; CAPACITIES', ...names.map((n) => n + ';1')].join('\n'),
+      attendance: 'BIO101\n' + JSON.stringify(roster),
+    }
+    const paths = {} as Record<Category, string>
+    for (const key of Object.keys(files) as Category[]) {
+      const target = test.info().outputPath(key + '.csv')
+      writeFileSync(target, files[key])
+      paths[key] = target
+    }
+    await importFiles(page, paths)
+    const generate = page.getByRole('button', { name: 'Generate Schedule' })
+    await generate.click()
+    await expect(page.locator('#daily-slot-matrix')).toBeVisible()
+    await openPage(page, 'Courses', 'Course Schedule')
+    await page.getByRole('button', { name: 'Show All Courses' }).click()
+    for (const room of names)
+      await expect(page.getByRole('button', { name: room, exact: true })).toBeVisible()
+    await openPage(page, 'Import Data')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('Edit Imported Data').click()
+    const dialog = page.getByRole('dialog')
+    const save = dialog.getByRole('button', { name: 'Save', exact: true })
+    await button('+ Add Student').click()
+    await dialog.getByRole('textbox').fill('A-01')
+    await expect(save).toBeDisabled()
+    await dialog.getByRole('textbox').fill('N-009')
+    await dialog.getByRole('checkbox', { name: 'BIO101' }).check()
+    await save.click()
+    await expect(page.getByText(/Data changed. Generate/)).toBeVisible()
+    await button('+ Add Course').click()
+    await dialog.getByRole('textbox').fill('ART-520')
+    await dialog.getByRole('searchbox').fill('N-009')
+    await dialog.getByRole('checkbox', { name: 'N-009' }).check()
+    await save.click()
+    await button('+ Add Classroom').click()
+    await dialog.getByRole('textbox').first().fill('Studio Hall')
+    await dialog.getByRole('spinbutton').fill('20')
+    await dialog.getByLabel('Building').fill('North')
+    await dialog.getByLabel('Floor').fill('2')
+    await save.click()
+    await expect(dialog).toHaveCount(0)
+    await openPage(page, 'Daily Sessions')
+    await expect(page.locator('#daily-slot-matrix')).toHaveCount(0)
+    await generate.click()
+    await expect(page.locator('#daily-slot-matrix')).toBeVisible()
+    await expect(page.getByText(/Data changed. Generate/)).toHaveCount(0)
+    await openPage(page, 'Overview')
+    for (const name of ['S', 'B', 'Z', 'X', 'North', 'other'])
+      await expect(page.locator('[data-building="' + name + '"]')).toBeVisible()
+    await openPage(page, 'Courses', 'Course Schedule')
+    await page.locator('#course-prefix').selectOption('ART')
+    await expect(page.locator('#course-details')).toHaveCount(0)
+    await button('ART-520').click()
+    await expect(page.locator('#course-details')).toContainText('N-009')
+    await openPage(page, 'Students', 'Student Schedules')
+    await page.locator('#student-search').fill('N-009')
+    await page.locator('#student-search').press('Enter')
+    await expect(page.locator('#student-timetable')).toContainText('ART-520')
+    await expect(page.locator('#student-timetable')).toContainText('BIO101')
+    await expect(page.locator('#student-timetable')).toContainText('Studio Hall')
+    await openPage(page, 'Import Data')
+    await button('Edit Imported Data').click()
+    const editor = page.getByTestId('data-editor-panel')
+    await editor.getByRole('tab', { name: /Classrooms/ }).click()
+    await editor
+      .getByRole('row')
+      .filter({ hasText: 'S302' })
+      .getByRole('button', { name: 'Edit', exact: true })
+      .click()
+    await expect(dialog.getByLabel('Floor')).toHaveAttribute('placeholder', '3')
+    await dialog.getByLabel('Building').fill('South')
+    await dialog.getByRole('checkbox').check()
+    await save.click()
+    await expect(editor.getByRole('row').filter({ hasText: 'S101' })).toContainText('South')
+    await openPage(page, 'Overview')
+    await expect(page.locator('[data-building="South"] [data-level="3"]')).toBeVisible()
+    await expect(page.locator('[data-building="S"]')).toHaveCount(0)
+    await openPage(page, 'Classrooms', 'Classroom Schedule')
+    await page.locator('[data-filter=building]').selectOption('South')
+    await expect(page.locator('#classroom option')).toHaveCount(3)
     expect(pageErrors).toEqual([])
   } finally {
     await app.close()

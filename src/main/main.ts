@@ -80,6 +80,8 @@ registerIpcHandlers({
     void workerManager.cancel()
   })
   Menu.setApplicationMenu(buildApplicationMenu(mainWindow))
+  // Keep native accelerators registered without exposing a second navigation bar.
+  if (process.platform !== 'darwin') mainWindow.setMenuBarVisibility(false)
 
   if (isProd) {
     await mainWindow.loadURL(`${PRODUCTION_ORIGIN}/home`)

@@ -17,6 +17,8 @@ import { EntityDetailProvider } from '../EntityDetailDrawer'
 import { OnboardingProvider, useOnboarding } from '../Onboarding/ProductTour'
 import { SchedulerProgress } from '../SchedulerProgress'
 import { ToastContainer } from '../Toast'
+import { Alert } from '../ui'
+import { useLanguage } from '../LanguageProvider'
 import { Sidebar } from './Sidebar'
 
 interface AppLayoutProps {
@@ -24,6 +26,8 @@ interface AppLayoutProps {
 }
 
 function AppShell({ children }: AppLayoutProps) {
+  const stale = useAppStore((s) => s.stale)
+  const { text } = useLanguage()
   const { events } = useRouter()
   const { startTour } = useOnboarding()
   const workspace = useRef<HTMLElement>(null)
@@ -69,6 +73,7 @@ function AppShell({ children }: AppLayoutProps) {
         <main className="exam-workspace" ref={workspace}>
           <div className="exam-container">
             <SchedulerProgress />
+            {stale && <Alert variant="warning" message={text.lookup.stale} />}
             {children}
           </div>
         </main>

@@ -5,30 +5,40 @@ export function coursePrefix(code: string) {
   return normalized(code).match(/^\p{L}+(?=[_-]?\d)/u)?.[0] ?? ''
 }
 
-export function classifyRoom(id: string) {
+export type LocationRule = { building?: string; floor?: string }
+export type Locations = Record<string, LocationRule>
+export function roomPrefix(id: string) {
+  return id
+    .trim()
+    .match(/^(\p{L}+)[ -]?\d+$/u)?.[1]
+    .toUpperCase()
+}
+
+export function classifyRoom(id: string, rules: Locations = {}) {
   const code = normalized(id)
-  const named = code.match(/^(GY|TESLA|UYBYO)(?:[-.]?\d+)?$/)
-  const numbered = code.match(/^(MB|ML|CB|[ACDEKMG])(\d+)$/)
-  let building = 'other',
-    floor = 'unknown'
-  if (named) building = named[1]
-  else if (code === 'ONLINE' || code === 'HASTANE') building = code
-  else if (code === 'KLAB') {
-    building = 'K'
-    floor = 'lab'
-  } else if (numbered) {
-    const [, prefix, digits] = numbered
-    building = prefix[0]
-    if (prefix.length === 2) floor = prefix
-    else if (digits.length === 3) floor = digits[0]
+  const prefix = roomPrefix(id)
+  const digits = code.match(/\d+$/)?.[0] ?? ''
+  const online = code === 'ONLINE'
+  const recognizable = prefix && (digits.length >= 3 || prefix.length === 1)
+  const key = recognizable || online ? code : id
+  const group = prefix ? rules['prefix:' + prefix] : undefined
+  const manual = rules['room:' + key]
+  const building = manual?.building || group?.building || (recognizable ? prefix : 'other')
+  const floor =
+    manual?.floor ||
+    group?.floor ||
+    (recognizable && /^[0-9]{3,4}$/.test(digits) ? String(Number(digits.slice(0, -2))) : 'unknown')
+  return {
+    building: online ? 'ONLINE' : building,
+    floor: online ? 'unknown' : floor,
+    key,
+    physical: !online,
   }
-  // Only known forms have whitespace aliases. Preserve every source ID separately.
-  return { building, floor, key: building === 'other' ? id : code, physical: building !== 'ONLINE' }
 }
 export type Filters = { building: string; floor: string; prefix: string; query: string }
 export const emptyFilters: Filters = { building: '', floor: '', prefix: '', query: '' }
-export function matchesRoom(id: string, f: Filters) {
-  const location = classifyRoom(id)
+export function matchesRoom(id: string, f: Filters, rules?: Locations) {
+  const location = classifyRoom(id, rules)
   return (
     (!f.building || f.building === location.building) && (!f.floor || f.floor === location.floor)
   )
@@ -38,12 +48,12 @@ export function matchesCourse(id: string, f: Filters) {
     (!f.prefix || coursePrefix(id) === f.prefix) && normalized(id).includes(normalized(f.query))
   )
 }
-export function filteredSchedule(schedule: ScheduleDto | null, f: Filters) {
+export function filteredSchedule(schedule: ScheduleDto | null, f: Filters, rules?: Locations) {
   if (!schedule || !Object.values(f).some(Boolean)) return schedule
   return {
     ...schedule,
     assignments: schedule.assignments.filter(
-      (a) => matchesRoom(a.classroomId, f) && matchesCourse(a.courseId, f),
+      (a) => matchesRoom(a.classroomId, f, rules) && matchesCourse(a.courseId, f),
     ),
   }
 }
@@ -86,10 +96,11 @@ export function campusReport(
   slot: number,
   filters: Filters = emptyFilters,
   catalog?: { courses: { courseId: string }[]; studentIds: string[] },
+  rules?: Locations,
 ) {
   const rooms = new Map<string, Room>()
   for (const { classroomId, capacity } of inventory) {
-    const location = classifyRoom(classroomId)
+    const location = classifyRoom(classroomId, rules)
     const room = rooms.get(location.key) ?? { ...location, ids: [] as string[], capacity }
     if (!room.ids.includes(classroomId)) room.ids.push(classroomId)
     if (!Number.isSafeInteger(capacity) || capacity <= 0 || capacity !== room.capacity)
@@ -98,7 +109,7 @@ export function campusReport(
   }
   const selected = new Map<string, RoomUse>()
   for (const room of rooms.values())
-    if (matchesRoom(room.ids[0], filters))
+    if (matchesRoom(room.ids[0], filters, rules))
       selected.set(room.key, { ...room, courses: new Map(), students: new Set() })
   const dates = Array.from({ length: schedule.daysCount }, () => ({
     courses: new Set<string>(),
@@ -118,7 +129,7 @@ export function campusReport(
   const knownStudents = catalog && new Set(catalog.studentIds)
   for (const a of schedule.assignments) {
     const { dayIndex: d, slotIndex: s } = a.timeSlot
-    const key = classifyRoom(a.classroomId).key
+    const key = classifyRoom(a.classroomId, rules).key
     if (
       !rooms.has(key) ||
       !Number.isInteger(d) ||

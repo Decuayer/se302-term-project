@@ -62,8 +62,8 @@ function assertValidId(value: string, label: string): string {
 }
 
 function assertValidCapacity(value: number): number {
-  if (!Number.isInteger(value) || value < 1 || value > 10_000) {
-    throw new Error(`Classroom capacity must be a whole number between 1 and 10000.`)
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error(`Classroom capacity must be a positive whole number.`)
   }
   return value
 }
@@ -216,15 +216,6 @@ export class DataStore {
     const touched = new Set<InputCategory>()
 
     switch (mutation.kind) {
-      case 'addStudent': {
-        const id = assertValidId(mutation.studentId, 'Student ID')
-        if (this.students.some((s) => s.studentId === id)) {
-          throw new Error(`Student "${id}" already exists.`)
-        }
-        this.students.push(new Student(id))
-        touched.add('students')
-        break
-      }
       case 'renameStudent': {
         const oldId = mutation.oldId.trim()
         const newId = assertValidId(mutation.newId, 'Student ID')
@@ -264,15 +255,6 @@ export class DataStore {
         }
         touched.add('students')
         if (attendanceChanged) touched.add('attendance')
-        break
-      }
-      case 'addCourse': {
-        const id = assertValidId(mutation.courseId, 'Course code')
-        if (this.courses.some((c) => c.courseId === id)) {
-          throw new Error(`Course "${id}" already exists.`)
-        }
-        this.courses.push(new Course(id, id, []))
-        touched.add('courses')
         break
       }
       case 'renameCourse': {
@@ -339,15 +321,21 @@ export class DataStore {
         touched.add('classrooms')
         break
       }
+      case 'addCourse':
       case 'setCourseStudents': {
-        const courseId = mutation.courseId.trim()
-        if (!this.courses.some((c) => c.courseId === courseId)) {
+        const adding = mutation.kind === 'addCourse'
+        const courseId = adding
+          ? assertValidId(mutation.courseId, 'Course code')
+          : mutation.courseId.trim()
+        const exists = this.courses.some((c) => c.courseId === courseId)
+        if (adding && exists) throw new Error('Course "' + courseId + '" already exists.')
+        if (!adding && !exists) {
           throw new Error(`Course "${courseId}" was not found.`)
         }
         const knownStudents = new Set(this.students.map((s) => s.studentId))
         const cleanIds: string[] = []
         const seen = new Set<string>()
-        for (const rawId of mutation.studentIds) {
+        for (const rawId of mutation.studentIds ?? []) {
           const sid = rawId.trim()
           if (!sid || seen.has(sid)) continue
           if (!knownStudents.has(sid)) {
@@ -355,6 +343,11 @@ export class DataStore {
           }
           seen.add(sid)
           cleanIds.push(sid)
+        }
+        if (adding) {
+          this.courses.push(new Course(courseId, courseId, []))
+          touched.add('courses')
+          if (!cleanIds.length) break
         }
         if (cleanIds.length === 0) {
           this.attendance.delete(courseId)
@@ -364,20 +357,31 @@ export class DataStore {
         touched.add('attendance')
         break
       }
+      case 'addStudent':
       case 'setStudentCourses': {
-        const studentId = mutation.studentId.trim()
-        if (!this.students.some((s) => s.studentId === studentId)) {
+        const adding = mutation.kind === 'addStudent'
+        const studentId = adding
+          ? assertValidId(mutation.studentId, 'Student ID')
+          : mutation.studentId.trim()
+        const exists = this.students.some((s) => s.studentId === studentId)
+        if (adding && exists) throw new Error('Student "' + studentId + '" already exists.')
+        if (!adding && !exists) {
           throw new Error(`Student "${studentId}" was not found.`)
         }
         const knownCourses = new Set(this.courses.map((c) => c.courseId))
         const targetCourses = new Set<string>()
-        for (const rawCourse of mutation.courseIds) {
+        for (const rawCourse of mutation.courseIds ?? []) {
           const cid = rawCourse.trim()
           if (!cid) continue
           if (!knownCourses.has(cid)) {
             throw new Error(`Course "${cid}" does not exist in the courses list.`)
           }
           targetCourses.add(cid)
+        }
+        if (adding) {
+          this.students.push(new Student(studentId))
+          touched.add('students')
+          if (!targetCourses.size) break
         }
         for (const course of this.courses) {
           const current = this.attendance.get(course.courseId) ?? []

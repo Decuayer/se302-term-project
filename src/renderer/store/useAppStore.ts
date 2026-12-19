@@ -56,6 +56,7 @@ export interface AppState {
   importing: boolean
   exporting: boolean
   lastResult: SchedulerRunResponse | null
+  stale: boolean
   schedule: ScheduleDto | null
   toasts: ToastMessage[]
 
@@ -105,6 +106,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   importing: false,
   exporting: false,
   lastResult: null,
+  stale: false,
   schedule: null,
   toasts: [],
 
@@ -132,6 +134,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         importStatus: result.data.status,
         dataset: result.data.dataset,
         schedule: null,
+        stale: get().stale || Boolean(get().schedule),
         lastResult: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
@@ -237,6 +240,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         return {
           importStatus: { ...base, [category]: file },
           schedule: null,
+          stale: get().stale || Boolean(get().schedule),
           lastResult: null,
           progress: { phase: 'idle', percent: null, message: '' },
         }
@@ -256,6 +260,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       set({
         importStatus,
         schedule: null,
+        stale: get().stale || Boolean(get().schedule),
         lastResult: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
@@ -322,6 +327,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         : (data.errorMessage ?? 'No valid schedule could be generated.')
       set({
         lastResult: data,
+        stale: !data.success && get().stale,
         schedule: data.success ? data.schedule : null,
         progress: { phase: data.success ? 'completed' : 'failed', percent: 100, message },
       })

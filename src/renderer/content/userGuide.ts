@@ -107,7 +107,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Preparing Input Files',
-        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk.',
+        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk. Add students, courses and classrooms there, then regenerate the schedule. Building and floor overrides are local display preferences for that classroom file. Leave both fields blank to restore automatic classification.',
         tables: [
           {
             caption: 'Required input files and validation rules',
@@ -184,7 +184,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Veri Dosyalarını Hazırlama',
-        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz.',
+        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz. Öğrenci, ders ve derslik ekledikten sonra programı yeniden oluşturun. Bina ve kat tercihleri derslik dosyasına göre bu cihazda saklanır. Otomatik sınıflandırmaya dönmek için iki alanı boş bırakın.',
         tables: [
           {
             caption: 'Gerekli girdi dosyaları ve doğrulama kuralları',
@@ -314,12 +314,12 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
               [
                 'Students',
                 'Personal exam table, timing compliance checks, and per-day calendar cards with x / 2 daily exam badges.',
-                'Type part of an ID and select a suggestion with the arrow keys and Enter, or confirm a complete ID with Enter. Clear with ×. The printer icon prints the selected schedule. All-student export works without a selection.',
+                'Choose Show All Students or type part of an ID and select a suggestion with the arrow keys and Enter, or confirm a complete ID with Enter. Clear with ×. The printer icon prints the selected schedule. All-student export works without a selection.',
               ],
               [
                 'Courses',
                 'Complete list of scheduled courses with day, time slot, assigned classroom(s), and student count, plus seated student pills.',
-                'Course dropdown selector, seated-student search filter, sortable & paginated course table with instant text filter.',
+                'Search by code, filter by prefix or choose Show All Courses. Select a code for its roster. Use × to clear the selection and filters.',
               ],
               [
                 'Classrooms',
@@ -372,12 +372,12 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
               [
                 'Öğrenciler',
                 'Kişisel sınav tablosu, çakışma kontrolleri ve günlük x / 2 sınav rozetli takvim kartları.',
-                'Numaranın bir bölümünü yazıp yön tuşları ve Enter ile seçin veya tam numarayı Enter ile onaylayın. × seçimi temizler. Yazıcı simgesi seçilen çizelgeyi yazdırır. Tüm öğrencileri seçim yapmadan aktarabilirsiniz.',
+                'Tüm Öğrencileri Getir düğmesini kullanın ya da numaranın bir bölümünü yazıp yön tuşları ve Enter ile seçin veya tam numarayı Enter ile onaylayın. × seçimi temizler. Yazıcı simgesi seçilen çizelgeyi yazdırır. Tüm öğrencileri seçim yapmadan aktarabilirsiniz.',
               ],
               [
                 'Dersler',
                 'Gün, oturum, atanan derslik(ler) ve öğrenci sayısıyla tüm dersler; seçili derste oturan öğrenciler.',
-                'Ders seçici, sınava giren öğrenci filtresi, aranabilir, sıralanabilir ve sayfalanabilir ders tablosu.',
+                'Ders kodunu arayın, ön ek seçin veya Tüm Dersleri Getir düğmesini kullanın. Öğrencileri görmek için ders kodunu seçin. × ile seçimi ve filtreleri temizleyin.',
               ],
               [
                 'Derslikler',
@@ -426,7 +426,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Settings',
-        body: 'Open Settings from the sidebar (or File > Settings… / Ctrl+,) to tailor scheduling priorities, exam period defaults, automatic extension bounds, branding headers, and export preferences. Changes are persisted locally and apply to subsequent runs and exports.',
+        body: 'Open Settings from the sidebar (or Ctrl+,) to tailor scheduling priorities, exam period defaults, automatic extension bounds, branding headers, and export preferences. Changes are persisted locally and apply to subsequent runs and exports.',
         tables: [
           {
             caption: 'Settings sections, defaults, and units',
@@ -488,7 +488,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Ayarlar',
-        body: 'Planlama önceliklerini, varsayılan sınav dönemini, otomatik genişletme sınırlarını, kurum başlıklarını ve dışa aktarma seçeneklerini özelleştirmek için yan menüden Ayarlar’ı (veya File > Settings… / Ctrl+,) açın. Kaydedilen ayarlar yerel olarak saklanır ve sonraki işlemlerde geçerli olur.',
+        body: 'Planlama önceliklerini, varsayılan sınav dönemini, otomatik genişletme sınırlarını, kurum başlıklarını ve dışa aktarma seçeneklerini özelleştirmek için yan menüden Ayarlar’ı (veya Ctrl+,) açın. Kaydedilen ayarlar yerel olarak saklanır ve sonraki işlemlerde geçerli olur.',
         tables: [
           {
             caption: 'Ayar bölümleri, varsayılanlar ve birimler',
@@ -978,7 +978,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'About & Keyboard Shortcuts',
-        body: 'Exam Scheduler is developed by SE302 Section 1, Team 11 at İzmir University of Economics (2026–2027 Fall). Use the native menu bar or keyboard shortcuts below to move quickly through the desktop app.',
+        body: 'Exam Scheduler is developed by SE302 Section 1, Team 11 at İzmir University of Economics (2026–2027 Fall). Use the sidebar or keyboard shortcuts below to move quickly through the desktop app.',
         tables: [
           {
             caption: 'Keyboard shortcuts',
@@ -986,6 +986,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               ['Ctrl + O (Cmd + O on macOS)', 'Open Import Data'],
               ['Ctrl + , (Cmd + , on macOS)', 'Open Settings'],
+              ['Ctrl + F1 (Cmd + F1 on macOS)', 'About Exam Scheduler'],
               ['F1', 'Open this offline User Guide'],
               ['Esc', 'Close any open dialog, detail inspector, or menu'],
               [
@@ -1004,7 +1005,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Hakkında ve Klavye Kısayolları',
-        body: 'Exam Scheduler, İzmir Ekonomi Üniversitesi SE302 Bölüm 1, Takım 11 (2026–2027 Güz) tarafından geliştirilmiştir. Masaüstü uygulamasında hızlı gezinmek için üst menüyü veya aşağıdaki kısayolları kullanabilirsiniz.',
+        body: 'Exam Scheduler, İzmir Ekonomi Üniversitesi SE302 Bölüm 1, Takım 11 (2026–2027 Güz) tarafından geliştirilmiştir. Masaüstü uygulamasında hızlı gezinmek için yan menüyü veya aşağıdaki kısayolları kullanabilirsiniz.',
         tables: [
           {
             caption: 'Klavye kısayolları',
@@ -1012,6 +1013,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               ['Ctrl + O (macOS’ta Cmd + O)', 'Veri İçe Aktar ekranını aç'],
               ['Ctrl + , (macOS’ta Cmd + ,)', 'Ayarlar ekranını aç'],
+              ['Ctrl + F1 (macOS’ta Cmd + F1)', 'Hakkında penceresini aç'],
               ['F1', 'Bu çevrimdışı Kullanım Kılavuzunu aç'],
               ['Esc', 'Açık iletişim kutusunu, detay panelini veya menüyü kapat'],
               ['Sol / Sağ Ok (sekmelerde)', 'Ayarlar veya Veri Düzenleyici sekmeleri arasında geç'],

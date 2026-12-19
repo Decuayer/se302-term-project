@@ -34,7 +34,7 @@ export default function Overview() {
       </Head>
       <PageLayout
         title={text.overview}
-        description={text.university}
+
         actions={
           <div className={styles.totals}>
             {totals.map(([id, n]) => (
@@ -76,8 +76,9 @@ function Campus({ schedule }: { schedule: ScheduleDto }) {
         slot,
         filters,
         data ?? undefined,
+        view.rules,
       ),
-    [rooms, data, schedule, day, slot, filters],
+    [rooms, data, schedule, day, slot, filters, view.rules],
   )
   const { stats, buildings, invalid, list, collisions } = report
   const date = scheduleDate(schedule, day, language, 'full')

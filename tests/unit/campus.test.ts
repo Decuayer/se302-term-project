@@ -16,7 +16,7 @@ const reference = {
   D: '002 021 022 024 112 201 202 206 208 222 302 306 307 311-316 321 411 412 421 422',
   E: '1 101-105 109-114 201-205 209-214 301 302 307 401-411 501-511 601 602 608',
   G: '001',
-  K: '102 103 104 Lab',
+  K: '102 103 104',
   M: '01 101-105 201-206 301-306 401-406 502-511',
   MB: '158 160 161',
   ML: '102-105 201-203 205',
@@ -34,19 +34,35 @@ describe('campus identifiers', () => {
         for (const n of numbers) {
           const room = classifyRoom(prefix + ' ' + n)
           expect(room).toEqual(classifyRoom(prefix + n))
-          expect(room.building).toBe(prefix[0])
-          expect(room.floor).toBe(
-            prefix.length === 2 ? prefix : n === 'Lab' ? 'lab' : n.length === 3 ? n[0] : 'unknown',
-          )
+          expect(room.building).toBe(prefix)
+          expect(room.floor).toBe(n.length === 3 ? n[0] : 'unknown')
         }
       }
     }
   })
   it('keeps special and unrecognized IDs distinct', () => {
-    for (const name of ['GY', 'TESLA', 'UYBYO', 'Hastane'])
-      expect(classifyRoom(name).building).toBe(name.toUpperCase())
+    for (const name of [
+      'GY',
+      'TESLA',
+      'UYBYO',
+      'Hastane',
+      'Room 12',
+      'Main Hall',
+      'Classroom_01',
+      'LAB-A',
+      'CustomRoomName',
+    ])
+      expect(classifyRoom(name).building).toBe('other')
     expect(classifyRoom('Room 1').building).toBe('other')
     expect(classifyRoom('online').physical).toBe(false)
+  })
+  it('infers unfamiliar buildings and permits group and room overrides', () => {
+    for (const id of ['S101', 'S102', 'S302', 'B201', 'Z405', 'X501'])
+      expect(classifyRoom(id)).toMatchObject({ building: id[0], floor: id[1] })
+    const rules = { 'prefix:ML': { building: 'M', floor: 'Lab' }, 'room:ML101': { floor: '4' } }
+    expect(classifyRoom('ML101', rules)).toMatchObject({ building: 'M', floor: '4' })
+    expect(classifyRoom('ML102', rules)).toMatchObject({ building: 'M', floor: 'Lab' })
+    expect(classifyRoom('ML102')).toMatchObject({ building: 'ML', floor: '1' })
   })
   it('extracts variable prefixes', () => {
     for (const prefix of 'CE SE EEE MATH PHYS ENG CIVE ARCH IAED ECON PSY HUK LAW MED BME COMM'.split(
@@ -105,7 +121,7 @@ describe('room sessions', () => {
     ])
     expect(r.sessions).toEqual([50, 25])
     expect(occupancy(r.list.filter((room) => room.floor === '4')).percent).toBe(50)
-    expect(r.buildings[0].percent).toBe(50)
+    expect(r.buildings.find((b) => b.name === 'M')?.percent).toBeCloseTo(200 / 3)
     expect(campusReport(rooms, schedule, 1, 1).stats.percent).toBe(0)
   })
   it('combines filters while retaining true availability and source IDs', () => {

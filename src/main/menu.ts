@@ -103,6 +103,7 @@ export function buildMenuTemplate(
         { type: 'separator' },
         {
           label: `About ${PRODUCT_NAME}`,
+          accelerator: 'CmdOrCtrl+F1',
           click: () => sendCommand('open-about'),
         },
       ],
