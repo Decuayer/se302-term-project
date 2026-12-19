@@ -1,0 +1,1 @@
+Exam Scheduler · SE302 Section 1, Team 11 · İzmir University of Economics · [Source](https://github.com/Decuayer/se302-term-project) · [Releases](https://github.com/Decuayer/se302-term-project/releases) · [Report an issue](https://github.com/Decuayer/se302-term-project/issues)
