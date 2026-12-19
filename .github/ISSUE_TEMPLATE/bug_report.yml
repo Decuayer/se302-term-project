@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a bug, crash, UI glitch, or scheduling defect
+title: 'bug: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! Please fill in the fields below so we can reproduce and fix it quickly.
+  - type: input
+    id: version
+    attributes:
+      label: App Version & OS
+      description: Version from Help > About Exam Scheduler and your Windows/macOS/Linux version.
+      placeholder: 'e.g. v1.1.0 on Windows 11 (64-bit)'
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Critical (crash, invalid schedule shown, data loss)
+        - High (major workflow blocked)
+        - Medium (feature degraded, workaround exists)
+        - Low (minor visual or text polish)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open Import Data
+        2. Drop ...
+        3. Click Generate Schedule
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots / Technical Details
+      description: Paste any error message (including collapsible Technical details) or drag screenshots here.
