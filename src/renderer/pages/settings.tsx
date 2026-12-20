@@ -929,47 +929,48 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {(tab!=='campus'||isDirty)&&(
-        <Card
-          as="div"
-          padding="none"
-          className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-[var(--color-surface-card)] px-5 py-3.5 shadow-[var(--shadow-elevated)]"
-          data-testid="settings-footer-bar"
-        >
-          <p
-            role="status"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-ink-secondary)]"
+        {(tab !== 'campus' || isDirty) && (
+          <Card
+            as="div"
+            padding="none"
+            className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-[var(--color-surface-card)] px-5 py-3.5 shadow-[var(--shadow-elevated)]"
+            data-testid="settings-footer-bar"
           >
-            <span
-              aria-hidden="true"
-              className={[
-                'h-2.5 w-2.5 rounded-full',
-                isDirty ? 'bg-[var(--color-accent-500)]' : 'bg-[var(--color-success-700)]',
-              ].join(' ')}
-            />
-            <span>{isDirty ? copy.unsaved : copy.savedStatus}</span>
-          </p>
+            <p
+              role="status"
+              className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-ink-secondary)]"
+            >
+              <span
+                aria-hidden="true"
+                className={[
+                  'h-2.5 w-2.5 rounded-full',
+                  isDirty ? 'bg-[var(--color-accent-500)]' : 'bg-[var(--color-success-700)]',
+                ].join(' ')}
+              />
+              <span>{isDirty ? copy.unsaved : copy.savedStatus}</span>
+            </p>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="md"
-              disabled={saving}
-              onClick={() => setResetModalOpen(true)}
-            >
-              {copy.reset}
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              loading={saving}
-              disabled={saving || !isDirty}
-              onClick={() => void handleSave()}
-            >
-              {saving ? copy.saving : copy.save}
-            </Button>
-          </div>
-        </Card>)}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="ghost"
+                size="md"
+                disabled={saving}
+                onClick={() => setResetModalOpen(true)}
+              >
+                {copy.reset}
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                loading={saving}
+                disabled={saving || !isDirty}
+                onClick={() => void handleSave()}
+              >
+                {saving ? copy.saving : copy.save}
+              </Button>
+            </div>
+          </Card>
+        )}
 
         <Modal
           open={resetModalOpen}

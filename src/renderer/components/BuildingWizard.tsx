@@ -36,7 +36,9 @@ export function BuildingWizard({ rooms, plan, editing, save, cancel }: Props) {
   const valid =
     title &&
     !['other', 'online'].includes(title.toLowerCase()) &&
-    !plan.buildings.some((b) => b.name !== editing?.name && b.name.toLowerCase() === title.toLowerCase()) &&
+    !plan.buildings.some(
+      (b) => b.name !== editing?.name && b.name.toLowerCase() === title.toLowerCase(),
+    ) &&
     floors.length &&
     floors.every((f) => f && f !== 'unknown') &&
     new Set(floors).size === floors.length
@@ -48,7 +50,14 @@ export function BuildingWizard({ rooms, plan, editing, save, cancel }: Props) {
     const original = levels.find((l) => l.original === initial.floor)
     const here = destination !== undefined ? !!destination : initial.building === editing?.name
     const location = here
-      ? { building: title, floor: destination ? floors.includes(destination)?destination:'unknown':original?.label.trim() || 'unknown' }
+      ? {
+          building: title,
+          floor: destination
+            ? floors.includes(destination)
+              ? destination
+              : 'unknown'
+            : original?.label.trim() || 'unknown',
+        }
       : destination === ''
         ? unassigned
         : initial
@@ -282,7 +291,7 @@ export function BuildingWizard({ rooms, plan, editing, save, cancel }: Props) {
                 onClick={() => assign(floor)}
               >
                 <span>{floorLabel(floor, text.campus)}</span>
-                <Facade value={count ? 100 : 0} /> 
+                <Facade value={count ? 100 : 0} />
                 <b>{count}</b>
               </button>
             )
@@ -295,7 +304,15 @@ export function BuildingWizard({ rooms, plan, editing, save, cancel }: Props) {
         </div>
       </div>
       <div className={styles.actions}>
-        <Button onClick={()=>{if(step){pick([]);focus('');setStep(step-1)}else cancel()}}>
+        <Button
+          onClick={() => {
+            if (step) {
+              pick([])
+              focus('')
+              setStep(step - 1)
+            } else cancel()
+          }}
+        >
           {step ? t.back : text.dataEditor.cancel}
         </Button>
         <Button

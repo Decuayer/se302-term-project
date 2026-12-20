@@ -40,7 +40,13 @@ function Skyline() {
   )
 }
 type Screen = 'manage' | 'wizard' | 'preview' | 'delete' | 'restore' | 'custom' | 'unassigned'
-export function BuildingManager({ settings = false,updated }: { settings?: boolean;updated?:()=>void }) {
+export function BuildingManager({
+  settings = false,
+  updated,
+}: {
+  settings?: boolean
+  updated?: () => void
+}) {
   const { text, numbers } = useLanguage()
   const t = text.buildings
   const plan = useCampusPlan()
@@ -56,7 +62,8 @@ export function BuildingManager({ settings = false,updated }: { settings?: boole
   const total = numbers.format(count) + ' ' + t.unassigned
   const empty = !plan.buildings.length
   function save(next: CampusPlan) {
-    savePlan(next);updated?.()
+    savePlan(next)
+    updated?.()
     toast('success', screen === 'preview' ? t.notice : t.saved)
     close()
   }
@@ -86,7 +93,7 @@ export function BuildingManager({ settings = false,updated }: { settings?: boole
     </button>
   ) : (
     <div className={s.bar}>
-      {!settings&&<strong>{t.active}</strong>}
+      {!settings && <strong>{t.active}</strong>}
       <Button size="sm" onClick={() => show('custom')}>
         {t.custom}
       </Button>
@@ -121,8 +128,19 @@ export function BuildingManager({ settings = false,updated }: { settings?: boole
           <p>
             {plan.previous ? t.active : empty ? t.empty : t.manual} · {t.buildingCount}{' '}
             {plan.buildings.length} · {unplaced}
- </p>
- {plan.buildings.length>0&&<div className={s.chips}>{plan.buildings.map(b=><button key={b.name} onClick={()=>wizard(b)}>{buildingLabel(b.name,text.campus)} <span>{b.floors.length} · {t.levels}</span></button>)}</div>}
+          </p>
+          {plan.buildings.length > 0 && (
+            <div className={s.chips}>
+              {plan.buildings.map((b) => (
+                <button key={b.name} onClick={() => wizard(b)}>
+                  {buildingLabel(b.name, text.campus)}{' '}
+                  <span>
+                    {b.floors.length} · {t.levels}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {preset}
         </div>
       ) : empty ? (

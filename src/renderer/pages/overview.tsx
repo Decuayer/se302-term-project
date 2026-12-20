@@ -25,7 +25,7 @@ export default function Overview() {
   const data = useAppStore((s) => s.dataset)
   const status = useAppStore((s) => s.importStatus)
 
- const totals = [
+  const totals = [
     ['students', data?.studentIds.length],
     ['courses', data?.courses.length],
     ['classrooms', data?.classrooms.length],
@@ -49,7 +49,7 @@ export default function Overview() {
         }
       >
         {schedule ? (
-          <Campus schedule={schedule}/>
+          <Campus schedule={schedule} />
         ) : (
           <>
             <Card>
@@ -74,7 +74,7 @@ function Campus({ schedule }: { schedule: ScheduleDto }) {
   const [selection, select] = useState<{ building: string; floor?: string } | null>(null)
   const view = useCampusFilters(schedule)
   const { filters } = view
-const updated=()=>view.setFilters({...filters,building:'',floor:''})
+  const updated = () => view.setFilters({ ...filters, building: '', floor: '' })
   const filtered = Boolean(filters.query.trim() || filters.prefix)
   const report = useMemo(
     () =>
@@ -98,8 +98,8 @@ const updated=()=>view.setFilters({...filters,building:'',floor:''})
         report.list.some((r) => r.building === b.name)),
   )
   const { stats, buildings, invalid, list, collisions } = report
-const single=buildings.find(b=>b.name===configured[0]?.name)??occupancy([])
- const date = scheduleDate(schedule, day, language, 'full')
+  const single = buildings.find((b) => b.name === configured[0]?.name) ?? occupancy([])
+  const date = scheduleDate(schedule, day, language, 'full')
   const time = schedule.period?.slotLabels[slot] ?? text.unavailable
   const unknown = list.filter((r) => r.physical && r.capacity === null)
   const over = list.filter((r) => r.physical && r.capacity !== null && r.students.size > r.capacity)
@@ -200,9 +200,9 @@ const single=buildings.find(b=>b.name===configured[0]?.name)??occupancy([])
           <div>
             <h2 className="type-card-title">{t.architecture}</h2>
           </div>
-          {plan.buildings.length > 0 && <BuildingManager updated={updated}/>}
+          {plan.buildings.length > 0 && <BuildingManager updated={updated} />}
         </div>
-        {!plan.buildings.length && <BuildingManager updated={updated}/>}
+        {!plan.buildings.length && <BuildingManager updated={updated} />}
         <div className={styles.campus} data-count={configured.length}>
           {configured.map((b) => {
             const items = buildings.find((group) => group.name === b.name)?.items ?? []

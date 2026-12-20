@@ -402,10 +402,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       ...(meta?.hasConflictReport ? { hasConflictReport: meta.hasConflictReport } : {}),
     }
     set(({ toasts }) => ({
-      toasts: [
-        ...toasts.filter((t,i) => t.kind === 'error' || i >= toasts.length - 2),
-        toast,
-      ],
+      toasts: [...toasts.filter((t, i) => t.kind === 'error' || i >= toasts.length - 2), toast],
     }))
     if (
       kind !== 'error' &&

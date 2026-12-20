@@ -34,7 +34,7 @@ export function useCampusPlan() {
   const rules = useLocations()
   const rooms = useAppStore((s) => s.dataset?.classrooms ?? s.lastResult?.classrooms)
   return useMemo(
-    () => inventoryPlan(rooms ?? [], {...meta,buildings:meta?.buildings??[],rules}),
+    () => inventoryPlan(rooms ?? [], { ...meta, buildings: meta?.buildings ?? [], rules }),
     [rooms, meta, rules],
   )
 }

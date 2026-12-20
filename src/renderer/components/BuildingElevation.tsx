@@ -55,7 +55,11 @@ export function BuildingElevation({
   const grouped = new Map(groups(rooms, (r) => r.floor))
   const numbered = [...new Set([...floors, ...grouped.keys()])]
     .filter((f) => f !== 'unknown')
-    .sort((a,b)=>Number.isFinite(Number(a))&&Number.isFinite(Number(b))?Number(b)-Number(a):b.localeCompare(a,'en',{numeric:true}))
+    .sort((a, b) =>
+      Number.isFinite(Number(a)) && Number.isFinite(Number(b))
+        ? Number(b) - Number(a)
+        : b.localeCompare(a, 'en', { numeric: true }),
+    )
     .map((f) => [f, grouped.get(f) ?? []] as const)
   const special = [...grouped].filter(([key]) => key === 'unknown')
   const label =

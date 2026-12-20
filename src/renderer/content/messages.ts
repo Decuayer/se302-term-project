@@ -60,8 +60,10 @@ export const messages = {
       addFloor: '+ Add floor',
       saved: 'Campus configuration saved.',
       view: 'Unassigned classrooms',
-      pick:'Target floor',assignHint:'Organize your classrooms by building and floor.',
-      buildingCount:'Buildings',switchHint:'Current buildings and assignments will become your custom configuration.',
+      pick: 'Target floor',
+      assignHint: 'Organize your classrooms by building and floor.',
+      buildingCount: 'Buildings',
+      switchHint: 'Current buildings and assignments will become your custom configuration.',
     },
     lookup: {
       students: 'Show All Students',
