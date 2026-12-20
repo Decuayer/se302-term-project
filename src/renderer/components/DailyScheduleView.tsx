@@ -1,12 +1,13 @@
+import { CampusFilters, useCampusFilters } from './CampusFilters'
+import { PrinterIcon } from './PrinterIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatExamDayDate } from '../../core/config/settings'
+import { scheduleDate } from '../../core/config/examPeriod'
+import { ExamPeriodPicker } from './ExamPeriodPicker'
+import { Button } from './ui'
 import type { ExamAssignmentDto, ScheduleDto } from '../../shared/ipcTypes'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
-import { EmptyState } from './EmptyState'
-import { demoMessages } from '../demo/messages'
 import { dailyCellKey, indexDailySchedule, type DailySlotRow } from '../lib/dailySchedule'
 import { slotLabel } from '../lib/slotLabels'
-import { useAppStore } from '../store/useAppStore'
 import styles from '../styles/dailySchedule.module.css'
 import { useEntityDetail } from './EntityDetailDrawer'
 import { ExportMenuButton } from './ExportMenuButton'
@@ -16,66 +17,30 @@ import { SlotCard } from './SlotCard'
 type PrintMode = 'readable' | 'compact'
 
 export function DailyScheduleView() {
-  const { demo, dispatch } = useDemo()
   const schedule = useDisplayedSchedule()
   const { text } = useLanguage()
-  const copy = text.dailyView
-
+  const [editing, setEditing] = useState<ScheduleDto | null>(null)
   return (
     <div className={styles.page}>
       {!schedule ? (
-        <>
-          <DailyModeControl />
-          <EmptyState
-            title={copy.noSchedule}
-            message={demo ? copy.demoEmpty : copy.realEmpty}
-            action={
-              demo ? (
-                <button
-                  type="button"
-                  className="exam-primary-action justify-self-start"
-                  onClick={() => dispatch({ type: 'load', scenario: 'generated' })}
-                >
-                  {copy.loadDemo}
-                </button>
-              ) : undefined
-            }
-          />
-        </>
+        <ExamPeriodPicker />
       ) : (
-        <DailyMatrix key={demo ? 'demo' : 'real'} schedule={schedule} />
+        <>
+          <div className="print:hidden">
+            <Button
+              onClick={() => setEditing(editing === schedule ? null : schedule)}
+              aria-expanded={editing === schedule}
+            >
+              {text.calendar.edit}
+            </Button>
+          </div>
+          {editing === schedule && <ExamPeriodPicker />}
+          <DailyMatrix schedule={schedule} />
+        </>
       )}
     </div>
   )
 }
-
-function DailyModeControl() {
-  const { available, demo, loading, entryBlocked, loadFailed, enterDemo, exitDemo } = useDemo()
-  const { language } = useLanguage()
-  const copy = demoMessages[language]
-  if (!available) return null
-
-  return (
-    <div className={styles.modeBlock}>
-      <div className={styles.segmented} role="group" aria-label={copy.mode}>
-        <button type="button" aria-pressed={demo === null} onClick={exitDemo}>
-          {copy.real}
-        </button>
-        <button
-          type="button"
-          aria-pressed={demo !== null}
-          disabled={loading || entryBlocked}
-          onClick={enterDemo}
-        >
-          {copy.demo}
-        </button>
-      </div>
-      {loading && <p role="status">{copy.loading}</p>}
-      {loadFailed && <p role="alert">{copy.loadFailed}</p>}
-    </div>
-  )
-}
-
 function PrintMenu({
   copy,
   onPrint,
@@ -118,15 +83,14 @@ function PrintMenu({
       <button
         type="button"
         className={styles.printButton}
+        aria-label={copy.print}
+        title={copy.print}
         ref={trigger}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M5 7V2.5h10V7M5 14H3.5A1.5 1.5 0 0 1 2 12.5v-4A1.5 1.5 0 0 1 3.5 7h13A1.5 1.5 0 0 1 18 8.5v4a1.5 1.5 0 0 1-1.5 1.5H15M5 11h10v6.5H5zM15 9.5h.01" />
-        </svg>
-        {copy.print}
+        <PrinterIcon />
       </button>
       {open && (
         <div className={styles.printMenu} role="menu" aria-label={copy.printMenu}>
@@ -142,16 +106,23 @@ function PrintMenu({
   )
 }
 
-function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
+function DailyMatrix({ schedule: source }: { schedule: ScheduleDto }) {
+  const view = useCampusFilters(source)
+  const schedule = view.schedule ?? source
+  const filtered = schedule !== source
   const { language, numbers, text } = useLanguage()
   const { demo } = useDemo()
   const { openEntity } = useEntityDetail()
-  const periodSettings = useAppStore((state) => state.settings.period)
+  const periodSettings = schedule.period
   const copy = text.dailyView
-  const [requestedDay, setRequestedDay] = useState<'all' | number>('all')
+  const [requestedDay, setRequestedDay] = useState<'all' | number>(0)
   const [printMode, setPrintMode] = useState<PrintMode>('readable')
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null)
-  const selectedExams = schedule.assignments.filter((exam) => exam.courseId === selectedCourse)
+  const selectedExams = schedule.assignments.filter(
+    (exam) =>
+      exam.courseId === selectedCourse &&
+      (requestedDay === 'all' || exam.timeSlot.dayIndex === requestedDay),
+  )
   const { rows, assignmentsByCell } = useMemo(() => indexDailySchedule(schedule), [schedule])
   const selectedDay =
     requestedDay === 'all' || (requestedDay >= 0 && requestedDay < schedule.daysCount)
@@ -173,7 +144,6 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
   if (rows.length === 0 || schedule.daysCount < 1) {
     return (
       <>
-        <DailyModeControl />
         <p className="exam-panel exam-glass">{copy.noSlots}</p>
       </>
     )
@@ -213,29 +183,49 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
         </div>
       </div>
 
+      <div className="px-6 pb-3">
+        <CampusFilters {...view} />
+      </div>
       <div className={styles.toolbar}>
-        <DailyModeControl />
-        <div className={styles.filter}>
-          <label htmlFor="daily-day-filter">{copy.filter}</label>
-          <select
-            id="daily-day-filter"
-            aria-controls="daily-slot-matrix"
-            value={selectedDay}
-            onChange={(event) =>
-              setRequestedDay(
-                event.currentTarget.value === 'all'
-                  ? 'all'
-                  : Number.parseInt(event.currentTarget.value, 10),
-              )
-            }
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={copy.filter}>
+          <Button
+            variant={selectedDay === 'all' ? 'primary' : 'secondary'}
+            onClick={() => setRequestedDay('all')}
           >
-            <option value="all">{copy.allDays}</option>
-            {Array.from({ length: schedule.daysCount }, (_, dayIndex) => (
-              <option key={dayIndex} value={dayIndex}>
-                {copy.day(numbers.format(dayIndex + 1))}
-              </option>
-            ))}
-          </select>
+            {copy.allDays}
+          </Button>
+          <Button
+            disabled={selectedDay === 'all' || selectedDay === 0}
+            aria-label={text.calendar.previousDay}
+            onClick={() => setRequestedDay(Number(selectedDay) - 1)}
+          >
+            ‹
+          </Button>
+          {Array.from({ length: Math.min(schedule.daysCount, 5) }, (_, i) => {
+            const day =
+              i +
+              Math.max(
+                0,
+                Math.min(schedule.daysCount - 5, selectedDay === 'all' ? 0 : selectedDay - 2),
+              )
+            return (
+              <Button
+                key={day}
+                aria-pressed={selectedDay === day}
+                variant={selectedDay === day ? 'primary' : 'secondary'}
+                onClick={() => setRequestedDay(day)}
+              >
+                {scheduleDate(schedule, day, language, 'tab')}
+              </Button>
+            )
+          })}
+          <Button
+            disabled={selectedDay === 'all' || selectedDay === schedule.daysCount - 1}
+            aria-label={text.calendar.nextDay}
+            onClick={() => setRequestedDay(Number(selectedDay) + 1)}
+          >
+            ›
+          </Button>
         </div>
         <div className={styles.legend} aria-label={copy.legend}>
           <span>
@@ -244,7 +234,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
           </span>
           <span>
             <i data-status="available" aria-hidden="true" />
-            {copy.available}
+            {filtered ? text.campus.empty : copy.available}
           </span>
         </div>
       </div>
@@ -263,16 +253,17 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                 {copy.timeSlot}
               </th>
               {visibleDays.map((dayIndex) => {
-                const dateStr = formatExamDayDate(
-                  dayIndex,
-                  periodSettings.startDate,
-                  periodSettings.skipWeekends,
-                  language,
-                )
                 return (
                   <th key={dayIndex} scope="col" className={styles.dayHeader}>
-                    <span>{copy.day(numbers.format(dayIndex + 1))}</span>
-                    {dateStr && <small className="font-normal opacity-80">{dateStr}</small>}
+                    <span>
+                      {scheduleDate(
+                        schedule,
+                        dayIndex,
+                        language,
+                        selectedDay === 'all' ? 'short' : 'full',
+                      )}
+                    </span>
+
                     <small>{copy.exams(numbers.format(dayExamCounts[dayIndex]))}</small>
                   </th>
                 )
@@ -288,18 +279,23 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                     <path d="M8 4.5V8l2.25 1.5" />
                   </svg>
                   <span>
-                    {slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)}
+                    {slotLabel(slotIndex, timeLabel, language, periodSettings?.slotLabels)}
                   </span>
                 </th>
                 {visibleDays.map((dayIndex) => {
                   const assignments = assignmentsByCell.get(dailyCellKey(dayIndex, slotIndex)) ?? []
-                  const label = slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)
+                  const label = slotLabel(
+                    slotIndex,
+                    timeLabel,
+                    language,
+                    periodSettings?.slotLabels,
+                  )
                   return (
                     <td key={dayIndex} className={styles.dayCell}>
                       {assignments.length > 0 ? (
                         <div
                           className={styles.assignments}
-                          aria-label={`${copy.day(numbers.format(dayIndex + 1))}, ${label}: ${copy.exams(numbers.format(assignments.length))}`}
+                          aria-label={`${scheduleDate(schedule, dayIndex, language)}, ${label}: ${copy.exams(numbers.format(assignments.length))}`}
                         >
                           {assignments.map((assignment, index) => (
                             <SlotCard
@@ -320,7 +316,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
                       ) : (
                         <div className={styles.availableCell}>
                           <span aria-hidden="true" />
-                          {copy.available}
+                          {filtered ? text.campus.empty : copy.available}
                         </div>
                       )}
                     </td>
@@ -356,7 +352,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
             {selectedExams.map(({ classroomId, timeSlot, studentIds }, index) => (
               <li key={index} className="flex flex-wrap items-center gap-2">
                 <span>
-                  {copy.day(numbers.format(timeSlot.dayIndex + 1))} ·{' '}
+                  {scheduleDate(schedule, timeSlot.dayIndex, language)} ·{' '}
                   {slotLabel(timeSlot.slotIndex, timeSlot.timeLabel, language)} ·
                 </span>
                 <button
@@ -373,6 +369,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
         </section>
       )}
       <PrintDocument
+        filtered={filtered}
         mode={printMode}
         demo={demo !== null}
         visibleDays={visibleDays}
@@ -386,6 +383,7 @@ function DailyMatrix({ schedule }: { schedule: ScheduleDto }) {
 }
 
 function PrintDocument({
+  filtered,
   mode,
   demo,
   visibleDays,
@@ -394,6 +392,7 @@ function PrintDocument({
   dayExamCounts,
   schedule,
 }: {
+  filtered: boolean
   mode: PrintMode
   demo: boolean
   visibleDays: number[]
@@ -411,7 +410,7 @@ function PrintDocument({
   const selectionLabel =
     visibleDays.length === schedule.daysCount
       ? copy.allDays
-      : visibleDays.map((day) => copy.day(numbers.format(day + 1))).join(', ')
+      : visibleDays.map((day) => scheduleDate(schedule, day, language)).join(', ')
   const timeLabel = ({ slotIndex, timeLabel: label }: DailySlotRow) =>
     slotLabel(slotIndex, label, language)
 
@@ -422,7 +421,7 @@ function PrintDocument({
           <p className={styles.printSource}>{copy.generatedFrom}</p>
           <h1>{copy.matrix}</h1>
           <p>
-            {copy.printedSelection}: {selectionLabel}
+            {copy.printedSelection}: {selectionLabel} {filtered && text.campus.shown}
           </p>
           <p>
             {copy.summary(
@@ -446,7 +445,7 @@ function PrintDocument({
                 {demo && <strong>DEMO DATA</strong>}
               </div>
               <div className={styles.printDayHeading}>
-                <h2>{copy.day(numbers.format(dayIndex + 1))}</h2>
+                <h2>{scheduleDate(schedule, dayIndex, language)}</h2>
                 <span>{copy.exams(numbers.format(dayExamCounts[dayIndex]))}</span>
               </div>
               <table>
@@ -494,7 +493,7 @@ function PrintDocument({
                     <th scope="col">{copy.timeSlot}</th>
                     {days.map((dayIndex) => (
                       <th scope="col" key={dayIndex}>
-                        {copy.day(numbers.format(dayIndex + 1))}
+                        {scheduleDate(schedule, dayIndex, language)}
                         <small>{copy.exams(numbers.format(dayExamCounts[dayIndex]))}</small>
                       </th>
                     ))}

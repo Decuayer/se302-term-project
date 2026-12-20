@@ -1,3 +1,4 @@
+import { scheduleDate } from '../../core/config/examPeriod'
 /**
  * Dashboard for import readiness, the latest scheduling result and available views (D5-1).
  */
@@ -172,8 +173,9 @@ export default function DashboardPage() {
           {schedule && (
             <>
               <p className="exam-muted tabular-nums">
-                {text.currentSchedule} · {numbers.format(schedule.assignments.length)}{' '}
-                {text.assignments} ·{' '}
+                {text.currentSchedule} · {scheduleDate(schedule, 0, language)} –{' '}
+                {scheduleDate(schedule, schedule.daysCount - 1, language)} ·{' '}
+                {numbers.format(schedule.assignments.length)} {text.assignments} ·{' '}
                 {text.dimensions(
                   numbers.format(schedule.daysCount),
                   numbers.format(schedule.slotsPerDay),

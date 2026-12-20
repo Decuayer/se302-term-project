@@ -1,3 +1,5 @@
+import { matchesRoom } from '../lib/campus'
+import { CampusFilters, useCampusFilters } from '../components/CampusFilters'
 /**
  * @file classrooms.tsx
  * @module renderer/pages
@@ -11,7 +13,7 @@
  */
 import Head from 'next/head'
 import { useMemo, useState } from 'react'
-import { formatExamDayDate } from '../../core/config/settings'
+import { scheduleDate } from '../../core/config/examPeriod'
 import type { ScheduleDto } from '../../shared/ipcTypes'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
 import { EmptyState } from '../components/EmptyState'
@@ -19,7 +21,6 @@ import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { Badge, Button, Card, CardHeader, FormField, PageLayout, Select } from '../components/ui'
-import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import {
   buildClassroomCapacityMap,
@@ -35,7 +36,8 @@ export default function ClassroomsPage() {
   const { text, numbers } = useLanguage()
   const copy = text.classroomView
   const { demo, dispatch } = useDemo()
-  const schedule = useDisplayedSchedule()
+  const view = useCampusFilters(useDisplayedSchedule())
+  const { schedule } = view
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
   const { openEntity } = useEntityDetail()
   const [selectedClassroomId, setSelectedClassroomId] = useState<string | null>(null)
@@ -45,10 +47,14 @@ export default function ClassroomsPage() {
     [demo, realClassrooms],
   )
 
-  const classroomIds = useMemo(
-    () => listClassroomIds(schedule, capacityMap),
-    [schedule, capacityMap],
-  )
+  const classroomIds = useMemo(() => {
+    const matching = new Set(schedule?.assignments.map((a) => a.classroomId))
+    return listClassroomIds(schedule, capacityMap).filter(
+      (id) =>
+        matchesRoom(id, view.filters, view.rules) &&
+        (!(view.filters.prefix || view.filters.query.trim()) || matching.has(id)),
+    )
+  }, [schedule, capacityMap, view.filters, view.rules])
 
   const examCountsByRoom = useMemo(() => countExamsByClassroom(schedule), [schedule])
 
@@ -66,7 +72,11 @@ export default function ClassroomsPage() {
         <title>{`${copy.title} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={copy.title} description={copy.subtitle}>
-        <DemoModeControl />
+        {schedule && (
+          <Card>
+            <CampusFilters {...view} />
+          </Card>
+        )}
         {!schedule ? (
           demo ? (
             <EmptyState
@@ -85,7 +95,7 @@ export default function ClassroomsPage() {
             <EmptyState title={text.courseView.noSchedule} message={copy.importPrompt} />
           )
         ) : classroomId === null ? (
-          <Card>{copy.noExams}</Card>
+          <Card>{text.campus.empty}</Card>
         ) : (
           <section className="grid w-full min-w-0 gap-5" aria-label={copy.timetable}>
             <Card>
@@ -179,6 +189,7 @@ export default function ClassroomsPage() {
 
             <ClassroomMatrix
               schedule={schedule}
+              source={view.source ?? schedule}
               classroomId={classroomId}
               capacity={capacity}
               onSelectCourse={(courseId) => openEntity({ kind: 'course', id: courseId })}
@@ -191,41 +202,45 @@ export default function ClassroomsPage() {
 }
 
 function ClassroomMatrix({
+  source,
   schedule,
   classroomId,
   capacity,
   onSelectCourse,
 }: {
+  source: ScheduleDto
   schedule: ScheduleDto
   classroomId: string
   capacity: number | undefined
   onSelectCourse: (courseId: string) => void
 }) {
   const { language, text, numbers } = useLanguage()
-  const periodSettings = useAppStore((state) => state.settings.period)
+  const periodSettings = schedule.period
   const copy = text.classroomView
   const { rows, assignmentsByCell } = useMemo(() => indexDailySchedule(schedule), [schedule])
+  const occupied = useMemo(
+    () =>
+      new Set(
+        source.assignments
+          .filter((a) => a.classroomId === classroomId)
+          .map((a) => dailyCellKey(a.timeSlot.dayIndex, a.timeSlot.slotIndex)),
+      ),
+    [source, classroomId],
+  )
   const columns: DataTableColumn<DailySlotRow>[] = [
     {
       key: 'time-slot',
       header: text.courseView.time,
       render: ({ timeLabel, slotIndex }) => (
         <span className="font-semibold text-[var(--color-primary-900)] whitespace-nowrap tabular-nums">
-          {slotLabel(slotIndex, timeLabel, language, periodSettings.slotLabels)}
+          {slotLabel(slotIndex, timeLabel, language, periodSettings?.slotLabels)}
         </span>
       ),
     },
     ...Array.from({ length: schedule.daysCount }, (_, dayIndex): DataTableColumn<DailySlotRow> => {
-      const baseDay = text.courseView.dayNumber(numbers.format(dayIndex + 1))
-      const dateStr = formatExamDayDate(
-        dayIndex,
-        periodSettings.startDate,
-        periodSettings.skipWeekends,
-        language,
-      )
       return {
         key: `day-${dayIndex}`,
-        header: dateStr ? `${baseDay} (${dateStr})` : baseDay,
+        header: scheduleDate(schedule, dayIndex, language),
         render: ({ slotIndex }) => {
           const exams = getClassroomSlotExams(
             assignmentsByCell.get(dailyCellKey(dayIndex, slotIndex)),
@@ -255,7 +270,11 @@ function ClassroomMatrix({
               ))}
             </ul>
           ) : (
-            <span className="text-xs text-[var(--color-ink-muted)]">{text.freeSlot}</span>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              {occupied.has(dailyCellKey(dayIndex, slotIndex))
+                ? text.campus.outside
+                : text.freeSlot}
+            </span>
           )
         },
       }

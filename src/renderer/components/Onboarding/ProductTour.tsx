@@ -4,8 +4,7 @@
  *
  * Responsibility: First-run skippable product onboarding: a welcome Modal followed by
  * a 7-step guided tour with spotlight highlight and viewport-clamped popovers over
- * real UI elements. Uses temporary Demo Mode (clearly labelled DEMO DATA) during the
- * tour and restores the exact previous state without touching real user data.
+ * real UI elements. The tour keeps the current data intact.
  */
 import { useRouter } from 'next/router'
 import {
@@ -19,9 +18,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useDemo } from '../../demo/DemoProvider'
 import { useLanguage } from '../LanguageProvider'
-import { Badge, Button, Modal } from '../ui'
+import { Button, Modal } from '../ui'
 
 export const ONBOARDING_STORAGE_KEY = 'exam-scheduler.onboardingCompleted'
 
@@ -50,7 +48,7 @@ export const TOUR_STEPS: readonly TourStepConfig[] = [
   },
   {
     id: 'generateSchedule',
-    route: '/import',
+    route: '/daily',
     selector: '[data-tour="generate-schedule"]',
     preferredPlacement: 'top',
   },
@@ -177,7 +175,6 @@ function writeCompleted(): void {
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const { text, numbers } = useLanguage()
-  const { enterTourDemo, exitTourDemo } = useDemo()
   const copy = text.onboarding
 
   const [phase, setPhase] = useState<'idle' | 'welcome' | 'tour'>('idle')
@@ -205,28 +202,26 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setPhase('idle')
     setHighlightRect(null)
     if (shouldExitTour) {
-      exitTourDemo()
       const target = returnPathRef.current
       returnPathRef.current = null
       if (target && router.pathname !== target) {
         void router.push(target)
       }
     }
-  }, [exitTourDemo, phase, router])
+  }, [phase, router])
 
   const startTour = useCallback(() => {
     if (returnPathRef.current === null) {
       returnPathRef.current = router.pathname || '/home'
     }
-    void enterTourDemo('generated').then(() => {
-      setStepIndex(0)
-      setPhase('tour')
-      const firstRoute = TOUR_STEPS[0].route
-      if (router.pathname !== firstRoute) {
-        void router.push(firstRoute)
-      }
-    })
-  }, [enterTourDemo, router])
+
+    setStepIndex(0)
+    setPhase('tour')
+    const firstRoute = TOUR_STEPS[0].route
+    if (router.pathname !== firstRoute) {
+      void router.push(firstRoute)
+    }
+  }, [router])
 
   const openWelcome = useCallback(() => {
     setPhase('welcome')
@@ -405,9 +400,6 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
                 >
                   {copy.stepOf(numbers.format(stepIndex + 1), numbers.format(TOUR_STEPS.length))}
                 </span>
-                <Badge variant="warning" dot>
-                  <span lang="en">DEMO DATA</span>
-                </Badge>
               </div>
               <button
                 type="button"

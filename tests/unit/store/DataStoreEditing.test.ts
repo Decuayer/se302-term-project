@@ -12,6 +12,22 @@ const tempDir = mkdtempSync(path.join(os.tmpdir(), 'exam-datastore-edit-'))
 afterAll(() => rmSync(tempDir, { recursive: true, force: true }))
 
 describe('DataStore post-import editing', () => {
+  it('validates enrollments before inserting either side of a new registration', () => {
+    const store = new DataStore()
+    expect(() =>
+      store.mutateDataset({ kind: 'addCourse', courseId: 'ART-3', studentIds: ['missing'] }),
+    ).toThrow()
+    expect(() =>
+      store.mutateDataset({ kind: 'addStudent', studentId: 'A-1', courseIds: ['missing'] }),
+    ).toThrow()
+    expect(store.getDatasetSnapshot()).toMatchObject({ courses: [], studentIds: [] })
+    store.mutateDataset({ kind: 'addStudent', studentId: 'A-1' })
+    store.mutateDataset({ kind: 'addCourse', courseId: 'ART-3', studentIds: ['A-1', 'A-1'] })
+    store.mutateDataset({ kind: 'addStudent', studentId: 'B-2', courseIds: ['ART-3'] })
+    store.mutateDataset({ kind: 'addClassroom', classroomId: 'Main Hall', capacity: 10500 })
+    expect(store.isReady()).toBe(true)
+    expect(store.getDatasetSnapshot().courses[0].enrolledStudentIds).toEqual(['A-1', 'B-2'])
+  })
   it('supports adding, renaming (with cascade), editing capacity, managing enrollments, and deleting', () => {
     const store = new DataStore()
 

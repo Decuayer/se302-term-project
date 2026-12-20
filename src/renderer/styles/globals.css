@@ -569,6 +569,12 @@ a.exam-nav-item[aria-current='page']:hover::before {
 /* ---------------------------------------------------------------------------
  * Home & Guided Setup (aligned to shared container grid)
  * --------------------------------------------------------------------------- */
+.exam-container:has(.exam-welcome) {
+  min-height: 100%;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .exam-home {
   display: grid;
   width: 100%;
@@ -668,7 +674,7 @@ a.exam-nav-item[aria-current='page']:hover::before {
 
 .exam-stepper {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   padding: 20px var(--space-card-pad);
   border-bottom: 1px solid var(--color-border-subtle);
@@ -742,8 +748,8 @@ a.exam-nav-item[aria-current='page']:hover::before {
   width: 100%;
   min-width: 0;
   align-content: start;
-  gap: 10px;
-  padding: var(--space-card-pad);
+  gap: 8px;
+  padding: 14px 16px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-card);
@@ -760,29 +766,6 @@ a.exam-nav-item[aria-current='page']:hover::before {
 .exam-file-issues {
   display: grid;
   gap: 6px;
-}
-
-.exam-ready-list {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-}
-
-.exam-ready-list div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 12px 16px;
-}
-
-.exam-ready-list div + div {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.exam-ready-list dd {
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 
 .exam-import-grid,
@@ -943,5 +926,106 @@ a.exam-view-link:hover {
   .exam-view-link,
   .exam-guide-chevron {
     transition: none;
+  }
+}
+
+.exam-shell :is(table, dl, time, [role='dialog']) {
+  font-variant-numeric: tabular-nums;
+}
+.exam-shell :where(th) {
+  font-weight: 600;
+  line-height: 1.4;
+}
+.exam-shell :where(td) {
+  line-height: 1.45;
+}
+.exam-shell :where(input, select, button) {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.exam-shell [role='dialog'] {
+  color: var(--exam-navy);
+  font-size: 14px;
+}
+.exam-shell [role='dialog'] header button {
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 18px;
+}
+.exam-shell .type-caption {
+  line-height: 1.5;
+}
+.exam-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr));
+  gap: var(--space-grid-gap);
+  align-items: start;
+}
+.exam-day {
+  background: white;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+  color: var(--exam-navy);
+}
+.exam-day h3 {
+  font-size: 14px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.exam-day ul {
+  display: grid;
+  gap: 13px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.exam-day li {
+  border-inline-start: 3px solid var(--color-accent-500);
+  padding-left: 11px;
+  font-size: 14px;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.exam-day strong {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.exam-day span {
+  color: #405e76;
+  font-size: 13px;
+}
+.exam-toast[data-kind='success'] {
+  align-items: center;
+  padding: 10px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exam-toast {
+    animation: toast-enter 0.18s ease-out both;
+  }
+  .exam-toast[data-kind='success'] {
+    animation:
+      toast-enter 0.18s ease-out both,
+      toast-leave 0.18s ease-in 3.82s forwards;
+  }
+  @keyframes toast-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes toast-leave {
+    to {
+      opacity: 0;
+      transform: translateY(5px);
+    }
   }
 }

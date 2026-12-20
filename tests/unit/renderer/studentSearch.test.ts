@@ -129,29 +129,14 @@ describe('student search list (D6-1, #19)', () => {
 })
 
 describe('Students page with every imported student (D6-1, #19)', () => {
-  it('shows the "no exams" state for a student without exams', () => {
-    // Std_ID_001 sorts first and has no exam, so the page opens on it
-    const html = renderStudents(
-      resultWith(smallSchedule, ['Std_ID_003', 'Std_ID_001', 'Std_ID_002']),
-    )
-
-    expect(html).toContain('<dd class="font-semibold">Std_ID_001</dd>')
-    expect(html).toContain('Bu öğrenci için planlanmış sınav yok.')
+  it.each(['Std_ID_001', 'Std_ID_002'])('does not automatically select %s', (id) => {
+    const html = renderStudents(resultWith(smallSchedule, [id, 'Std_ID_003']))
+    expect(html).toContain('id="student-search"')
+    expect(html).not.toContain('id="student-id"')
     expect(html).not.toContain('CourseCode_')
-    // the calendar cards still render, each with 0 of 2 exams
-    expect(html.match(/>0 \/ 2</g)).toHaveLength(2)
-  })
-
-  it('shows only the exams of a student with exams', () => {
-    const html = renderStudents(resultWith(smallSchedule, ['Std_ID_002', 'Std_ID_003']))
-
-    expect(html).toContain('<dd class="font-semibold">Std_ID_002</dd>')
-    expect(html).toContain('CourseCode_01')
-    expect(html).toContain('CourseCode_02')
-    expect(html).not.toContain('CourseCode_03')
-    expect(html).not.toContain('Bu öğrenci için planlanmış sınav yok.')
-    // one exam on each day: both badges say 1 of 2
-    expect(html.match(/>1 \/ 2</g)).toHaveLength(2)
+    expect(html).not.toContain('id="student-timetable"')
+    expect(html).not.toContain(id)
+    expect(html).toContain('Tüm Öğrencileri Aktar')
   })
 })
 

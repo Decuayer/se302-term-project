@@ -37,6 +37,7 @@ export function scheduleFromDto(dto: ScheduleDto): Schedule {
           [...assignment.studentIds],
         ),
     ),
+    dto.period,
   )
 }
 

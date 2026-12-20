@@ -1,3 +1,4 @@
+import { examDates, type ExamPeriod } from '../../core/config/examPeriod'
 /**
  * @file useAppStore.ts
  * @module renderer/store
@@ -55,6 +56,7 @@ export interface AppState {
   importing: boolean
   exporting: boolean
   lastResult: SchedulerRunResponse | null
+  stale: boolean
   schedule: ScheduleDto | null
   toasts: ToastMessage[]
 
@@ -70,7 +72,8 @@ export interface AppState {
   importFile(category: InputCategory, filePath: string): Promise<void>
   removeFile(category: InputCategory): Promise<void>
   setPeriod(daysCount: number, slotsPerDay: number): void
-  runScheduler(): Promise<void>
+  draftPeriod: ExamPeriod | null
+  runScheduler(period?: ExamPeriod): Promise<void>
   cancelScheduler(): Promise<void>
   dismissProgress(): void
   exportDetailed(request: DetailedExportRequest): Promise<IpcResult<ExportResult>>
@@ -103,6 +106,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   importing: false,
   exporting: false,
   lastResult: null,
+  stale: false,
   schedule: null,
   toasts: [],
 
@@ -130,6 +134,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         importStatus: result.data.status,
         dataset: result.data.dataset,
         schedule: null,
+        stale: get().stale || Boolean(get().schedule),
         lastResult: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
@@ -174,22 +179,21 @@ export const useAppStore = create<AppState>()((set, get) => ({
     return get().settings
   },
   saveSettings: async (next) => {
-    if (!window.api?.saveSettings) {
-      set({
-        settings: next,
-        daysCount: next.period.defaultDaysCount,
-        slotsPerDay: next.period.defaultSlotsPerDay,
-      })
-      return { ok: true, data: next }
-    }
-    const result = await window.api.saveSettings(next)
+    const result = window.api?.saveSettings
+      ? await window.api.saveSettings(next)
+      : { ok: true as const, data: next }
     if (result.ok) {
       const saved = result.data
-      set({
+      set(({ draftPeriod, slotsPerDay }) => ({
         settings: saved,
         daysCount: saved.period.defaultDaysCount,
-        slotsPerDay: saved.period.defaultSlotsPerDay,
-      })
+        slotsPerDay: draftPeriod
+          ? Math.min(
+              slotsPerDay,
+              Math.max(config.relaxation.maxSlotsPerDay, saved.relaxation.maxSlotsPerDay),
+            )
+          : saved.period.defaultSlotsPerDay,
+      }))
     }
     return result
   },
@@ -236,6 +240,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         return {
           importStatus: { ...base, [category]: file },
           schedule: null,
+          stale: get().stale || Boolean(get().schedule),
           lastResult: null,
           progress: { phase: 'idle', percent: null, message: '' },
         }
@@ -255,6 +260,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       set({
         importStatus,
         schedule: null,
+        stale: get().stale || Boolean(get().schedule),
         lastResult: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
@@ -278,8 +284,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
       set({ daysCount, slotsPerDay })
     }
   },
-  runScheduler: async () => {
+  draftPeriod: null,
+  runScheduler: async (period) => {
     const { running, daysCount, slotsPerDay, pushToast } = get()
+    const count = period ? examDates(period).length : daysCount
     if (running || get().importing) return
 
     // Clear stale error/warning toasts from previous scheduling runs before starting anew.
@@ -293,7 +301,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
     let unsubscribe: (() => void) | undefined
     try {
       unsubscribe = window.api.onSchedulerProgress((progress) => set({ progress }))
-      const result = await window.api.runScheduler({ daysCount, slotsPerDay })
+      const result = await window.api.runScheduler({
+        daysCount: count,
+        slotsPerDay,
+        ...(period && { period }),
+      })
       if (!result.ok) {
         const cancelled = result.error.code === 'CANCELLED'
         set({
@@ -315,21 +327,22 @@ export const useAppStore = create<AppState>()((set, get) => ({
         : (data.errorMessage ?? 'No valid schedule could be generated.')
       set({
         lastResult: data,
+        stale: !data.success && get().stale,
         schedule: data.success ? data.schedule : null,
         progress: { phase: data.success ? 'completed' : 'failed', percent: 100, message },
       })
       // Every outcome is notified (FR-09). A relaxed exam period is a warning that names the
       // period actually used, so the user knows the requested one was not enough.
-      const period = data.relaxationsApplied.at(-1)
+      const adjusted = data.relaxationsApplied.at(-1)
       if (!data.success)
         pushToast('error', message, undefined, {
           hasConflictReport: data.conflictReport !== null,
         })
-      else if (period)
+      else if (adjusted)
         pushToast('warning', 'Schedule generated with an adjusted exam period.', {
           key: 'periodAdjusted',
-          daysCount: period.daysCount,
-          slotsPerDay: period.slotsPerDay,
+          daysCount: adjusted.daysCount,
+          slotsPerDay: adjusted.slotsPerDay,
         })
       else pushToast('success', 'Schedule generated.', { key: 'scheduleGenerated' })
     } catch (error) {
@@ -388,13 +401,15 @@ export const useAppStore = create<AppState>()((set, get) => ({
       ...(meta?.errorCode ? { errorCode: meta.errorCode } : {}),
       ...(meta?.hasConflictReport ? { hasConflictReport: meta.hasConflictReport } : {}),
     }
-    set(({ toasts }) => ({ toasts: [...toasts.slice(-2), toast] }))
+    set(({ toasts }) => ({
+      toasts: [...toasts.filter((t, i) => t.kind === 'error' || i >= toasts.length - 2), toast],
+    }))
     if (
       kind !== 'error' &&
       typeof window !== 'undefined' &&
       typeof window.setTimeout === 'function'
     ) {
-      window.setTimeout(() => get().dismissToast(id), 5000)
+      window.setTimeout(() => get().dismissToast(id), kind === 'success' ? 4000 : 5000)
     }
   },
   dismissToast: (id) =>

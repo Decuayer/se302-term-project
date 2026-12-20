@@ -1,3 +1,5 @@
+import { examDates, configuredTime } from '../../core/config/examPeriod'
+import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
 /**
  * @file schedulerHandlers.ts
  * @module main/ipc
@@ -100,7 +102,32 @@ async function handleRunScheduler(
     )
     result = workerResult.ok ? ok(toSchedulerRunResponse(workerResult.data, payload)) : workerResult
     if (result.ok && result.data.success && result.data.schedule) {
-      state.onScheduleGenerated(result.data.schedule)
+      const schedule = result.data.schedule
+      const labels = settings?.period.slotLabels ?? DEFAULT_SCHEDULER_CONFIG.slotLabels
+      if (
+        request.period &&
+        (schedule.daysCount > request.daysCount ||
+          schedule.slotsPerDay > request.slotsPerDay ||
+          Array.from({ length: schedule.slotsPerDay }, (_, i) => labels[i]).some(
+            (label) => !configuredTime(label),
+          ))
+      ) {
+        result = ok({
+          ...result.data,
+          requiredPeriod: { daysCount: schedule.daysCount, slotsPerDay: schedule.slotsPerDay },
+          success: false,
+          schedule: null,
+          errorMessage: 'Required period: ' + schedule.daysCount + ' × ' + schedule.slotsPerDay,
+        })
+      } else {
+        if (request.period)
+          schedule.period = {
+            ...request.period,
+            dates: examDates(request.period),
+            slotLabels: labels.slice(0, schedule.slotsPerDay),
+          }
+        state.onScheduleGenerated(schedule)
+      }
     }
   } catch (error) {
     logUnexpectedError(IPC_CHANNELS.schedulerRun, error)

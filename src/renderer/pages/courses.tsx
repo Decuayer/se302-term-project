@@ -1,3 +1,7 @@
+import { ScheduleLookup } from '../components/ScheduleLookup'
+import { emptyFilters } from '../lib/campus'
+import { useCampusFilters, useCoursePrefixes } from '../components/CampusFilters'
+import { scheduleDate } from '../../core/config/examPeriod'
 /**
  * @file courses.tsx
  * @module renderer/pages
@@ -17,7 +21,6 @@ import { useEntityDetail } from '../components/EntityDetailDrawer'
 import { ExportMenuButton } from '../components/ExportMenuButton'
 import { useLanguage } from '../components/LanguageProvider'
 import { Button, Card, CardHeader, FormField, Input, PageLayout, Select } from '../components/ui'
-import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
 import { slotLabel } from '../lib/slotLabels'
@@ -29,7 +32,8 @@ export default function CoursesPage() {
   const { language, text, numbers } = useLanguage()
   const copy = text.courseView
   const { demo, dispatch } = useDemo()
-  const schedule = useDisplayedSchedule()
+  const view = useCampusFilters(useDisplayedSchedule())
+  const { schedule } = view
   const realClassrooms = useAppStore((state) => state.lastResult?.classrooms)
   const defaultPageSize = useAppStore((state) => state.settings.system.defaultPageSize)
   const { openEntity } = useEntityDetail()
@@ -38,6 +42,10 @@ export default function CoursesPage() {
     () => [...examsByCourse.keys()].sort(new Intl.Collator(language, { numeric: true }).compare),
     [examsByCourse, language],
   )
+  const prefixes = useCoursePrefixes(view.source)
+  const [all, setAll] = useState(false)
+  const { query, prefix } = view.filters
+  const visible = all || !!query.trim() || !!prefix
   const capacityMap = useMemo(() => {
     const map = new Map<string, number>()
     if (demo) {
@@ -51,8 +59,18 @@ export default function CoursesPage() {
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
   const [studentQuery, setStudentQuery] = useState('')
   const detailHeading = useRef<HTMLHeadingElement>(null)
-  const courseCode =
-    selectedCode !== null && examsByCourse.has(selectedCode) ? selectedCode : courseCodes[0]
+  const courseCode = selectedCode ?? undefined
+  function reset(show = false) {
+    setAll(show)
+    view.setFilters(emptyFilters)
+    setSelectedCode(null)
+    setStudentQuery('')
+  }
+  function choose(code: string) {
+    setSelectedCode(code)
+    setStudentQuery('')
+    requestAnimationFrame(() => detailHeading.current?.focus())
+  }
   const selectedExams = courseCode === undefined ? undefined : examsByCourse.get(courseCode)
 
   const selectedAssignments = useMemo(
@@ -75,7 +93,7 @@ export default function CoursesPage() {
       key: 'day',
       header: copy.day,
       value: ({ dayNumber }: CourseScheduleRow) =>
-        dayNumber === null ? text.unavailable : copy.dayNumber(numbers.format(dayNumber)),
+        dayNumber === null ? text.unavailable : scheduleDate(schedule, dayNumber - 1, language),
       sortValue: ({ dayNumber, slotNumber }) =>
         (dayNumber ?? Number.MAX_SAFE_INTEGER) * 100 + (slotNumber ?? 99),
     },
@@ -120,8 +138,7 @@ export default function CoursesPage() {
             aria-controls="course-details"
             aria-current={code === courseCode ? 'true' : undefined}
             onClick={() => {
-              setSelectedCode(code)
-              detailHeading.current?.focus()
+              choose(code)
             }}
           >
             {code}
@@ -160,7 +177,46 @@ export default function CoursesPage() {
         <title>{`${text.courseSchedule} - Exam Scheduler`}</title>
       </Head>
       <PageLayout title={text.courseSchedule} description={text.courseSubtitle}>
-        <DemoModeControl />
+        {schedule && (
+          <ScheduleLookup
+            scope="courses"
+            query={query}
+            matches={query.trim() && !selectedCode ? courseCodes : []}
+            visible={visible}
+            choose={choose}
+            clear={() => reset()}
+            showAll={() => reset(true)}
+            change={(value) => {
+              reset()
+              view.setFilters({ ...view.filters, query: value })
+            }}
+          >
+            {prefixes.length > 0 && (
+              <FormField
+                label={text.campus.prefix}
+                htmlFor="course-prefix"
+                className="min-w-32 flex-1"
+              >
+                <Select
+                  id="course-prefix"
+                  data-filter="prefix"
+                  value={prefix}
+                  onChange={(e) => {
+                    reset()
+                    view.setFilters({ ...view.filters, prefix: e.target.value })
+                  }}
+                >
+                  <option value="">{text.campus.all}</option>
+                  {prefixes.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            )}
+          </ScheduleLookup>
+        )}
         {!schedule ? (
           demo ? (
             <EmptyState
@@ -178,28 +234,13 @@ export default function CoursesPage() {
           ) : (
             <EmptyState title={copy.noSchedule} message={copy.importPrompt} />
           )
-        ) : rows.length === 0 ? (
-          <Card>{copy.noExams}</Card>
+        ) : !visible ? null : rows.length === 0 ? (
+          <Card>{text.campus.empty}</Card>
         ) : (
           <div className="grid w-full min-w-0 gap-5">
             {selectedExams && courseCode ? (
               <Card aria-labelledby="course-details-heading">
                 <div className="flex flex-wrap items-end justify-between gap-4">
-                  <FormField label={copy.selectCourse} htmlFor="course-select" className="w-64">
-                    <Select
-                      id="course-select"
-                      aria-controls="course-details"
-                      value={courseCode}
-                      onChange={(event) => setSelectedCode(event.currentTarget.value)}
-                    >
-                      {courseCodes.map((code) => (
-                        <option key={code} value={code}>
-                          {code}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="secondary"
@@ -212,7 +253,6 @@ export default function CoursesPage() {
                       targetId={courseCode}
                       label={copy.exportCourse}
                     />
-                    <ExportMenuButton scope="courses" label={copy.exportAllCourses} />
                   </div>
                 </div>
 
@@ -227,7 +267,7 @@ export default function CoursesPage() {
                       tabIndex={-1}
                       className="type-card-title"
                     >
-                      {copy.details}
+                      {copy.details} · {courseCode}
                     </h2>
                     <div className="w-60">
                       <Input
@@ -247,6 +287,7 @@ export default function CoursesPage() {
                       const sortedStudents = matchedAssignment
                         ? [...matchedAssignment.studentIds].sort(naturalCompare)
                         : []
+                      const seats = new Map(sortedStudents.map((id, i) => [id, i + 1]))
                       const shownStudents = studentNeedle
                         ? sortedStudents.filter((sid) => sid.toLowerCase().includes(studentNeedle))
                         : sortedStudents
@@ -305,7 +346,7 @@ export default function CoursesPage() {
                               </p>
                               <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto py-1 pe-1">
                                 {shownStudents.map((sid) => {
-                                  const seat = sortedStudents.indexOf(sid) + 1
+                                  const seat = seats.get(sid)
                                   return (
                                     <button
                                       key={sid}
@@ -329,18 +370,16 @@ export default function CoursesPage() {
                   </div>
                 </div>
               </Card>
-            ) : (
-              <Card>{copy.noCourseCodes}</Card>
-            )}
+            ) : null}
 
             <Card>
-              <CardHeader title={copy.allCourses} />
+              <CardHeader title={all ? copy.allCourses : text.dataEditor.tabs.courses} />
               <DataTable
                 columns={columns}
                 rows={rows}
                 getRowKey={({ key }) => String(key)}
-                searchPlaceholder={copy.searchPlaceholder}
-                pageSize={defaultPageSize > 0 ? defaultPageSize : undefined}
+
+                pageSize={defaultPageSize > 0 ? defaultPageSize : 25}
                 ariaLabel={text.courseSchedule}
               />
             </Card>

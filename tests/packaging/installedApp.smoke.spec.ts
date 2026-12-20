@@ -191,14 +191,14 @@ test('accepts the four sample files', async () => {
 })
 
 test('generates a validated schedule for the sample data', async () => {
+  await page.getByRole('link', { name: 'Go to scheduling' }).click()
+  await page.locator('[data-date]').first().click()
+  await page.locator('[data-date]').nth(12).click()
   const generate = page.getByRole('button', { name: 'Generate Schedule' })
   await generate.click()
   await expect(page.getByRole('status').filter({ hasText: 'Scheduling · Complete' })).toBeVisible()
-  // 20 pairwise conflicting exams need 7 days × 6 slots, so the period is relaxed (D-01, D-03)
-  await expect(
-    page.getByText(/adjusting the exam period to 7 days with 6 slots per day/),
-  ).toBeVisible()
-  await expect(generate).toBeEnabled()
+  await expect(page.locator('#daily-slot-matrix')).toBeVisible()
+  // The direct IPC check below independently exercises legacy numeric relaxation.
 
   // The schedule comes from the engine inside the worker thread, which audits it before it
   // returns success (SR-08). A worker that can't be loaded from app.asar would give

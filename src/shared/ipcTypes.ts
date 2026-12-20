@@ -98,10 +98,10 @@ export interface DatasetSnapshotDto {
 
 /** Validated in-memory mutations applied to DataStore after import. */
 export type DatasetMutation =
-  | { kind: 'addStudent'; studentId: string }
+  | { kind: 'addStudent'; studentId: string; courseIds?: string[] }
   | { kind: 'renameStudent'; oldId: string; newId: string }
   | { kind: 'deleteStudent'; studentId: string }
-  | { kind: 'addCourse'; courseId: string }
+  | { kind: 'addCourse'; courseId: string; studentIds?: string[] }
   | { kind: 'renameCourse'; oldId: string; newId: string }
   | { kind: 'deleteCourse'; courseId: string }
   | { kind: 'addClassroom'; classroomId: string; capacity: number }
@@ -197,6 +197,7 @@ export interface SchedulerConfigDto {
 // ---------------------------------------------------------------------------
 
 export interface SchedulerRunRequest {
+  period?: import('../core/config/examPeriod').ExamPeriod
   daysCount: number
   slotsPerDay: number
 }
@@ -233,6 +234,7 @@ export interface ExamAssignmentDto {
 }
 
 export interface ScheduleDto {
+  period?: import('../core/config/examPeriod').SchedulePeriod
   daysCount: number
   slotsPerDay: number
   assignments: ExamAssignmentDto[]
@@ -269,6 +271,7 @@ export interface ScheduleStatsDto {
 
 /** Response of the `scheduler:run` channel. */
 export interface SchedulerRunResponse {
+  requiredPeriod?: { daysCount: number; slotsPerDay: number }
   success: boolean
   schedule: ScheduleDto | null
   relaxationsApplied: RelaxationStepDto[]

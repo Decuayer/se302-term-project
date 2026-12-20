@@ -67,6 +67,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         body: 'Exam Scheduler helps Student Affairs import student, course, classroom, and attendance lists, generate a conflict-free exam timetable, inspect every view, and export ready-to-share documents. The desktop application runs 100% offline—no internet connection, external database, or runtime setup is required.',
         bullets: [
           'Start from Home and select Get Started for a step-by-step import wizard, or jump directly to Import Data in the sidebar.',
+          'In Overview, select an exam date and session. Select a building or floor to inspect each room. Room occupancy counts unique occupied physical rooms. Seat utilization divides assigned students by physical capacity. ONLINE is excluded from both. Period utilization counts occupied room sessions across all dates and times.',
+          'Search SE302 or SE 302 in any course filter. Use the same original spelling in the course and attendance files. Filters do not change exports.',
           'Open Dashboard from Home at any time to monitor file readiness, scheduling statistics, automatic period adjustments, and quick export links.',
           'Switch between Turkish (TR) and English (EN) at the bottom of the sidebar. You can also collapse the sidebar to icon-only mode for extra table width on compact screens.',
         ],
@@ -84,6 +86,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         body: 'Exam Scheduler, Öğrenci İşleri ekiplerinin öğrenci, ders, derslik ve devam listelerini içe aktarmasına, çakışmasız sınav çizelgesi üretmesine, tüm görünümleri incelemesine ve paylaşıma hazır belgeler dışa aktarmasına yardımcı olur. Masaüstü uygulaması tamamen çevrimdışı çalışır; internet bağlantısı, harici veritabanı veya ek kurulum gerektirmez.',
         bullets: [
           'Dört veri dosyasını adım adım yüklemek için Ana Sayfa’da Başlayalım’ı seçin veya yan menüden doğrudan Veri İçe Aktar ekranına geçin.',
+          'Genel Bakış ekranında tarih ve oturum seçin. Derslikleri incelemek için bina veya kata tıklayın. Derslik doluluğu benzersiz dolu dersliklerin oranıdır. Koltuk kullanımı yerleştirilen öğrenci sayısının kapasiteye oranıdır. ONLINE bu hesaplara katılmaz. Dönem kullanımı tüm gün ve oturumlardaki dolu derslikleri esas alır.',
+          'Ders filtrelerinde SE302 veya SE 302 arayabilirsiniz. Dersler ve devam listelerinde kodun aynı yazımını kullanın. Filtreler dışa aktarılan verileri değiştirmez.',
           'Dosya hazırlık durumunu, planlama istatistiklerini, dönem genişletmelerini ve hızlı dışa aktarma seçeneklerini görmek için Ana Sayfa’dan Kontrol Paneli’ni açın.',
           'Yan menünün altından Türkçe (TR) ve İngilizce (EN) arasında geçiş yapabilirsiniz. Küçük ekranlarda tablolara daha fazla yer açmak için yan menüyü simge moduna daraltabilirsiniz.',
         ],
@@ -103,7 +107,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Preparing Input Files',
-        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk.',
+        body: 'Prepare four UTF-8 encoded CSV (or .txt) files. On Import Data, click Choose file or drag and drop each file onto its matching card. You can also edit imported data directly inside the app with the Post-Import Data Editor and export the edited CSVs back to disk. Add students, courses and classrooms there, then regenerate the schedule. Building and floor overrides are local display preferences for that classroom file. Leave both fields blank to restore automatic classification. In Overview, choose Manage Buildings to create floors or assign rooms. Settings includes an optional campus preset.',
         tables: [
           {
             caption: 'Required input files and validation rules',
@@ -126,14 +130,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Courses',
                 '.csv or .txt (UTF-8)',
                 'Optional heading line',
-                'One unique course code per line (no spaces or commas)',
-                'Empty file, spaces inside codes, or swapped with Students/Classrooms file',
+                'One course code per line, such as SE 302 or CE323',
+                'Empty file, commas or a different file type',
               ],
               [
                 'Classrooms',
                 '.csv or .txt (UTF-8)',
                 'Heading must contain at least one space before ";"',
-                'roomId;capacity where capacity is a positive whole number',
+                'roomId;capacity with a positive whole number, e.g. M 403;40',
                 'Heading without a space, missing ";", zero/negative/text capacity (e.g. "forty")',
               ],
               [
@@ -173,15 +177,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         screenshots: [
           {
             slug: 'import',
-            alt: 'Import Data screen with four accepted dataset cards and scheduling controls',
-            caption:
-              'Import Data showing all four accepted datasets, the Data Editor trigger, and period controls.',
+            alt: 'Import Data screen with four accepted dataset cards and editing actions',
+            caption: 'Accepted files, record counts and editing controls.',
           },
         ],
       },
       tr: {
         title: 'Veri Dosyalarını Hazırlama',
-        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz.',
+        body: 'UTF-8 kodlamalı dört CSV (veya .txt) dosyası hazırlayın. Veri İçe Aktar sayfasında Dosya Seç’e tıklayın veya her dosyayı ilgili kartın üzerine sürükleyip bırakın. Ayrıca İçe Aktarım Sonrası Veri Düzenleyici ile verileri doğrudan uygulama içinde düzenleyip CSV olarak dışa aktarabilirsiniz. Öğrenci, ders ve derslik ekledikten sonra programı yeniden oluşturun. Bina ve kat tercihleri derslik dosyasına göre bu cihazda saklanır. Otomatik sınıflandırmaya dönmek için iki alanı boş bırakın. Genel Bakış ekranında Binaları Yönet ile kat ekleyebilir ve derslik atayabilirsiniz. Ayarlar üzerinden isteğe bağlı kampüs ön ayarını yönetebilirsiniz.',
         tables: [
           {
             caption: 'Gerekli girdi dosyaları ve doğrulama kuralları',
@@ -204,8 +207,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Dersler',
                 '.csv veya .txt (UTF-8)',
                 'İsteğe bağlı başlık satırı',
-                'Her satırda benzersiz bir ders kodu (boşluk/virgül yok)',
-                'Boş dosya, ders kodu içinde boşluk veya başka dosya türüyle karıştırılması',
+                'Her satırda SE 302 veya CE323 gibi tek bir ders kodu',
+                'Boş dosya, virgül veya yanlış dosya türü',
               ],
               [
                 'Derslikler',
@@ -251,9 +254,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         screenshots: [
           {
             slug: 'import',
-            alt: 'Kabul edilmiş dört veri kartını ve planlama ayarlarını gösteren Veri İçe Aktar ekranı',
-            caption:
-              'Dört kabul edilmiş veri dosyası, Veri Düzenleyici ve sınav dönemi seçicileri.',
+            alt: 'Kabul edilmiş dört veri kartını ve düzenleme seçeneklerini gösteren Veri İçe Aktar ekranı',
+            caption: 'Kabul edilen dosyalar, kayıt sayıları ve düzenleme seçenekleri.',
           },
         ],
       },
@@ -264,9 +266,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Generating a Schedule',
-        body: 'Once all four files are accepted, choose the desired number of exam days and daily slots on Import Data and click Generate Schedule. The solver runs in a background thread so every screen stays responsive while scheduling is in progress.',
+        body: 'Once all files are accepted, continue to Daily Sessions. Select the first and last dates on the calendar, choose sessions and click Generate Schedule. Select the same date twice for a single day. Weekends are included unless you exclude them.',
         bullets: [
-          'Automatic period extension: If the requested period cannot fit all exams without breaking a mandatory rule, the scheduler automatically tries adding daily slots (up to the configured maximum) and then adding days. Every expansion step is reported in a notification and listed on the Dashboard.',
+          'If the solver needs more days or sessions, review its proposal. Change the range or session count and generate again. Configure missing session times in Settings first.',
           'Cancel any time: Click Cancel in the top progress banner to stop a long search safely without losing your imported files.',
           'No invalid results: If no valid timetable exists even at the maximum period limits, Exam Scheduler refuses to show a broken timetable and displays a structured Conflict Report on the Dashboard explaining which courses and rules prevented placement.',
         ],
@@ -275,15 +277,15 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             slug: 'dashboard',
             alt: 'Dashboard displaying import readiness, period extension steps, and solver statistics',
             caption:
-              'Dashboard summarizing accepted datasets, automatic period extensions, solver timing, and quick exports.',
+              'Dashboard summarizing accepted datasets, selected dates, solver timing, and quick exports.',
           },
         ],
       },
       tr: {
         title: 'Sınav Çizelgesi Oluşturma',
-        body: 'Dört veri dosyası da kabul edildiğinde Veri İçe Aktar ekranında sınav günü ve günlük oturum sayısını seçip Çizelge Oluştur’a tıklayın. Çözücü arka plan iş parçacığında çalışır; işlem sürerken arayüz donmaz ve diğer sayfalarda gezinebilirsiniz.',
+        body: 'Dosyalar kabul edilince Günlük Oturumlar’a geçin. Takvimde başlangıç ve bitiş tarihlerini seçin, günlük oturum sayısını belirleyin ve Çizelge Oluştur’a tıklayın. Tek gün için aynı tarihi iki kez seçin. Hafta sonları varsayılan olarak dahildir.',
         bullets: [
-          'Otomatik dönem genişletme: İstenen dönem zorunlu kuralları bozmadan tüm sınavları yerleştirmeye yetmezse, motor önce günlük oturum sayısını (belirlenen üst sınıra kadar), ardından gün sayısını otomatik artırır. Uygulanan her adım bildirimde ve Kontrol Paneli’nde listelenir.',
+          'Ek gün veya oturum gerekirse öneriyi inceleyin. Tarihleri ya da oturum sayısını değiştirip yeniden oluşturun. Eksik oturum saatlerini önce Ayarlar’dan tanımlayın.',
           'İstediğiniz an iptal edin: Uzun süren bir aramayı içe aktarılan verilerinizi kaybetmeden durdurmak için üstteki ilerleme çubuğunda İptal Et’e tıklayın.',
           'Geçersiz çizelge gösterilmez: Üst sınırlara ulaşıldığında hâlâ geçerli bir çözüm yoksa uygulama hatalı bir program göstermez; bunun yerine Kontrol Paneli’nde hangi derslerin hangi kurallar nedeniyle yerleştirilemediğini açıklayan Çakışma Raporu sunar.',
         ],
@@ -292,7 +294,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             slug: 'dashboard',
             alt: 'İçe aktarma durumunu, dönem genişletme adımlarını ve istatistikleri gösteren Kontrol Paneli',
             caption:
-              'Kabul edilen veri kümeleri, dönem genişletme adımları, çözücü istatistikleri ve dışa aktarma menüsü.',
+              'Kabul edilen veri kümeleri, seçilen tarihler, çözücü istatistikleri ve dışa aktarma menüsü.',
           },
         ],
       },
@@ -311,13 +313,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               [
                 'Students',
-                'Personal exam table, timing compliance checks, and per-day calendar cards with x / 2 daily exam badges.',
-                'Instant partial ID search, student selector dropdown, quick-pick student pills, and sortable exam table.',
+                'Personal exam table, timing compliance checks, and a calendar showing only exam dates.',
+                'Choose Show All Students or type part of an ID and select a suggestion with the arrow keys and Enter, or confirm a complete ID with Enter. Clear with ×. The printer icon prints the selected schedule. All-student export works without a selection.',
               ],
               [
                 'Courses',
                 'Complete list of scheduled courses with day, time slot, assigned classroom(s), and student count, plus seated student pills.',
-                'Course dropdown selector, seated-student search filter, sortable & paginated course table with instant text filter.',
+                'Search by code, filter by prefix or choose Show All Courses. Select a code for its roster. Use × to clear the selection and filters.',
               ],
               [
                 'Classrooms',
@@ -325,7 +327,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Classroom selector dropdown, clickable room summary cards, and clickable exam cells opening the detail inspector.',
               ],
               [
-                'Daily Slots',
+                'Daily Sessions',
                 'Full day × time slot matrix of all exams with occupied/available indicators and print-friendly layouts.',
                 'Single-day or all-days filter, clickable exam cards for quick details, and Readable or Compact print modes.',
               ],
@@ -353,9 +355,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           },
           {
             slug: 'daily',
-            alt: 'Daily Slot Matrix showing all exams arranged by day and time slot',
+            alt: 'Daily Sessions showing the selected date and session times',
             caption:
-              'Daily Slots view: bird’s-eye timetable across all days with single-day filtering and print modes.',
+              'Daily Sessions view: bird’s-eye timetable across all days with single-day filtering and print modes.',
           },
         ],
       },
@@ -369,13 +371,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               [
                 'Öğrenciler',
-                'Kişisel sınav tablosu, çakışma kontrolleri ve günlük x / 2 sınav rozetli takvim kartları.',
-                'Anlık öğrenci numarası araması, açılır liste, hızlı seçim düğmeleri ve sıralanabilir sınav tablosu.',
+                'Kişisel sınav tablosu, çakışma kontrolleri ve yalnızca sınav günlerini içeren takvim.',
+                'Tüm Öğrencileri Getir düğmesini kullanın ya da numaranın bir bölümünü yazıp yön tuşları ve Enter ile seçin veya tam numarayı Enter ile onaylayın. × seçimi temizler. Yazıcı simgesi seçilen çizelgeyi yazdırır. Tüm öğrencileri seçim yapmadan aktarabilirsiniz.',
               ],
               [
                 'Dersler',
                 'Gün, oturum, atanan derslik(ler) ve öğrenci sayısıyla tüm dersler; seçili derste oturan öğrenciler.',
-                'Ders seçici, sınava giren öğrenci filtresi, aranabilir, sıralanabilir ve sayfalanabilir ders tablosu.',
+                'Ders kodunu arayın, ön ek seçin veya Tüm Dersleri Getir düğmesini kullanın. Öğrencileri görmek için ders kodunu seçin. × ile seçimi ve filtreleri temizleyin.',
               ],
               [
                 'Derslikler',
@@ -424,7 +426,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'Settings',
-        body: 'Open Settings from the sidebar (or File > Settings… / Ctrl+,) to tailor scheduling priorities, exam period defaults, automatic extension bounds, branding headers, and export preferences. Changes are persisted locally and apply to subsequent runs and exports.',
+        body: 'Open Settings from the sidebar (or Ctrl+,) to tailor scheduling priorities, exam period defaults, automatic extension bounds, branding headers, and export preferences. Changes are persisted locally and apply to subsequent runs and exports.',
         tables: [
           {
             caption: 'Settings sections, defaults, and units',
@@ -458,7 +460,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Exam Period & Extension',
                 'Start date & slot time labels',
                 'Empty / 09:00–18:30',
-                'Optional calendar dates (skip weekends On)',
+                'Weekend exclusion is optional',
               ],
               [
                 'System & Export',
@@ -486,7 +488,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Ayarlar',
-        body: 'Planlama önceliklerini, varsayılan sınav dönemini, otomatik genişletme sınırlarını, kurum başlıklarını ve dışa aktarma seçeneklerini özelleştirmek için yan menüden Ayarlar’ı (veya File > Settings… / Ctrl+,) açın. Kaydedilen ayarlar yerel olarak saklanır ve sonraki işlemlerde geçerli olur.',
+        body: 'Planlama önceliklerini, varsayılan sınav dönemini, otomatik genişletme sınırlarını, kurum başlıklarını ve dışa aktarma seçeneklerini özelleştirmek için yan menüden Ayarlar’ı (veya Ctrl+,) açın. Kaydedilen ayarlar yerel olarak saklanır ve sonraki işlemlerde geçerli olur.',
         tables: [
           {
             caption: 'Ayar bölümleri, varsayılanlar ve birimler',
@@ -520,7 +522,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
                 'Sınav Dönemi ve Genişletme',
                 'Başlangıç tarihi ve oturum saatleri',
                 'Boş / 09:00–18:30',
-                'İsteğe bağlı takvim tarihleri (hafta sonu atla Açık)',
+                'Hafta sonları isteğe bağlı olarak atlanır',
               ],
               [
                 'Sistem ve Dışa Aktarma',
@@ -664,13 +666,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           {
             term: 'Automatic period extension',
             description:
-              'When the initial period (default 5 days × 4 slots) cannot hold all exams legally, the solver incrementally adds daily slots (up to 6) and then days (up to 10) while keeping all mandatory rules intact.',
+              'The solver can propose extra days or sessions within the configured limits. Confirm changes by adjusting the calendar and generating again.',
             referenceCode: 'D-01 / D-03',
           },
           {
             term: 'Slot times & extra slots',
             description:
-              'Default daily sessions are 09:00–11:00, 11:30–13:30, 14:00–16:00, and 16:30–18:30. Additional sessions added during period extension are labelled Extra slot 5 and Extra slot 6 (customizable in Settings).',
+              'Default daily sessions are 09:00–11:00, 11:30–13:30, 14:00–16:00, and 16:30–18:30. Set clock times for additional sessions in Settings before generating the schedule.',
             referenceCode: 'D-02',
           },
         ],
@@ -728,13 +730,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           {
             term: 'Otomatik dönem genişletme',
             description:
-              'Başlangıç dönemi (varsayılan 5 gün × 4 oturum) tüm sınavları kurallara uygun yerleştirmeye yetmezse, motor zorunlu kuralları bozmadan günlük oturumları (en fazla 6) ve ardından günleri (en fazla 10) artırır.',
+              'Motor belirlenen sınırlar içinde ek gün veya oturum önerebilir. Takvimi düzenleyip yeniden oluşturarak değişikliği onaylayın.',
             referenceCode: 'D-01 / D-03',
           },
           {
             term: 'Oturum saatleri ve ek oturumlar',
             description:
-              'Varsayılan günlük oturumlar 09:00–11:00, 11:30–13:30, 14:00–16:00 ve 16:30–18:30 saatlerindedir. Dönem genişletmesiyle eklenen oturumlar Ek oturum 5 ve Ek oturum 6 olarak etiketlenir (Ayarlar’dan özelleştirilebilir).',
+              'Varsayılan günlük oturumlar 09:00–11:00, 11:30–13:30, 14:00–16:00 ve 16:30–18:30 saatlerindedir. Çizelgeyi oluşturmadan önce ek oturumların saatlerini Ayarlar’dan belirleyin.',
             referenceCode: 'D-02',
           },
         ],
@@ -868,9 +870,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
               'Inspect the file name, line number, and message shown on the rejected card. Common causes are an unsupported extension (use .csv or .txt), a classrooms heading line without a space, a non-positive capacity value, or an attendance list referencing an unknown student ID or course code.',
           },
           {
-            question: 'Why did the exam period grow to more days or slots than I selected?',
+            question: 'Why does the scheduler propose more days or sessions?',
             answer:
-              'When automatic period extension is enabled and the requested period cannot fit every course legally (for example, 20 mutually conflicting courses need 7 days × 6 slots), the solver adds daily slots and then exam days until a valid timetable is found. Every adjustment is listed on the Dashboard.',
+              'The proposed period satisfies the constraints. Adjust the dates or session count and generate again to confirm it.',
           },
           {
             question: 'I searched for a student and it says "No exams scheduled for this student."',
@@ -894,9 +896,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
               'When multi-classroom splitting is enabled in Settings (on by default), the scheduler automatically splits the course across the fewest classrooms needed in the same time slot so every student fits without exceeding any room’s capacity.',
           },
           {
-            question: 'Can I display real calendar dates instead of "Day 1, Day 2"?',
+            question: 'How are dates assigned?',
             answer:
-              'Yes. Go to Settings > Exam Period & Extension and set an Exam Period Start Date. You can also keep Skip Saturdays & Sundays enabled so dates advance only on weekdays.',
+              'Daily Sessions uses your selected dates for every view, printout and export. Skip weekends excludes Saturdays and Sundays.',
           },
           {
             question: 'Why do Turkish characters look garbled when I open a CSV file in Excel?',
@@ -925,9 +927,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
               'Reddedilen kartta belirtilen dosya adını, satır numarasını ve açıklamayı inceleyin. En yaygın nedenler desteklenmeyen dosya uzantısı (.csv veya .txt kullanın), derslikler başlık satırında boşluk olmaması, pozitif tam sayı olmayan kapasite değeri veya devam listesinde bilinmeyen bir öğrenci/ders kodunun geçmesidir.',
           },
           {
-            question: 'Seçtiğimden daha fazla gün veya oturum neden oluşturuldu?',
+            question: 'Seçtiğimden daha fazla gün veya oturum neden önerildi?',
             answer:
-              'Otomatik dönem genişletme açıkken seçilen dönem tüm dersleri kurallara uygun yerleştirmeye yetmiyorsa (örneğin birbirleriyle ortak öğrencisi olan 20 ders için 7 gün × 6 oturum gerekir), motor önce günlük oturum sayısını, ardından gün sayısını kademeli artırır. Tüm adımlar Kontrol Paneli’nde listelenir.',
+              'Önerilen dönem kısıtları karşılar. Onaylamak için tarihleri veya oturum sayısını değiştirip yeniden oluşturun.',
           },
           {
             question: 'Bir öğrenciyi arattım ama "Bu öğrenci için planlanmış sınav yok" diyor.',
@@ -952,9 +954,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
               'Ayarlar’da çoklu derslik bölünmesi açıkken (varsayılan olarak açıktır) çözücü dersi aynı oturumda mümkün olan en az sayıda dersliğe otomatik böler ve hiçbir dersliğin kapasitesi aşılmaz.',
           },
           {
-            question: '"1. gün, 2. gün" yerine gerçek takvim tarihlerini gösterebilir miyim?',
+            question: 'Sınav tarihleri nasıl belirlenir?',
             answer:
-              'Evet. Ayarlar > Sınav Dönemi ve Genişletme sekmesinden Sınav Dönemi Başlangıç Tarihi girin. Hafta sonlarını atlama seçeneği açıkken tarihler yalnızca hafta içi günlere atanır.',
+              'Günlük Oturumlar’da seçilen tarihler tüm ekranlarda ve çıktılarda kullanılır. Hafta sonlarını atla seçeneği cumartesi ve pazarı hariç tutar.',
           },
           {
             question: 'CSV dosyasını Excel’de açtığımda Türkçe karakterler neden bozuk görünüyor?',
@@ -976,7 +978,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     copy: {
       en: {
         title: 'About & Keyboard Shortcuts',
-        body: 'Exam Scheduler is developed by SE302 Section 1, Team 11 at İzmir University of Economics (2026–2027 Fall). Use the native menu bar or keyboard shortcuts below to move quickly through the desktop app.',
+        body: 'Exam Scheduler is developed by SE302 Section 1, Team 11 at İzmir University of Economics (2026–2027 Fall). Use the sidebar or keyboard shortcuts below to move quickly through the desktop app.',
         tables: [
           {
             caption: 'Keyboard shortcuts',
@@ -984,6 +986,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               ['Ctrl + O (Cmd + O on macOS)', 'Open Import Data'],
               ['Ctrl + , (Cmd + , on macOS)', 'Open Settings'],
+              ['Ctrl + F1 (Cmd + F1 on macOS)', 'About Exam Scheduler'],
               ['F1', 'Open this offline User Guide'],
               ['Esc', 'Close any open dialog, detail inspector, or menu'],
               [
@@ -1002,7 +1005,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
       tr: {
         title: 'Hakkında ve Klavye Kısayolları',
-        body: 'Exam Scheduler, İzmir Ekonomi Üniversitesi SE302 Bölüm 1, Takım 11 (2026–2027 Güz) tarafından geliştirilmiştir. Masaüstü uygulamasında hızlı gezinmek için üst menüyü veya aşağıdaki kısayolları kullanabilirsiniz.',
+        body: 'Exam Scheduler, İzmir Ekonomi Üniversitesi SE302 Bölüm 1, Takım 11 (2026–2027 Güz) tarafından geliştirilmiştir. Masaüstü uygulamasında hızlı gezinmek için yan menüyü veya aşağıdaki kısayolları kullanabilirsiniz.',
         tables: [
           {
             caption: 'Klavye kısayolları',
@@ -1010,6 +1013,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
             rows: [
               ['Ctrl + O (macOS’ta Cmd + O)', 'Veri İçe Aktar ekranını aç'],
               ['Ctrl + , (macOS’ta Cmd + ,)', 'Ayarlar ekranını aç'],
+              ['Ctrl + F1 (macOS’ta Cmd + F1)', 'Hakkında penceresini aç'],
               ['F1', 'Bu çevrimdışı Kullanım Kılavuzunu aç'],
               ['Esc', 'Açık iletişim kutusunu, detay panelini veya menüyü kapat'],
               ['Sol / Sağ Ok (sekmelerde)', 'Ayarlar veya Veri Düzenleyici sekmeleri arasında geç'],

@@ -1,3 +1,5 @@
+import { useAppStore } from '../store/useAppStore'
+import { importCategories } from '../content/messages'
 /**
  * @file EmptyState.tsx
  * @module renderer/components
@@ -21,13 +23,16 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, message, action }: EmptyStateProps) {
   const { text } = useLanguage()
+  const ready = useAppStore((state) =>
+    importCategories.every((id) => state.importStatus?.[id].status === 'accepted'),
+  )
   return (
     <section className="exam-panel exam-glass" data-empty-state="">
       <h2>{title}</h2>
       <p className="type-small text-[var(--color-ink-secondary)]">{message}</p>
       {action ?? (
-        <Link href="/import" className="exam-text-link justify-self-start">
-          {text.importData}
+        <Link href={ready ? '/daily' : '/import'} className="exam-text-link justify-self-start">
+          {ready ? text.finish : text.importData}
         </Link>
       )}
     </section>

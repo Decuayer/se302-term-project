@@ -1,3 +1,4 @@
+import { scheduleDate } from '../config/examPeriod'
 /**
  * @file ExportService.ts
  * @module core/export
@@ -143,6 +144,7 @@ class TableContext {
   readonly settings: AppSettings
   readonly exams: ExamAssignment[]
   readonly language: 'tr' | 'en'
+  private readonly dateLabels: string[]
   private readonly capacities: Map<string, number>
 
   constructor(
@@ -151,12 +153,15 @@ class TableContext {
   ) {
     this.language = options.language ?? 'en'
     this.text = TEXT[this.language]
+    this.dateLabels =
+      schedule.period?.dates.map((_, index) => scheduleDate(schedule, index, this.language)) ?? []
     this.settings = options.settings ?? DEFAULT_APP_SETTINGS
     this.capacities = new Map((options.classrooms ?? []).map((r) => [r.classroomId, r.capacity]))
     this.exams = [...schedule.assignments].sort(byTime)
   }
 
   day(dayIndex: number): string {
+    if (this.schedule.period) return this.dateLabels[dayIndex] ?? '—'
     const { startDate, skipWeekends } = this.settings.period
     const date = formatExamDayDate(dayIndex, startDate, skipWeekends, this.language)
     const label = this.text.day(dayIndex + 1)
@@ -164,7 +169,9 @@ class TableContext {
   }
 
   slot(slotIndex: number, carried?: string): string {
-    const label = carried?.trim() || getSlotLabel(slotIndex, this.settings.period.slotLabels)
+    const label =
+      carried?.trim() ||
+      getSlotLabel(slotIndex, this.schedule.period?.slotLabels ?? this.settings.period.slotLabels)
     const extra = /^Extra slot (\d+)$/.exec(label)
     return extra ? this.text.extraSlot(extra[1]) : label
   }
@@ -303,7 +310,10 @@ function dailyTable(ctx: TableContext, dayIndex?: number): ExportTable {
     }
   }
   return {
-    name: dayIndex === undefined ? 'DailySlots' : `Day_${dayIndex + 1}`,
+    name:
+      dayIndex === undefined
+        ? 'DailySlots'
+        : (ctx.schedule.period?.dates[dayIndex] ?? `Day_${dayIndex + 1}`),
     headers: [t.dayCol, t.time, t.course, t.classroom, t.students],
     rows,
   }
@@ -345,7 +355,11 @@ function summaryTable(ctx: TableContext): ExportTable {
       [t.institution, settings.system.institutionName],
       [t.term, settings.system.examTermTitle],
       [t.generated, formatTimestamp(new Date())],
-      [t.period, t.periodValue(schedule.daysCount, schedule.slotsPerDay)],
+      [
+        t.period,
+        (schedule.period ? ctx.day(0) + ' – ' + ctx.day(schedule.daysCount - 1) + ' · ' : '') +
+          t.periodValue(schedule.daysCount, schedule.slotsPerDay),
+      ],
       [t.exams, String(schedule.assignments.length)],
       [t.roomsUsed, String(rooms.size)],
       [t.studentsWithExams, String(students.size)],
@@ -440,8 +454,15 @@ async function writeWorkbook(
 }
 
 // slots as rows, days as columns; a cell lists every exam held in that slot
-function matrixTable(ctx: TableContext, dayIndex?: number): ExportTable {
-  const days = dayIndex === undefined ? [...Array(ctx.schedule.daysCount).keys()] : [dayIndex]
+function matrixTables(ctx: TableContext): ExportTable[] {
+  const days = Array.from({ length: ctx.schedule.daysCount }, (_, i) => i)
+  // Match the compact print view so long exam periods stay legible on A4.
+  const width = ctx.schedule.period ? 5 : Math.max(1, days.length)
+  return Array.from({ length: Math.ceil(days.length / width) }, (_, i) =>
+    matrixTable(ctx, days.slice(i * width, (i + 1) * width)),
+  )
+}
+function matrixTable(ctx: TableContext, days: number[]): ExportTable {
   const rows: string[][] = []
   for (let slot = 0; slot < ctx.schedule.slotsPerDay; slot++) {
     const cells = days.map((day) =>
@@ -491,7 +512,7 @@ th, td { border: 1px solid #999; padding: 3px 5px; }
 tr { break-inside: avoid; }
 tbody tr:nth-child(even) td { background: #f2f5f9; }
 td.sign { width: 30%; height: 22px; }
-table.matrix { table-layout: fixed; font-size: 8pt; }
+table.matrix { overflow-wrap: anywhere; table-layout: fixed; font-size: 8pt; }
 table.matrix th:first-child { width: 12%; }
 table.matrix td { vertical-align: top; height: 28px; }
 `
@@ -653,7 +674,7 @@ export class ExportService {
     const ctx = new TableContext(schedule, options)
     return renderHtml(ctx, [
       summaryTable(ctx),
-      matrixTable(ctx),
+      ...matrixTables(ctx),
       ...this.buildTables(schedule, options),
     ])
   }
@@ -666,7 +687,7 @@ export class ExportService {
   buildScopedPrintableHtml(schedule: Schedule, options: DetailedExportOptions): string {
     const ctx = new TableContext(schedule, options)
     const tables = this.buildScopedTables(schedule, options)
-    if ((options.scope ?? 'full') === 'full') tables.splice(1, 0, matrixTable(ctx))
+    if ((options.scope ?? 'full') === 'full') tables.splice(1, 0, ...matrixTables(ctx))
     return renderHtml(ctx, tables)
   }
 }

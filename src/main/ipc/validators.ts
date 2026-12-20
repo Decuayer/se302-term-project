@@ -1,3 +1,4 @@
+import { examDates, validDay } from '../../core/config/examPeriod'
 /**
  * @file validators.ts
  * @module main/ipc
@@ -153,7 +154,32 @@ export function parseSchedulerRunArgs(
   expectArgCount(args, 1)
   const [request] = args
   if (!isPlainObject(request)) throw new InvalidInputError('The scheduling request is malformed.')
-  expectKeys(request, ['daysCount', 'slotsPerDay'])
+  expectKeys(request, ['daysCount', 'slotsPerDay', 'period'])
+  const period = request.period
+  if (period !== undefined) {
+    if (!isPlainObject(period)) throw new InvalidInputError('Invalid exam period.')
+    expectKeys(period, ['start', 'end', 'skipWeekends'])
+    const { start, end, skipWeekends } = period
+    if (
+      !validDay(start) ||
+      !validDay(end) ||
+      typeof skipWeekends !== 'boolean' ||
+      !request.daysCount ||
+      examDates({ start, end, skipWeekends }).length !== request.daysCount
+    )
+      throw new InvalidInputError('Invalid exam period.')
+    return [
+      {
+        period: { start, end, skipWeekends },
+        daysCount: parseBoundedInteger(
+          request.daysCount,
+          'Number of exam days',
+          SETTINGS_LIMITS.maxDays,
+        ),
+        slotsPerDay: parseBoundedInteger(request.slotsPerDay, 'Slots per day', maxSlots),
+      },
+    ]
+  }
   return [
     {
       daysCount: parseBoundedInteger(request.daysCount, 'Number of exam days', maxDays),
@@ -227,8 +253,16 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
 
   switch (raw.kind) {
     case 'addStudent':
-      expectKeys(raw, ['kind', 'studentId'])
-      return [{ kind: 'addStudent', studentId: parseNonEmptyString(raw.studentId, 'Student ID') }]
+      expectKeys(raw, ['kind', 'studentId', 'courseIds'])
+      return [
+        {
+          kind: 'addStudent',
+          ...(raw.courseIds === undefined
+            ? {}
+            : { courseIds: parseStringArray(raw.courseIds, 'Course codes') }),
+          studentId: parseNonEmptyString(raw.studentId, 'Student ID'),
+        },
+      ]
     case 'renameStudent':
       expectKeys(raw, ['kind', 'oldId', 'newId'])
       return [
@@ -244,8 +278,16 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
         { kind: 'deleteStudent', studentId: parseNonEmptyString(raw.studentId, 'Student ID') },
       ]
     case 'addCourse':
-      expectKeys(raw, ['kind', 'courseId'])
-      return [{ kind: 'addCourse', courseId: parseNonEmptyString(raw.courseId, 'Course code') }]
+      expectKeys(raw, ['kind', 'courseId', 'studentIds'])
+      return [
+        {
+          kind: 'addCourse',
+          ...(raw.studentIds === undefined
+            ? {}
+            : { studentIds: parseStringArray(raw.studentIds, 'Student IDs') }),
+          courseId: parseNonEmptyString(raw.courseId, 'Course code'),
+        },
+      ]
     case 'renameCourse':
       expectKeys(raw, ['kind', 'oldId', 'newId'])
       return [
@@ -264,7 +306,11 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
         {
           kind: 'addClassroom',
           classroomId: parseNonEmptyString(raw.classroomId, 'Classroom ID'),
-          capacity: parseBoundedInteger(raw.capacity, 'Classroom capacity', 10_000),
+          capacity: parseBoundedInteger(
+            raw.capacity,
+            'Classroom capacity',
+            Number.MAX_SAFE_INTEGER,
+          ),
         },
       ]
     case 'updateClassroom':
@@ -274,7 +320,11 @@ export function parseDatasetMutationArgs(args: readonly unknown[]): [DatasetMuta
           kind: 'updateClassroom',
           oldId: parseNonEmptyString(raw.oldId, 'Old classroom ID'),
           classroomId: parseNonEmptyString(raw.classroomId, 'Classroom ID'),
-          capacity: parseBoundedInteger(raw.capacity, 'Classroom capacity', 10_000),
+          capacity: parseBoundedInteger(
+            raw.capacity,
+            'Classroom capacity',
+            Number.MAX_SAFE_INTEGER,
+          ),
         },
       ]
     case 'deleteClassroom':
