@@ -20,6 +20,7 @@ import { Button, Card, CardHeader, FormField, Input, PageLayout, Select } from '
 import { DemoModeControl } from '../demo/DemoControls'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { buildCourseSchedule, type CourseScheduleRow } from '../lib/courseSchedule'
+import { matchesSearch } from '../lib/textSearch'
 import { slotLabel } from '../lib/slotLabels'
 import { useAppStore } from '../store/useAppStore'
 
@@ -152,7 +153,7 @@ export default function CoursesPage() {
     })),
   ]
 
-  const studentNeedle = studentQuery.trim().toLowerCase()
+  const studentNeedle = studentQuery.trim()
 
   return (
     <>
@@ -248,7 +249,7 @@ export default function CoursesPage() {
                         ? [...matchedAssignment.studentIds].sort(naturalCompare)
                         : []
                       const shownStudents = studentNeedle
-                        ? sortedStudents.filter((sid) => sid.toLowerCase().includes(studentNeedle))
+                        ? sortedStudents.filter((sid) => matchesSearch(sid, studentNeedle))
                         : sortedStudents
 
                       return (

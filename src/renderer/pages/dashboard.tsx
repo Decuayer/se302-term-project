@@ -11,7 +11,12 @@ import { Alert, Badge, Card, CardHeader, LinkButton, PageLayout } from '../compo
 import { importCategories } from '../content/messages'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { demoMessages } from '../demo/messages'
-import { localizeBackendMessage, localizeRuleLabel, stripInternalCodes } from '../lib/localizeError'
+import {
+  localizeBackendMessage,
+  localizeIpcErrorStructured,
+  localizeRuleLabel,
+  stripInternalCodes,
+} from '../lib/localizeError'
 import { useAppStore } from '../store/useAppStore'
 
 const stats = [
@@ -27,9 +32,14 @@ export default function DashboardPage() {
   const { demo } = useDemo()
   const realImportStatus = useAppStore((state) => state.importStatus)
   const realLastResult = useAppStore((state) => state.lastResult)
+  const realLastRunError = useAppStore((state) => state.lastRunError)
   const schedule = useDisplayedSchedule()
   const importStatus = demo ? demo.importStatus : realImportStatus
   const lastResult = demo ? demo.lastResult : realLastResult
+  const lastRunError = demo ? null : realLastRunError
+  const localizedRunError = lastRunError
+    ? localizeIpcErrorStructured(lastRunError.code, lastRunError.message, language)
+    : null
   const resultMessage =
     demo && lastResult?.success === false
       ? demoMessages[language].failure
@@ -86,6 +96,10 @@ export default function DashboardPage() {
               lastResult ? (
                 <Badge status={lastResult.success ? 'accepted' : 'rejected'} dot>
                   {lastResult.success ? text.generated : text.noValidSchedule}
+                </Badge>
+              ) : lastRunError ? (
+                <Badge status={lastRunError.code === 'CANCELLED' ? 'missing' : 'rejected'} dot>
+                  {lastRunError.code === 'CANCELLED' ? text.phase.cancelled : text.phase.failed}
                 </Badge>
               ) : undefined
             }
@@ -166,6 +180,14 @@ export default function DashboardPage() {
                 </dl>
               )}
             </>
+          ) : lastRunError && localizedRunError ? (
+            <Alert
+              variant={lastRunError.code === 'CANCELLED' ? 'info' : 'error'}
+              message={localizedRunError.summary}
+              technicalDetails={localizedRunError.technicalDetails}
+              technicalDetailsLabel={text.common.technicalDetails}
+              className="shadow-none"
+            />
           ) : (
             <p className="exam-muted">{text.noRun}</p>
           )}

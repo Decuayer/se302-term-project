@@ -146,7 +146,7 @@ export function FileStatusCard({
           <input
             ref={fileInput}
             type="file"
-            accept=".csv"
+            accept=".csv,.txt"
             hidden
             onChange={(event) => {
               select(event.currentTarget.files?.[0])

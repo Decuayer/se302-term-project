@@ -14,7 +14,11 @@
  */
 import type { SchedulerPhase, SchedulerProgress } from '../../shared/ipcTypes'
 import { DEFAULT_SCHEDULER_CONFIG, getSlotLabel, type SchedulerConfig } from '../config/defaults'
-import { buildConflictReport, type ConflictReport } from '../constraints/ConflictReport'
+import {
+  buildConflictReport,
+  type ConflictReport,
+  type PrecheckFailureKind,
+} from '../constraints/ConflictReport'
 import { generateCandidateSlots } from '../constraints/candidateSlots'
 import { ScheduleConstraintValidator } from '../constraints/ScheduleConstraintValidator'
 import type { Classroom } from '../models/Classroom'
@@ -72,6 +76,16 @@ export class ExamSchedulerEngine {
   protected lastProgressAt = 0
   /** Largest group of pairwise conflicting courses found (see periodCanFit). */
   protected conflictClique: Course[] = []
+  /** Largest course set taken by a single student (for SR-01 lower bound in periodCanFit). */
+  protected busiestStudentCourses: Course[] = []
+  /** Courses that cannot fit the classroom pool in any single slot (SR-03). */
+  protected unseatableCourses: Course[] = []
+  /** Minimum total time slots required by classroom count, seats and room-size thresholds. */
+  protected minSlotsNeededByClassrooms = 0
+  /** Courses causing the tightest classroom-slot bottleneck (for SR-03/SR-05 conflict reports). */
+  protected roomBottleneckCourses: Course[] = []
+  /** Cause of the last failed periodCanFit check, or null when the period passed. */
+  protected lastPrecheckFailure: PrecheckFailureKind | null = null
 
   constructor(options: ExamSchedulerEngineOptions) {
     this.students = options.students
@@ -92,10 +106,23 @@ export class ExamSchedulerEngine {
    */
   generateSchedule(): ScheduleResult {
     const startedAt = Date.now()
-    const graph = new ConflictGraph(this.courses)
+    // Courses with no registered students need no exam (EMPTY_COURSES_WARNING) and must not
+    // occupy classrooms or time slots.
+    const schedulableCourses = this.courses.filter((course) => course.registeredCount > 0)
+    const graph = new ConflictGraph(schedulableCourses)
     graph.build()
     this.orderedCourses = graph.getOrderedCourses(this.config.courseOrdering)
     this.conflictClique = findConflictClique(this.orderedCourses, graph)
+    this.busiestStudentCourses = findBusiestStudentCourses(this.orderedCourses)
+    const roomBounds = computeClassroomBounds(
+      this.orderedCourses,
+      this.classrooms,
+      this.config.allowMultiRoomCourses,
+    )
+    this.unseatableCourses = roomBounds.unseatableCourses
+    this.minSlotsNeededByClassrooms = roomBounds.minSlotsNeeded
+    this.roomBottleneckCourses = roomBounds.bottleneckCourses
+    this.lastPrecheckFailure = null
     this.studentsById = new Map(this.students.map((student) => [student.studentId, student]))
     this.backtrackCount = 0
     this.cancelled = false
@@ -128,11 +155,12 @@ export class ExamSchedulerEngine {
       this.relaxConstraints()
       if (this.relaxationsApplied.length === stepsBefore) {
         // D-03 limits reached: report the course the search could not get past, or the
-        // conflicting courses that cannot fit even the largest period.
+        // courses responsible for the failed feasibility pre-check.
         const partial = new Schedule(this.daysCount, this.slotsPerDay, this.bestAssignments)
         const searched = this.blockedCourse ? [this.blockedCourse] : []
-        const blocked = fits ? searched : this.conflictClique
-        return this.failure(buildConflictReport(blocked, partial, []), startedAt)
+        const precheckFailure = fits ? undefined : (this.lastPrecheckFailure ?? 'clique')
+        const blocked = fits ? searched : this.precheckBlockedCourses(precheckFailure)
+        return this.failure(buildConflictReport(blocked, partial, [], precheckFailure), startedAt)
       }
       this.reportProgress(
         'relaxing',
@@ -230,16 +258,59 @@ export class ExamSchedulerEngine {
   }
 
   /**
-   * Cheap necessary condition for the current period. Courses of the conflict clique pairwise
-   * share a student, so on one day they must be config.minSlotGapPerStudent slots apart (SR-02):
-   * at most floor((slotsPerDay - 1) / gap) + 1 of them fit a day. When the clique is larger than
-   * that times daysCount, no schedule exists and the period can be skipped without a search,
-   * which could otherwise take exponential time to prove it.
+   * Cheap sound necessary conditions for the current period (zero false negatives).
+   * Rejects periods where no valid schedule can possibly exist so the engine relaxes immediately
+   * instead of exhausting exponential backtracking time:
+   *   1. SR-03: every active course must be seatable in the classroom pool.
+   *   2. SR-03/SR-05: total slots must satisfy minimum room-slots, total seats, and per-size
+   *      single-room capacity thresholds.
+   *   3. SR-01 + SR-02: the busiest single student can take at most
+   *      min(maxExamsPerStudentPerDay, perDayByGap) exams per day.
+   *   4. SR-02: pairwise conflicting courses in a clique can place at most perDayByGap per day
+   *      (not capped by SR-01 because distinct pairs in a clique may belong to different students).
    */
   protected periodCanFit(): boolean {
+    if (this.unseatableCourses.length > 0) {
+      this.lastPrecheckFailure = 'unseatableCourse'
+      return false
+    }
+    const totalSlots = this.daysCount * this.slotsPerDay
+    if (totalSlots < this.minSlotsNeededByClassrooms) {
+      this.lastPrecheckFailure = 'roomSlots'
+      return false
+    }
     const gap = Math.max(1, this.config.minSlotGapPerStudent)
-    const perDay = Math.floor((this.slotsPerDay - 1) / gap) + 1
-    return this.conflictClique.length <= perDay * this.daysCount
+    const perDayByGap = Math.floor((this.slotsPerDay - 1) / gap) + 1
+    const perDayForSingleStudent = Math.min(
+      Math.max(0, this.config.maxExamsPerStudentPerDay),
+      perDayByGap,
+    )
+    if (this.busiestStudentCourses.length > perDayForSingleStudent * this.daysCount) {
+      this.lastPrecheckFailure = 'studentLimit'
+      return false
+    }
+    if (this.conflictClique.length > perDayByGap * this.daysCount) {
+      this.lastPrecheckFailure = 'clique'
+      return false
+    }
+    this.lastPrecheckFailure = null
+    return true
+  }
+
+  private precheckBlockedCourses(failure: PrecheckFailureKind | undefined): Course[] {
+    switch (failure) {
+      case 'unseatableCourse':
+        return this.unseatableCourses
+      case 'roomSlots':
+        return this.roomBottleneckCourses.length > 0
+          ? this.roomBottleneckCourses
+          : this.orderedCourses
+      case 'studentLimit':
+        return this.busiestStudentCourses
+      case 'clique':
+      default:
+        return this.conflictClique
+    }
   }
 
   /** Sends progress to onProgress, at most once per PROGRESS_INTERVAL_MS unless forced. */
@@ -341,4 +412,102 @@ function findConflictClique(ordered: Course[], graph: ConflictGraph): Course[] {
     if (clique.length > best.length) best = clique
   }
   return best
+}
+
+/** Finds the largest set of active courses enrolled by any single student (for SR-01 pre-check). */
+function findBusiestStudentCourses(ordered: Course[]): Course[] {
+  const coursesByStudent = new Map<string, Course[]>()
+  for (const course of ordered) {
+    for (const studentId of new Set(course.enrolledStudentIds)) {
+      const list = coursesByStudent.get(studentId)
+      if (list) list.push(course)
+      else coursesByStudent.set(studentId, [course])
+    }
+  }
+  let busiest: Course[] = []
+  for (const list of coursesByStudent.values()) {
+    if (list.length > busiest.length) busiest = list
+  }
+  return busiest
+}
+
+interface ClassroomBounds {
+  unseatableCourses: Course[]
+  minSlotsNeeded: number
+  bottleneckCourses: Course[]
+}
+
+/**
+ * Sound lower bounds on the number of time slots required by classroom count, combined seat
+ * capacity, and per-size single-room thresholds (SR-03, SR-05, D-04).
+ */
+function computeClassroomBounds(
+  ordered: Course[],
+  classrooms: Classroom[],
+  allowMultiRoomCourses: boolean,
+): ClassroomBounds {
+  if (ordered.length === 0) {
+    return { unseatableCourses: [], minSlotsNeeded: 0, bottleneckCourses: [] }
+  }
+  if (classrooms.length === 0) {
+    return { unseatableCourses: [...ordered], minSlotsNeeded: Infinity, bottleneckCourses: [] }
+  }
+
+  const capsDesc = classrooms.map((room) => room.capacity).sort((a, b) => b - a)
+  const maxCap = capsDesc[0]
+  const totalCap = capsDesc.reduce((sum, cap) => sum + cap, 0)
+
+  const unseatableCourses: Course[] = []
+  const singleRoomCourses: Course[] = []
+  let totalMinRoomSlots = 0
+  let totalStudentSeats = 0
+
+  for (const course of ordered) {
+    const students = course.registeredCount
+    totalStudentSeats += students
+    if (students <= maxCap) {
+      totalMinRoomSlots += 1
+      singleRoomCourses.push(course)
+      continue
+    }
+    if (!allowMultiRoomCourses || students > totalCap) {
+      unseatableCourses.push(course)
+      continue
+    }
+    let seated = 0
+    let roomsNeeded = 0
+    while (roomsNeeded < capsDesc.length && seated < students) {
+      seated += capsDesc[roomsNeeded]
+      roomsNeeded++
+    }
+    totalMinRoomSlots += roomsNeeded
+  }
+
+  if (unseatableCourses.length > 0) {
+    return { unseatableCourses, minSlotsNeeded: Infinity, bottleneckCourses: [] }
+  }
+
+  let minSlotsNeeded = Math.max(
+    Math.ceil(totalMinRoomSlots / classrooms.length),
+    totalCap > 0 ? Math.ceil(totalStudentSeats / totalCap) : 0,
+  )
+  let bottleneckCourses: Course[] = ordered
+
+  // Because roomChooser never splits a course that fits a single room, every course with
+  // threshold <= registeredCount <= maxCap must occupy a room with capacity >= threshold.
+  const distinctSizes = [...new Set(singleRoomCourses.map((c) => c.registeredCount))].sort(
+    (a, b) => b - a,
+  )
+  for (const threshold of distinctSizes) {
+    const matchingCourses = singleRoomCourses.filter((c) => c.registeredCount >= threshold)
+    const matchingRooms = capsDesc.filter((cap) => cap >= threshold).length
+    if (matchingRooms === 0) continue
+    const neededSlots = Math.ceil(matchingCourses.length / matchingRooms)
+    if (neededSlots > minSlotsNeeded) {
+      minSlotsNeeded = neededSlots
+      bottleneckCourses = matchingCourses
+    }
+  }
+
+  return { unseatableCourses: [], minSlotsNeeded, bottleneckCourses }
 }

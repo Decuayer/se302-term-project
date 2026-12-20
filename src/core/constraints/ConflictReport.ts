@@ -27,6 +27,8 @@ export interface ConflictReason {
   detail: string
 }
 
+export type PrecheckFailureKind = 'clique' | 'studentLimit' | 'unseatableCourse' | 'roomSlots'
+
 export interface ConflictReport {
   blockedCourseIds: string[]
   affectedStudentIds: string[]
@@ -129,6 +131,7 @@ export function buildConflictReport(
   blockedCourses: Course[],
   partialSchedule: Schedule,
   violations: ConstraintViolation[],
+  precheckFailure?: PrecheckFailureKind,
 ): ConflictReport {
   const blockedCourseIdSet = new Set<string>()
   const blockedCourseIds: string[] = []
@@ -210,7 +213,30 @@ export function buildConflictReport(
     const enrolled = course ? uniqueSorted(course.enrolledStudentIds) : []
 
     if (partialSchedule.assignments.length === 0) {
-      if (blockedCourses.length > 1) {
+      if (precheckFailure === 'unseatableCourse') {
+        for (const studentId of enrolled) affectedStudents.add(studentId)
+        reasons.push({
+          courseId,
+          rule: 'SR-03',
+          detail: `No available classroom combination can seat ${enrolled.length} enrolled student(s) in ${periodLabel}.`,
+        })
+      } else if (precheckFailure === 'roomSlots') {
+        for (const studentId of enrolled) affectedStudents.add(studentId)
+        reasons.push({
+          courseId,
+          rule: 'SR-03/SR-05',
+          detail: `Not enough classroom slots are available in ${periodLabel} to schedule all ${blockedCourses.length} course(s) without classroom conflicts or capacity violations.`,
+        })
+      } else if (precheckFailure === 'studentLimit') {
+        for (const studentId of studentsInSeveral(blockedById.values())) {
+          affectedStudents.add(studentId)
+        }
+        reasons.push({
+          courseId,
+          rule: 'SR-01',
+          detail: `Part of ${blockedCourses.length} courses taken by the same student, which cannot fit in ${periodLabel} under the max-two-per-day (SR-01) and no-consecutive-slot (SR-02) rules.`,
+        })
+      } else if (blockedCourses.length > 1) {
         for (const studentId of studentsInSeveral(blockedById.values())) {
           affectedStudents.add(studentId)
         }

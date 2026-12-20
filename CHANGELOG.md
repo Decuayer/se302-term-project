@@ -2,6 +2,27 @@
 
 All notable changes to Exam Scheduler, grouped by feature. Numbers refer to pull requests. The [Release workflow](.github/workflows/release.yml) publishes the section of the tagged version as the release notes.
 
+## [1.1.1] - 2026-12-20
+
+> **Installer QA Bug-Fix Release.** Fixes five issues uncovered during end-to-end Windows installer QA testing: stronger CSP feasibility pre-checks preventing 60-second timeouts, Dashboard failure/timeout reporting, excluding zero-student courses from the timetable, `.txt` file chooser support, and Turkish `İ`/`I`/`ı` case-insensitive search across all views.
+
+### Download
+
+| File                                | Use                                                 |
+| ----------------------------------- | --------------------------------------------------- |
+| `Exam-Scheduler-Setup-1.1.1.exe`    | One-click installer, no administrator rights needed |
+| `Exam-Scheduler-1.1.1-portable.exe` | Runs without installing                             |
+
+For 64-bit Windows 10 and 11. No other software (no Node.js, no database) is needed. The files are not code-signed: if Windows shows "Windows protected your PC", choose **More info** > **Run anyway**.
+
+### Fixed
+
+- **CSP Feasibility Pre-Check (`SR-01`, `SR-03`, `SR-05`):** Extended `ExamSchedulerEngine.periodCanFit()` with sound necessary bounds for the per-student daily exam limit (`maxExamsPerStudentPerDay`), unseatable courses, total classroom × slot capacity, total seat capacity, and per-size single-room capacity thresholds. Impossible exam periods are now skipped immediately instead of exhausting backtracking and hitting the 60-second timeout, and `ConflictReport` reports the exact blocking rule (`SR-01`, `SR-02`, or `SR-03/SR-05`).
+- **Dashboard Failure & Timeout Reporting:** Persisted worker/IPC scheduling failures (`TIMEOUT`, `CANCELLED`, `WORKER_CRASHED`, `ENGINE_ERROR`, `INTERNAL_ERROR`) in `useAppStore.lastRunError` and displayed localized status badges and error details on the Dashboard instead of falling back to `"No scheduling run yet."`.
+- **Zero-Student Courses Excluded from Scheduling:** Courses with no enrolled students (flagged with `EMPTY_COURSES_WARNING` as needing no exam) are now skipped by `ExamSchedulerEngine` so they never occupy classrooms or appear on the timetable with 0 students.
+- **Native File Chooser `.txt` Support:** Updated `FileStatusCard` `<input type="file">` from `accept=".csv"` to `accept=".csv,.txt"` (matching `ACCEPTED_EXTENSIONS` in the parser) so `.txt` files can be selected directly via the file picker dialog as well as drag-and-drop.
+- **Turkish `İ`/`I`/`ı` Case-Insensitive Search:** Added a shared `matchesSearch` helper (`src/renderer/lib/textSearch.ts`) using NFC normalization plus Turkish-locale and combining-dot-stripped (`U+0307`) folding across all search inputs (Students, Courses, DataTable, EntityDetailDrawer, and DataEditorPanel), fixing queries such as `"İZMİRLİ"` and `"ŞİMŞEK"` while preserving ASCII identifier matching (`"Std_ID_001"` / `"std_id"`).
+
 ## [1.1.0] - 2026-12-19
 
 > **UI/UX Overhaul, First-Run Onboarding, Complete Bilingual Diagnostics & Multi-Page Wiki.** Builds directly on `v1.0.0` (following Semantic Versioning 2.0.0) with a unified WCAG AA design system, responsive `1024×700`–`1920×1080+` layout, separated Settings navigation and persistence bar, an illustrated 10-section offline User Guide, complete TR/EN localization with 25 structured import issue codes, a skippable 7-step first-run product tour, a multi-page Project Wiki, and full open-source repository documentation.

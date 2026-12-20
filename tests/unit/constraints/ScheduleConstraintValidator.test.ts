@@ -751,9 +751,11 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
   })
 
   it('undoes every part of a split course when the search of a period fails', () => {
-    // In 1 day × 6 slots, MRV places BIG first (6 split candidates against 12 for each
-    // one-student course), then three courses of s1 never fit one day (SR-01), so the search
-    // has to undo BIG as well. Relaxation then adds a second day, where the run succeeds.
+    // In 1 day × 4 slots with two 40-seat rooms, BIG needs both rooms (4 split candidates) and
+    // a 5-cycle of courses (A..E, each pair sharing a distinct student) satisfies every sound
+    // pre-check bound (max clique = 2, max per student = 2, total room-slots = 2 + 5 <= 8), yet
+    // an odd cycle cannot embed into the bipartite 4-slot gap-2 graph. MRV places BIG first,
+    // search fails and undoes BIG cleanly, then relaxation adds a second day where it succeeds.
     const roots: Schedule[] = []
     let placedSplitInFirstPeriod = false
     class UndoProbe extends ExamSchedulerEngine {
@@ -766,15 +768,22 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
     }
     const twoDays: SchedulerConfig = {
       ...DEFAULT_SCHEDULER_CONFIG,
-      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 6, maxDaysCount: 2 },
+      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 4, maxDaysCount: 2 },
     }
+    const cycle: [string, string[]][] = [
+      ['A', ['s1', 's5']],
+      ['B', ['s1', 's2']],
+      ['C', ['s2', 's3']],
+      ['D', ['s3', 's4']],
+      ['E', ['s4', 's5']],
+    ]
     const classrooms = twoRooms()
     const result = new UndoProbe({
       students: [],
-      courses: [bigCourse(), ...['A', 'B', 'C'].map((id) => new Course(id, id, ['s1']))],
+      courses: [bigCourse(), ...cycle.map(([id, ids]) => new Course(id, id, ids))],
       classrooms,
       daysCount: 1,
-      slotsPerDay: 6,
+      slotsPerDay: 4,
       config: twoDays,
     }).generateSchedule()
 
@@ -785,7 +794,7 @@ describe('generateCandidateSlots with the engine [D3-4]', () => {
     expect(result.success).toBe(true)
     expect(result.relaxationsApplied).toHaveLength(1)
     expect(result.schedule!.assignments.filter((part) => part.courseId === 'BIG')).toHaveLength(2)
-    expect(result.schedule!.assignments).toHaveLength(5)
+    expect(result.schedule!.assignments).toHaveLength(7)
     expect(audit(result.schedule!, classrooms)).toEqual([])
   })
 })
@@ -1148,9 +1157,11 @@ describe('buildConflictReport [D3-6]', () => {
     }
 
     it('blames the rooms, not only the students, when one more room would solve it', () => {
-      // a ring: every course shares a student with the next one, but A-C and B-D share none
+      // A 4-cycle passes all sound pre-checks in 1 day × 4 slots with 1 room (4 <= 4 slots,
+      // clique = 2, max per student = 2), succeeds with 2 rooms, and with 1 room leaves the
+      // 4th course blocked by students in 3 slots and by the single occupied room in 1 slot.
       const ring = { A: ['ab', 'da'], B: ['ab', 'bc'], C: ['bc', 'cd'], D: ['cd', 'da'] }
-      const period = new Schedule(3, 1)
+      const period = new Schedule(1, 4)
 
       expect(generate(ring, 2, period).success).toBe(true)
       const result = generate(ring, 1, period)
@@ -1159,18 +1170,20 @@ describe('buildConflictReport [D3-6]', () => {
       expect(result.conflictReport!.blockedCourseIds).toHaveLength(1)
       const [students, rooms, ...rest] = result.conflictReport!.reasons
       expect(rest).toEqual([])
-      expect(students.rule).toBe('SR-04')
-      expect(students.detail).toContain('2 of 3 slots')
+      expect(students.rule).toBe('SR-02/SR-04')
+      expect(students.detail).toContain('3 of 4 slots')
       expect(rooms.rule).toBe('SR-03/SR-05')
-      expect(rooms.detail).toContain('1 of 3 slots')
+      expect(rooms.detail).toContain('1 of 4 slots')
     })
 
     it('blames only the rooms when no student has another exam', () => {
       const separate = { A: ['a'], B: ['b'], C: ['c'], D: ['d'] }
       const { conflictReport } = generate(separate, 1, new Schedule(1, 3))
 
-      expect(conflictReport!.reasons.map(({ rule }) => rule)).toEqual(['SR-03/SR-05'])
-      expect(conflictReport!.reasons[0].detail).toContain('3 of 3 slots')
+      expect(new Set(conflictReport!.reasons.map(({ rule }) => rule))).toEqual(
+        new Set(['SR-03/SR-05']),
+      )
+      expect(conflictReport!.reasons[0].detail).toContain('1 day × 3 slots')
     })
 
     it.each([

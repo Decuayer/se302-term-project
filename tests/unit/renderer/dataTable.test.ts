@@ -67,6 +67,17 @@ describe('DataTable helpers [D6-4]', () => {
     expect(filterRows(rows, columns, 'missing')).toEqual([])
   })
 
+  it('filters rows with Turkish İ/i and I/ı characters accurately', () => {
+    const trRows: Row[] = [
+      { code: 'İzmirli_101', room: 'Amfi_Şimşek', students: 30 },
+      { code: 'Işık_202', room: 'Derslik_01', students: 20 },
+    ]
+    expect(filterRows(trRows, columns, 'İZMİRLİ')).toEqual([trRows[0]])
+    expect(filterRows(trRows, columns, 'ŞİMŞEK')).toEqual([trRows[0]])
+    expect(filterRows(trRows, columns, 'IŞIK')).toEqual([trRows[1]])
+    expect(filterRows(trRows, columns, 'ışık')).toEqual([trRows[1]])
+  })
+
   it('paginates rows and clamps out-of-range page numbers', () => {
     expect(paginate(rows, 1)).toEqual({ rows, page: 1, pageCount: 1 })
     expect(paginate(rows, 1, 2)).toEqual({ rows: rows.slice(0, 2), page: 1, pageCount: 2 })
