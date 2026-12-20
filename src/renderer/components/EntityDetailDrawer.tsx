@@ -21,6 +21,7 @@ import type { ExamAssignmentDto } from '../../shared/ipcTypes'
 import { useDemo, useDisplayedSchedule } from '../demo/DemoProvider'
 import { slotLabel } from '../lib/slotLabels'
 import { indexStudentExams, summarizeStudentExams } from '../lib/studentSchedule'
+import { matchesSearch } from '../lib/textSearch'
 import { useAppStore } from '../store/useAppStore'
 import { ExportMenuButton } from './ExportMenuButton'
 import { useLanguage } from './LanguageProvider'
@@ -272,7 +273,7 @@ function CourseDetailBody({
   if (parts.length === 0) return <p className="exam-muted">{copy.noExamsCourse}</p>
 
   const first = parts[0]
-  const needle = studentFilter.trim().toLowerCase()
+  const needle = studentFilter.trim()
 
   return (
     <div className="grid gap-4">
@@ -335,7 +336,7 @@ function CourseDetailBody({
           const cap = capacityMap.get(part.classroomId)
           const sortedStudents = [...part.studentIds].sort(naturalCompare)
           const shown = needle
-            ? sortedStudents.filter((sid) => sid.toLowerCase().includes(needle))
+            ? sortedStudents.filter((sid) => matchesSearch(sid, needle))
             : sortedStudents
           return (
             <div
@@ -430,7 +431,7 @@ function ClassroomDetailBody({
     [assignments, classroomId],
   )
   const utilization = totalSlots > 0 ? Math.round((exams.length / totalSlots) * 100) : 0
-  const needle = studentFilter.trim().toLowerCase()
+  const needle = studentFilter.trim()
 
   return (
     <div className="grid gap-4">
@@ -478,7 +479,7 @@ function ClassroomDetailBody({
           {exams.map((exam) => {
             const sortedStudents = [...exam.studentIds].sort(naturalCompare)
             const shown = needle
-              ? sortedStudents.filter((sid) => sid.toLowerCase().includes(needle))
+              ? sortedStudents.filter((sid) => matchesSearch(sid, needle))
               : sortedStudents
             return (
               <div

@@ -1,5 +1,6 @@
 import { DEFAULT_SCHEDULER_CONFIG } from '../../core/config/defaults'
 import type { ScheduleDto } from '../../shared/ipcTypes'
+import { matchesSearch } from './textSearch'
 
 export interface StudentExam {
   key: string
@@ -136,6 +137,6 @@ export function listStudentIds(
 
 /** The IDs that contain `query`, ignoring case and surrounding spaces; all IDs for an empty query. */
 export function filterStudentIds(ids: readonly string[], query: string): string[] {
-  const needle = query.trim().toLowerCase()
-  return ids.filter((id) => id.toLowerCase().includes(needle))
+  if (!query.trim()) return [...ids]
+  return ids.filter((id) => matchesSearch(id, query))
 }

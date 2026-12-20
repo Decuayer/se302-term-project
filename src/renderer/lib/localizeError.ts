@@ -222,6 +222,20 @@ const TR_PATTERNS: readonly [RegExp, (...args: string[]) => string][] = [
   ],
   [/^Scheduling was cancelled\.$/i, () => 'Sınav planlama iptal edildi.'],
   [
+    /^The scheduler did not finish within (\d+) seconds? and was stopped\.$/i,
+    (_m, seconds) => `Sınav planlama ${seconds} saniye içinde tamamlanamadı ve durduruldu.`,
+  ],
+  [
+    /^Not enough classroom slots are available in (\d+) days? × (\d+) slots? to schedule all (\d+) course\(s\) without classroom conflicts or capacity violations\.$/i,
+    (_m, days, slots, count) =>
+      `${days} gün × ${slots} oturum döneminde ${count} dersin tamamını derslik çakışması veya kapasite aşımı olmadan yerleştirecek yeterli derslik oturumu bulunmuyor.`,
+  ],
+  [
+    /^Part of (\d+) courses taken by the same student, which cannot fit in (\d+) days? × (\d+) slots? under the max-two-per-day \(SR-01\) and no-consecutive-slot \(SR-02\) rules\.$/i,
+    (_m, count, days, slots) =>
+      `Aynı öğrencinin aldığı ${count} derslik grubun parçası; günde en fazla 2 sınav ve ardışık oturum yasağı kurallarıyla ${days} gün × ${slots} oturum dönemine sığmıyor.`,
+  ],
+  [
     /^Import all four input files before generating the schedule\.$/i,
     () => 'Çizelge oluşturmadan önce dört veri dosyasının tamamını içe aktarın.',
   ],

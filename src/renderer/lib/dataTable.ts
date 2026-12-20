@@ -7,6 +7,8 @@
  * them without JSX.
  */
 
+import { matchesSearch } from './textSearch'
+
 export type SortDirection = 'asc' | 'desc'
 
 export interface SortState {
@@ -27,12 +29,11 @@ export function compareValues(a: string | number, b: string | number): number {
 }
 
 export function filterRows<Row>(rows: Row[], columns: SortableColumn<Row>[], query: string): Row[] {
-  const needle = query.trim().toLocaleLowerCase()
-  if (!needle) return rows
+  if (!query.trim()) return rows
   return rows.filter((row) =>
     columns.some((column) => {
       const value = column.sortValue?.(row)
-      return typeof value === 'string' && value.toLocaleLowerCase().includes(needle)
+      return typeof value === 'string' && matchesSearch(value, query)
     }),
   )
 }

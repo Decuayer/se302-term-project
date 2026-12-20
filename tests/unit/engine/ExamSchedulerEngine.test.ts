@@ -324,8 +324,9 @@ describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
   })
 
   it('undoes every assignment when the search fails', () => {
-    // SR-01: one student in three courses never fits one day, but SR-02 alone would allow it
-    // (slots 0, 2, 4 of 6), so the search runs and has to backtrack out completely
+    // A 4-cycle on 1 day × 4 slots with 1 room passes every sound pre-check (clique = 2, max per
+    // student = 2, 4 courses <= 4 room-slots) yet has no valid placement, so the search runs and
+    // has to backtrack out completely.
     const roots: Schedule[] = []
     class UndoProbe extends ExamSchedulerEngine {
       protected override backtrackSolver(courseIndex: number, schedule: Schedule): boolean {
@@ -335,12 +336,20 @@ describe('ExamSchedulerEngine.generateSchedule [D4-2]', () => {
     }
     const oneDay: SchedulerConfig = {
       ...DEFAULT_SCHEDULER_CONFIG,
-      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 6, maxDaysCount: 1 },
+      relaxation: { ...DEFAULT_SCHEDULER_CONFIG.relaxation, maxSlotsPerDay: 4, maxDaysCount: 1 },
     }
+    const ring = [
+      new Course('A', 'A', ['ab', 'da']),
+      new Course('B', 'B', ['ab', 'bc']),
+      new Course('C', 'C', ['bc', 'cd']),
+      new Course('D', 'D', ['cd', 'da']),
+    ]
     const result = new UndoProbe({
-      ...triangle(),
+      students: [],
+      courses: ring,
+      classrooms: [new Classroom('R1', 10)],
       daysCount: 1,
-      slotsPerDay: 6,
+      slotsPerDay: 4,
       config: oneDay,
     }).generateSchedule()
 
@@ -558,30 +567,39 @@ describe('relaxation [D4-3]', () => {
   })
 
   it('names the course that blocked the deepest branch, not one that was placed', () => {
-    // found by a small random search: later branches reorder the courses after the deepest one
-    // got stuck at E, so the course at that position is then C, which had been placed
+    // 5-cycle on 1 day × 4 slots with 2 rooms passes all pre-checks (clique = 2, max per
+    // student = 2, 5 <= 8 room-slots) yet has no solution: MRV reorders courses across branches,
+    // and the reported blocked course must be the unplaced course at the deepest branch.
     const enrolment: [string, string[]][] = [
-      ['A', ['s2', 's3', 's5']],
+      ['A', ['s1', 's5']],
       ['B', ['s1', 's2']],
-      ['C', ['s5']],
-      ['D', ['s1']],
-      ['E', ['s3']],
+      ['C', ['s2', 's3']],
+      ['D', ['s3', 's4']],
+      ['E', ['s4', 's5']],
     ]
     const { relaxation } = DEFAULT_SCHEDULER_CONFIG
-    const result = new ExamSchedulerEngine({
+    class DeepestProbe extends ExamSchedulerEngine {
+      get placedAtDeepest(): string[] {
+        return this.bestAssignments.map((exam) => exam.courseId)
+      }
+    }
+    const engine = new DeepestProbe({
       students: [],
       courses: enrolment.map(([id, students]) => new Course(id, id, students)),
-      classrooms: [new Classroom('R1', 5)],
+      classrooms: [new Classroom('R1', 5), new Classroom('R2', 5)],
       daysCount: 1,
       slotsPerDay: 4,
       config: {
         ...DEFAULT_SCHEDULER_CONFIG,
         relaxation: { ...relaxation, maxDaysCount: 1, maxSlotsPerDay: 4 },
       },
-    }).generateSchedule()
+    })
+    const result = engine.generateSchedule()
 
     expect(result.success).toBe(false)
-    expect(result.conflictReport?.blockedCourseIds).toEqual(['E'])
+    expect(result.conflictReport?.blockedCourseIds).toHaveLength(1)
+    expect(engine.placedAtDeepest).toHaveLength(4)
+    expect(engine.placedAtDeepest).not.toContain(result.conflictReport!.blockedCourseIds[0])
   })
 
   it('never relaxes Rule 1 (SR-02) or Rule 2 (SR-01)', () => {
@@ -952,5 +970,194 @@ describe('scoring [D4-4]', () => {
     // With 4 slots on 1 day and 1 room tried per slot, C1 has 4 choices × C2 has 2 choices = 8
     // leaves (at most 12 backtracks total), instead of 24 × 12 = 288 without symmetry breaking.
     expect(result.stats.backtrackCount).toBeLessThanOrEqual(16)
+  })
+})
+
+describe('pre-check feasibility bounds and zero-student courses (v1.1.1)', () => {
+  it('skips periods that violate SR-01 (max 2 exams/day per student) without searching', () => {
+    // 11 courses all taken by one student: 5 days × 4/5/6 slots can hold at most 10 exams
+    // under SR-01 (2/day × 5 days). Must skip 5×4, 5×5, 5×6 immediately and solve in 6×6.
+    const courses = Array.from(
+      { length: 11 },
+      (_, i) => new Course(`C${i + 1}`, `C${i + 1}`, ['S1']),
+    )
+    const classrooms = [new Classroom('R1', 40)]
+    const result = new ExamSchedulerEngine({
+      students: [
+        new Student(
+          'S1',
+          courses.map((c) => c.courseId),
+        ),
+      ],
+      courses,
+      classrooms,
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 6, slotsPerDay: 6 })
+    expect(result.stats.backtrackCount).toBe(0)
+    expect(audit(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('reports SR-01 immediately when a single student exceeds maxDaysCount × 2 exams', () => {
+    // 21 courses for one student cannot fit even in 10 days × 6 slots (max 20 exams under SR-01).
+    const courses = Array.from(
+      { length: 21 },
+      (_, i) => new Course(`C${i + 1}`, `C${i + 1}`, ['S1']),
+    )
+    const result = new ExamSchedulerEngine({
+      students: [
+        new Student(
+          'S1',
+          courses.map((c) => c.courseId),
+        ),
+      ],
+      courses,
+      classrooms: [new Classroom('R1', 40)],
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    expect(result.stats.backtrackCount).toBe(0)
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 10, slotsPerDay: 6 })
+    expect(result.conflictReport?.affectedStudentIds).toContain('S1')
+    expect(result.conflictReport?.reasons.every((r) => r.rule === 'SR-01')).toBe(true)
+  })
+
+  it('does not falsely cap a pairwise conflict clique by SR-01 when no single student takes all courses', () => {
+    // A-B share s1, B-C share s2, A-C share s3: pairwise clique of 3, but each student has only
+    // 2 courses, so 1 day × 6 slots (slots 0, 2, 4) is valid and must succeed without relaxing.
+    const courses = [
+      new Course('A', 'A', ['s1', 's3']),
+      new Course('B', 'B', ['s1', 's2']),
+      new Course('C', 'C', ['s2', 's3']),
+    ]
+    const classrooms = [new Classroom('R1', 10)]
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses,
+      classrooms,
+      daysCount: 1,
+      slotsPerDay: 6,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied).toEqual([])
+    expect(audit(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('skips periods with insufficient classroom × slot capacity without searching', () => {
+    // 25 disjoint courses with 1 classroom: 5×4 = 20 room-slots is impossible; relaxes to 5×5.
+    const courses = Array.from(
+      { length: 25 },
+      (_, i) => new Course(`C${i + 1}`, `C${i + 1}`, [`S${i + 1}`]),
+    )
+    const classrooms = [new Classroom('R1', 40)]
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses,
+      classrooms,
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 5, slotsPerDay: 5 })
+    expect(result.stats.backtrackCount).toBe(0)
+    expect(audit(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('skips periods when large single-room courses exceed large-classroom slot capacity', () => {
+    // 10 courses of 50 students must each use the single 60-seat room; 2×4 = 8 slots is too small.
+    const courses = Array.from(
+      { length: 10 },
+      (_, i) =>
+        new Course(
+          `BIG${i + 1}`,
+          `BIG${i + 1}`,
+          Array.from({ length: 50 }, (_, j) => `S_${i}_${j}`),
+        ),
+    )
+    const classrooms = [
+      new Classroom('R_BIG', 60),
+      new Classroom('R_S1', 20),
+      new Classroom('R_S2', 20),
+    ]
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses,
+      classrooms,
+      daysCount: 2,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 2, slotsPerDay: 5 })
+    expect(result.stats.backtrackCount).toBe(0)
+    expect(audit(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('reports SR-03/SR-05 immediately when classroom × slot capacity fails even at 10×6', () => {
+    const courses = Array.from(
+      { length: 65 },
+      (_, i) => new Course(`C${i + 1}`, `C${i + 1}`, [`S${i + 1}`]),
+    )
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses,
+      classrooms: [new Classroom('R1', 40)],
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(false)
+    expect(result.stats.backtrackCount).toBe(0)
+    expect(result.relaxationsApplied.at(-1)).toMatchObject({ daysCount: 10, slotsPerDay: 6 })
+    expect(result.conflictReport?.reasons.every((r) => r.rule === 'SR-03/SR-05')).toBe(true)
+  })
+
+  it('omits zero-student courses from the schedule and does not let them occupy classrooms', () => {
+    // 2 active courses + 3 zero-student courses in 1 classroom × 1 day × 2 slots:
+    // fits in 1×2 ONLY because zero-student courses are not scheduled.
+    const courses = [
+      new Course('CourseCode_01', 'CourseCode_01', ['S1']),
+      new Course('CourseCode_02', 'CourseCode_02', ['S2']),
+      new Course('CourseCode_05_EmptyList', 'CourseCode_05_EmptyList', []),
+      new Course('CourseCode_06_Omitted', 'CourseCode_06_Omitted', []),
+      new Course('CourseCode_03', 'CourseCode_03', []),
+    ]
+    const classrooms = [new Classroom('R1', 40)]
+    const result = new ExamSchedulerEngine({
+      students: [new Student('S1', ['CourseCode_01']), new Student('S2', ['CourseCode_02'])],
+      courses,
+      classrooms,
+      daysCount: 1,
+      slotsPerDay: 2,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.relaxationsApplied).toEqual([])
+    expect(result.schedule!.assignments.map((a) => a.courseId).sort()).toEqual([
+      'CourseCode_01',
+      'CourseCode_02',
+    ])
+    expect(result.schedule!.assignments.every((a) => a.studentIds.length > 0)).toBe(true)
+    expect(audit(result.schedule!, classrooms)).toEqual([])
+  })
+
+  it('succeeds with an empty schedule when every course has zero enrolled students', () => {
+    const result = new ExamSchedulerEngine({
+      students: [],
+      courses: [new Course('Empty_1', 'Empty_1', []), new Course('Empty_2', 'Empty_2', [])],
+      classrooms: [new Classroom('R1', 40)],
+      daysCount: 5,
+      slotsPerDay: 4,
+    }).generateSchedule()
+
+    expect(result.success).toBe(true)
+    expect(result.schedule!.assignments).toEqual([])
   })
 })

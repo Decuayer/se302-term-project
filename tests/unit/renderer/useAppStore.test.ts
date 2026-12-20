@@ -67,10 +67,28 @@ describe('renderer scheduler IPC', () => {
 
     expect(useAppStore.getState()).toMatchObject({
       progress: { phase: 'failed', message: error.message },
+      lastRunError: error,
       running: false,
       schedule: null,
       toasts: [{ kind: 'error', text: error.message }],
     })
+  })
+
+  it('persists timeout errors in lastRunError and clears them on a subsequent successful run', async () => {
+    const timeoutError = {
+      code: 'TIMEOUT' as const,
+      message: 'The scheduler did not finish within 60 seconds and was stopped.',
+    }
+    stubScheduler(async () => ({ ok: false, error: timeoutError }))
+
+    await useAppStore.getState().runScheduler()
+    expect(useAppStore.getState().lastResult).toBeNull()
+    expect(useAppStore.getState().lastRunError).toEqual(timeoutError)
+
+    stubScheduler(async () => ({ ok: true, data: generated() }))
+    await useAppStore.getState().runScheduler()
+    expect(useAppStore.getState().lastRunError).toBeNull()
+    expect(useAppStore.getState().lastResult?.success).toBe(true)
   })
 })
 
@@ -154,6 +172,7 @@ describe('renderer scheduler outcomes [D5-5]', () => {
 
     expect(useAppStore.getState()).toMatchObject({
       running: false,
+      lastRunError: error,
       progress: { phase: 'cancelled', message: error.message },
       toasts: [{ kind: 'info', text: error.message }],
     })
@@ -169,6 +188,7 @@ describe('renderer scheduler outcomes [D5-5]', () => {
 
     expect(useAppStore.getState()).toMatchObject({
       running: false,
+      lastRunError: { code: 'INTERNAL_ERROR', message: 'IPC channel closed' },
       progress: { phase: 'failed', message: 'IPC channel closed' },
     })
     expect(unsubscribe).toHaveBeenCalledOnce()

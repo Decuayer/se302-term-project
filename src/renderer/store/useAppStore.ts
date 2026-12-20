@@ -22,6 +22,7 @@ import type {
   ExportResult,
   ImportStatusMap,
   InputCategory,
+  IpcError,
   IpcErrorCode,
   IpcResult,
   ScheduleDto,
@@ -55,6 +56,7 @@ export interface AppState {
   importing: boolean
   exporting: boolean
   lastResult: SchedulerRunResponse | null
+  lastRunError: IpcError | null
   schedule: ScheduleDto | null
   toasts: ToastMessage[]
 
@@ -103,6 +105,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   importing: false,
   exporting: false,
   lastResult: null,
+  lastRunError: null,
   schedule: null,
   toasts: [],
 
@@ -131,6 +134,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         dataset: result.data.dataset,
         schedule: null,
         lastResult: null,
+        lastRunError: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
     }
@@ -237,6 +241,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
           importStatus: { ...base, [category]: file },
           schedule: null,
           lastResult: null,
+          lastRunError: null,
           progress: { phase: 'idle', percent: null, message: '' },
         }
       })
@@ -256,6 +261,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         importStatus,
         schedule: null,
         lastResult: null,
+        lastRunError: null,
         progress: { phase: 'idle', percent: null, message: '' },
       })
       await get().loadDataset()
@@ -286,6 +292,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set(({ toasts }) => ({
       running: true,
       lastResult: null,
+      lastRunError: null,
       schedule: null,
       progress: { phase: 'preparing', percent: null, message: '' },
       toasts: toasts.filter((t) => t.kind !== 'error' && t.kind !== 'warning'),
@@ -297,6 +304,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       if (!result.ok) {
         const cancelled = result.error.code === 'CANCELLED'
         set({
+          lastRunError: result.error,
           progress: {
             phase: cancelled ? 'cancelled' : 'failed',
             percent: null,
@@ -315,6 +323,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         : (data.errorMessage ?? 'No valid schedule could be generated.')
       set({
         lastResult: data,
+        lastRunError: null,
         schedule: data.success ? data.schedule : null,
         progress: { phase: data.success ? 'completed' : 'failed', percent: 100, message },
       })
@@ -334,7 +343,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
       else pushToast('success', 'Schedule generated.', { key: 'scheduleGenerated' })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      set({ progress: { phase: 'failed', percent: null, message } })
+      set({
+        lastRunError: { code: 'INTERNAL_ERROR', message },
+        progress: { phase: 'failed', percent: null, message },
+      })
       pushToast('error', message)
     } finally {
       unsubscribe?.()

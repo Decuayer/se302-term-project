@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { InputCategory, IpcErrorCode } from '../../shared/ipcTypes'
 import { localizeIpcErrorStructured } from '../lib/localizeError'
+import { matchesSearch } from '../lib/textSearch'
 import { useAppStore } from '../store/useAppStore'
 import { useLanguage } from './LanguageProvider'
 import { Alert, Badge, Button, Card, CardHeader, Input, Tabs } from './ui'
@@ -123,19 +124,18 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
   }
 
   const disabled = busy || running
-  const needle = search.trim().toLowerCase()
+  const needle = search.trim()
 
   const filteredStudents = useMemo(
-    () => (needle ? studentIds.filter((id) => id.toLowerCase().includes(needle)) : studentIds),
+    () => (needle ? studentIds.filter((id) => matchesSearch(id, needle)) : studentIds),
     [studentIds, needle],
   )
   const filteredCourses = useMemo(
-    () => (needle ? courses.filter((c) => c.courseId.toLowerCase().includes(needle)) : courses),
+    () => (needle ? courses.filter((c) => matchesSearch(c.courseId, needle)) : courses),
     [courses, needle],
   )
   const filteredClassrooms = useMemo(
-    () =>
-      needle ? classrooms.filter((r) => r.classroomId.toLowerCase().includes(needle)) : classrooms,
+    () => (needle ? classrooms.filter((r) => matchesSearch(r.classroomId, needle)) : classrooms),
     [classrooms, needle],
   )
 
@@ -146,12 +146,12 @@ export function DataEditorPanel({ initialTab = 'students' }: DataEditorPanelProp
   )
   const filteredEnrolled = useMemo(() => {
     const list = selectedCourse?.enrolledStudentIds ?? []
-    return needle ? list.filter((id) => id.toLowerCase().includes(needle)) : list
+    return needle ? list.filter((id) => matchesSearch(id, needle)) : list
   }, [selectedCourse, needle])
   const filteredAvailable = useMemo(() => {
-    const availNeedle = availableSearch.trim().toLowerCase()
+    const availNeedle = availableSearch.trim()
     return studentIds.filter(
-      (id) => !enrolledSet.has(id) && (!availNeedle || id.toLowerCase().includes(availNeedle)),
+      (id) => !enrolledSet.has(id) && (!availNeedle || matchesSearch(id, availNeedle)),
     )
   }, [studentIds, enrolledSet, availableSearch])
 

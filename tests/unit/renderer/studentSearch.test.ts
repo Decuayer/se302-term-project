@@ -126,6 +126,21 @@ describe('student search list (D6-1, #19)', () => {
     expect(filterStudentIds(ids, '17')).toEqual(['Std_ID_017', 'Std_ID_170', 'Std_ID_117'])
     expect(filterStudentIds(ids, '')).toEqual(ids)
   })
+
+  it('matches Turkish İ/i and I/ı case-insensitively without breaking ASCII IDs (Test 18)', () => {
+    const ids = ['İzmirli', 'Şimşek', 'Işık', 'Kır', 'Std_ID_001', 'Std_ID_İzmirli']
+    expect(filterStudentIds(ids, 'İzmirli')).toEqual(['İzmirli', 'Std_ID_İzmirli'])
+    expect(filterStudentIds(ids, 'İZMİRLİ')).toEqual(['İzmirli', 'Std_ID_İzmirli'])
+    expect(filterStudentIds(ids, 'izmirli')).toEqual(['İzmirli', 'Std_ID_İzmirli'])
+    expect(filterStudentIds(ids, 'I\u0307zmirli')).toEqual(['İzmirli', 'Std_ID_İzmirli'])
+    expect(filterStudentIds(ids, 'ŞİMŞEK')).toEqual(['Şimşek'])
+    expect(filterStudentIds(ids, 'şimşek')).toEqual(['Şimşek'])
+    expect(filterStudentIds(ids, 'IŞIK')).toEqual(['Işık'])
+    expect(filterStudentIds(ids, 'ışık')).toEqual(['Işık'])
+    expect(filterStudentIds(ids, 'std_id')).toEqual(['Std_ID_001', 'Std_ID_İzmirli'])
+    expect(filterStudentIds(ids, 'std_id_İZMİRLİ')).toEqual(['Std_ID_İzmirli'])
+    expect(filterStudentIds(ids, 'kir')).toEqual([])
+  })
 })
 
 describe('Students page with every imported student (D6-1, #19)', () => {

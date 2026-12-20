@@ -548,8 +548,8 @@ export const messages = {
     removeFailed: 'The file could not be removed.',
     importFailed: 'The file could not be imported.',
     pickerUnavailable: 'Could not read the file path. Open this screen in the desktop app.',
-    pickerHint: 'Choose a CSV file or drop it onto its category.',
-    chooseOneFile: 'Drop one CSV file per category.',
+    pickerHint: 'Choose a CSV or TXT file, or drop it onto its category.',
+    chooseOneFile: 'Drop one CSV or TXT file per category.',
     importSubtitle: 'Review the four datasets before generating an exam schedule.',
     importStatusFailure: {
       desktopRequired: 'Open the desktop app to import files and check their status.',
@@ -1165,8 +1165,8 @@ export const messages = {
     removeFailed: 'Dosya kaldırılamadı.',
     importFailed: 'Dosya içe aktarılamadı.',
     pickerUnavailable: 'Dosya yolu okunamadı. Bu ekranı masaüstü uygulamasında açın.',
-    pickerHint: 'Bir CSV dosyası seçin veya ilgili kategoriye bırakın.',
-    chooseOneFile: 'Her kategoriye bir CSV dosyası bırakın.',
+    pickerHint: 'Bir CSV veya TXT dosyası seçin ya da ilgili kategoriye bırakın.',
+    chooseOneFile: 'Her kategoriye bir CSV veya TXT dosyası bırakın.',
     importSubtitle: 'Sınav çizelgesi oluşturmadan önce dört veri dosyasını gözden geçirin.',
     importStatusFailure: {
       desktopRequired:
