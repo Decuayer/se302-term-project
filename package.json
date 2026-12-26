@@ -42,7 +42,7 @@
     "electron-serve": "^3.0.1",
     "electron-store": "^12.0.0",
     "exceljs": "^4.4.0",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
