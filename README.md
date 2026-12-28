@@ -121,6 +121,16 @@ See [wiki/Input-Files.md](wiki/Input-Files.md) for full format specifications an
 
 ---
 
+## Dataset
+
+Five synthetic exam timetabling instances, from 20 to 300 courses, are on Kaggle: **[Synthetic University Exam Timetabling Instances](https://www.kaggle.com/datasets/demircc/synthetic-exam-timetabling-instances)** (MIT). They were created with [`scripts/generateDataset.ts`](scripts/generateDataset.ts) (seed 1) and include reference results from the [benchmark](docs/benchmark.md). All students, courses and rooms are artificial.
+
+The [starter notebook](https://www.kaggle.com/code/demircc/exam-timetabling-starter) builds a simple greedy timetable and checks that it is valid.
+
+The Kaggle files are tables for analysis and cannot be imported into the app. To create files in the app's import format, use `npm run dataset:generate`.
+
+---
+
 ## Architecture & Tech Stack
 
 | Layer                    | Technology                                                                                                                                           |
