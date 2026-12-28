@@ -28,9 +28,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.1.0/Exam-Scheduler-Setup-1.1.0.exe"><strong>⬇ Download Installer (v1.1.0)</strong></a>
+  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.1.1/Exam-Scheduler-Setup-1.1.1.exe"><strong>⬇ Download Installer (v1.1.1)</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.1.0/Exam-Scheduler-1.1.0-portable.exe">Portable .exe</a>
+  <a href="https://github.com/Decuayer/se302-term-project/releases/download/v1.1.1/Exam-Scheduler-1.1.1-portable.exe">Portable .exe</a>
   &nbsp;·&nbsp;
   <a href="wiki/Home.md">Project Wiki</a>
   &nbsp;·&nbsp;
@@ -99,8 +99,8 @@ Download from the **[Releases](https://github.com/Decuayer/se302-term-project/re
 
 | File                                | Description                                                                            |
 | ----------------------------------- | -------------------------------------------------------------------------------------- |
-| `Exam-Scheduler-Setup-1.1.0.exe`    | **Recommended.** One-click per-user NSIS installer with Start Menu & Desktop shortcuts |
-| `Exam-Scheduler-1.1.0-portable.exe` | Standalone portable executable (runs without installing)                               |
+| `Exam-Scheduler-Setup-1.1.1.exe`    | **Recommended.** One-click per-user NSIS installer with Start Menu & Desktop shortcuts |
+| `Exam-Scheduler-1.1.1-portable.exe` | Standalone portable executable (runs without installing)                               |
 
 > **Windows SmartScreen:** Because release binaries are not code-signed for this university project, Windows may show _"Windows protected your PC"_. Select **More info → Run anyway**. Full installation & troubleshooting notes are in [wiki/Installation.md](wiki/Installation.md).
 
@@ -177,7 +177,7 @@ npm run dev
 ## Documentation & Project Links
 
 - **Project Wiki:** [Home](wiki/Home.md) · [Installation](wiki/Installation.md) · [User Guide](wiki/User-Guide.md) · [Input Files](wiki/Input-Files.md) · [Scheduling Rules](wiki/Scheduling-Rules.md) · [Architecture](wiki/Architecture.md) · [Development](wiki/Development.md) · [Team](wiki/Team.md)
-- **Engineering Docs:** [SRS (PDF)](docs/Software_Requirements_Specification.pdf) · [M3 Design Doc Draft](docs/md/design-document-m3-draft.md) · [Team Decisions (D-01–D-10)](docs/md/decisions.md) · [UI Design Guidelines](docs/md/ui-guidelines.md) · [Benchmarks](docs/benchmark.md) · [Release Test Plan](docs/release-test-plan.md)
+- **Engineering Docs:** [SRS (PDF)](docs/Software_Requirements_Specification.pdf) · [M2 Design Document (PDF)](docs/SE302_DesignDocument_1_11.pdf) · [M3 Design Doc Draft](docs/md/design-document-m3-draft.md) · [Team Decisions (D-01–D-10)](docs/md/decisions.md) · [UI Design Guidelines](docs/md/ui-guidelines.md) · [Benchmarks](docs/benchmark.md) · [Release Test Plan](docs/release-test-plan.md)
 - **Diagrams:** [System Architecture](docs/diagram/architecture.png) · [UML Class Overview](docs/diagram/uml.png)
 - **Project Management:** [Trello Board](https://trello.com/b/axYHITpF/project-management) · [Task Point System (TPS)](https://docs.google.com/spreadsheets/d/1H4yYPcRJ-ugSMlewxH77ZAid_ZRqYY5ZLseLZJxqoMY/edit?usp=sharing)
 
@@ -200,4 +200,4 @@ npm run dev
 
 - **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Security:** See [SECURITY.md](SECURITY.md) for offline security guarantees and private vulnerability reporting.
-- **License:** Released under the [MIT License](LICENSE). The İzmir University of Economics logo is the property of the university and is used solely for this course project.
+- **License:** Released under the [MIT License](LICENSE). The İzmir University of Economics logo is the property of the university and is used solely for this course project; see [NOTICE.md](NOTICE.md).
