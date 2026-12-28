@@ -200,4 +200,4 @@ npm run dev
 
 - **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Security:** See [SECURITY.md](SECURITY.md) for offline security guarantees and private vulnerability reporting.
-- **License:** Released under the [MIT License](LICENSE). The İzmir University of Economics logo is the property of the university and is used solely for this course project; see [NOTICE.md](NOTICE.md).
+- **License:** Released under the [MIT License](LICENSE). The İzmir University of Economics logo is the property of the university and is used solely for this course project. The license does not cover the logo, the instructor's project description or the four sample CSV files in `data/`; see [NOTICE.md](NOTICE.md).
